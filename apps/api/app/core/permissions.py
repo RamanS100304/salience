@@ -30,6 +30,7 @@ class Permission(StrEnum):
     PERSON_READ_ALL = "person:read_all"
     PERSON_READ_OWN = "person:read_own"
     PERSON_WRITE = "person:write"
+    PERSON_WRITE_ALL = "person:write_all"
     PERSON_DELETE = "person:delete"
     SESSION_WRITE = "session:write"
     MESSAGE_WRITE = "message:write"
@@ -50,7 +51,8 @@ class Permission(StrEnum):
     AUDIT_READ = "audit:read"
 
 
-_REVIEWER: Final[frozenset[Permission]] = frozenset(
+#: Capabilities every authenticated role has, whatever else it can do.
+_BASELINE: Final[frozenset[Permission]] = frozenset(
     {
         Permission.PERSON_READ_OWN,
         Permission.NOTE_WRITE,
@@ -60,7 +62,23 @@ _REVIEWER: Final[frozenset[Permission]] = frozenset(
     }
 )
 
-_RESEARCHER: Final[frozenset[Permission]] = _REVIEWER | {
+#: A Reviewer reads the whole corpus and writes none of it.
+#:
+#: The approved RBAC matrix says a Reviewer sees *assigned* subjects, but no
+#: assignment table exists anywhere in the ER diagram, and a Reviewer has no
+#: PERSON_WRITE so owns nothing. Read the matrix literally and the role sees an
+#: empty list and cannot do the annotation work M5 gives it. PERSON_READ_ALL is
+#: the narrowest workable reading: it widens what a Reviewer may *see*, never
+#: what they may change. Recorded as ADR-025, and the scope is resolved in
+#: exactly one place — ``ConversationAccessPolicy`` — so the assignment table
+#: planned for M9 narrows it there rather than across every service.
+_REVIEWER: Final[frozenset[Permission]] = _BASELINE | {Permission.PERSON_READ_ALL}
+
+#: A Researcher reads and writes only their own subjects. Note that the
+#: Reviewer's read grant is deliberately *not* inherited here: these two roles
+#: differ in kind, not in degree, and chaining the sets would silently hand
+#: every researcher the whole corpus.
+_RESEARCHER: Final[frozenset[Permission]] = _BASELINE | {
     Permission.PERSON_WRITE,
     Permission.PERSON_DELETE,
     Permission.SESSION_WRITE,
@@ -68,6 +86,8 @@ _RESEARCHER: Final[frozenset[Permission]] = _REVIEWER | {
     Permission.ANALYSIS_RUN,
 }
 
+#: An Admin holds every capability, including PERSON_WRITE_ALL — the one that
+#: permits modifying a subject someone else owns.
 _ADMIN: Final[frozenset[Permission]] = frozenset(Permission)
 
 #: The single source of truth for §6.3 of the architecture document.

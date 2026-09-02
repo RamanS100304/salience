@@ -20,7 +20,16 @@ from app.core.database import get_engine, get_sessionmaker
 from app.main import create_app
 
 #: Order matters — children before parents, so foreign keys never block the wipe.
-TABLES = ("audit_logs", "password_reset_tokens", "refresh_tokens", "user_settings", "users")
+TABLES = (
+    "messages",
+    "conversation_sessions",
+    "persons",
+    "audit_logs",
+    "password_reset_tokens",
+    "refresh_tokens",
+    "user_settings",
+    "users",
+)
 
 
 @pytest.fixture(autouse=True)

@@ -43,6 +43,18 @@ class AuditAction:
     AUTH_PASSWORD_CHANGED: Final = "auth.password_changed"  # noqa: S105 - an action name, not a credential
     AUTH_SESSION_REVOKED: Final = "auth.session_revoked"
 
+    # --- M3: the conversation hierarchy ------------------------------------
+    PERSON_CREATED: Final = "person.create"
+    PERSON_UPDATED: Final = "person.update"
+    PERSON_DELETED: Final = "person.delete"
+    SESSION_CREATED: Final = "session.create"
+    SESSION_UPDATED: Final = "session.update"
+    SESSION_DELETED: Final = "session.delete"
+    MESSAGE_CREATED: Final = "message.create"
+    MESSAGE_IMPORTED: Final = "message.import"
+    MESSAGE_UPDATED: Final = "message.update"
+    MESSAGE_DELETED: Final = "message.delete"
+
 
 class AuditLog(UUIDPkMixin, Base):
     __tablename__ = "audit_logs"

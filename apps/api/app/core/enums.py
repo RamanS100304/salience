@@ -1,0 +1,96 @@
+"""Domain vocabularies shared by the ORM and the wire schemas.
+
+These live in ``core`` for the same reason ``Role`` does: a schema that imported
+its enum from a model would make the domain layer depend on the infrastructure
+layer, which is the one direction ADR-004 forbids. A model and a schema may both
+depend on this module; neither depends on the other.
+
+Every member is a ``StrEnum``, so Pydantic renders it as a closed enum in the
+OpenAPI schema and ``openapi-typescript`` turns it into a closed TypeScript
+union — the same mechanism that makes an unhandled emotion a compile error
+(ADR-015). Adding a member here is therefore a contract change and needs a
+migration, which is the correct amount of friction for a value the database
+stores as a native enum.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+
+class AgeBand(StrEnum):
+    """Coarse age grouping for a subject.
+
+    Deliberately banded rather than a date of birth. ADR-008 makes subjects
+    pseudonymous by schema, and an exact age is re-identifying in a small
+    cohort while a band is not. Nullable on the model: absent means "not
+    recorded", so there is no separate ``UNKNOWN`` member competing with NULL to
+    mean the same thing.
+    """
+
+    UNDER_18 = "UNDER_18"
+    AGE_18_24 = "AGE_18_24"
+    AGE_25_34 = "AGE_25_34"
+    AGE_35_44 = "AGE_35_44"
+    AGE_45_54 = "AGE_45_54"
+    AGE_55_64 = "AGE_55_64"
+    AGE_65_PLUS = "AGE_65_PLUS"
+
+
+class SessionChannel(StrEnum):
+    """How a conversation reached the platform."""
+
+    #: Typed into the composer, message by message.
+    CHAT = "CHAT"
+    #: Pasted in as a whole transcript.
+    TRANSCRIPT = "TRANSCRIPT"
+    #: Uploaded from a file.
+    IMPORT = "IMPORT"
+
+
+class SessionStatus(StrEnum):
+    """Where a conversation is in its lifecycle.
+
+    ``CLOSED`` is what makes a session safe to report on: an open session can
+    still gain messages, so any metric computed over it is provisional.
+    """
+
+    DRAFT = "DRAFT"
+    ACTIVE = "ACTIVE"
+    CLOSED = "CLOSED"
+
+
+class Speaker(StrEnum):
+    """Who produced a message.
+
+    Only ``SUBJECT`` turns are analysed for distress — running a distress model
+    over a counsellor's words would attribute the counsellor's language to the
+    subject. The distinction is recorded here in M3 so that M4 has it without a
+    migration.
+    """
+
+    SUBJECT = "SUBJECT"
+    COUNSELOR = "COUNSELOR"
+    SYSTEM = "SYSTEM"
+
+
+class SessionSort(StrEnum):
+    """Ordering options exposed on the session list endpoint."""
+
+    STARTED_AT = "started_at"
+    CREATED_AT = "created_at"
+    TITLE = "title"
+    MESSAGE_COUNT = "message_count"
+
+
+class PersonSort(StrEnum):
+    """Ordering options exposed on the person list endpoint."""
+
+    CODE = "code"
+    CREATED_AT = "created_at"
+    UPDATED_AT = "updated_at"
+
+
+class SortDirection(StrEnum):
+    ASC = "asc"
+    DESC = "desc"

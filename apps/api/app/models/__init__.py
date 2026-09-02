@@ -17,6 +17,9 @@ from __future__ import annotations
 from app.models.audit_log import AuditAction, AuditLog
 from app.models.auth_token import PasswordResetToken, RefreshToken
 from app.models.base import Base, SoftDeleteMixin, TimestampMixin, UUIDPkMixin
+from app.models.conversation_session import ConversationSession
+from app.models.message import Message
+from app.models.person import Person
 from app.models.user import User
 from app.models.user_settings import UserSettings
 
@@ -24,7 +27,10 @@ __all__ = [
     "AuditAction",
     "AuditLog",
     "Base",
+    "ConversationSession",
+    "Message",
     "PasswordResetToken",
+    "Person",
     "RefreshToken",
     "SoftDeleteMixin",
     "TimestampMixin",

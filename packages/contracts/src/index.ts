@@ -61,3 +61,46 @@ export type RegisterRequest = Schemas['RegisterRequest'];
 export type TokenPair = Schemas['TokenPair'];
 export type SessionSummary = Schemas['SessionSummary'];
 export type AcceptedResponse = Schemas['AcceptedResponse'];
+
+// ------------------------------------------------- M3: the conversation model
+//
+// Named after the domain rather than after the generated component, because the
+// generated names carry FastAPI's generic mangling — `Page_PersonRead_` is not
+// something anyone should have to type at a call site.
+//
+// `SessionSummary` above is an *authentication* session. Everything here is a
+// *conversation* session, and the names keep that distinction visible.
+
+export type AgeBand = Schemas['AgeBand'];
+export type SessionChannel = Schemas['SessionChannel'];
+export type SessionStatus = Schemas['SessionStatus'];
+export type Speaker = Schemas['Speaker'];
+
+export type PersonSort = Schemas['PersonSort'];
+export type ConversationSessionSort = Schemas['SessionSort'];
+export type SortDirection = Schemas['SortDirection'];
+
+export type Person = Schemas['PersonRead'];
+export type PersonCreate = Schemas['PersonCreate'];
+export type PersonUpdate = Schemas['PersonUpdate'];
+
+export type ConversationSession = Schemas['ConversationSessionRead'];
+export type ConversationSessionCreate = Schemas['ConversationSessionCreate'];
+export type ConversationSessionUpdate = Schemas['ConversationSessionUpdate'];
+
+export type Message = Schemas['MessageRead'];
+export type MessageCreate = Schemas['MessageCreate'];
+export type MessageUpdate = Schemas['MessageUpdate'];
+export type MessageBulkCreate = Schemas['MessageBulkCreate'];
+export type MessageBulkResult = Schemas['MessageBulkResult'];
+
+// ------------------------------------------------------------------ envelopes
+export type PageMeta = Schemas['PageMeta'];
+export type CursorMeta = Schemas['CursorMeta'];
+
+export type PersonPage = Schemas['Page_PersonRead_'];
+export type ConversationSessionPage = Schemas['Page_ConversationSessionRead_'];
+export type UserPage = Schemas['Page_UserPublic_'];
+
+/** A transcript slice. Cursor-paginated, because a conversation is append-only. */
+export type TranscriptPage = Schemas['CursorPage_MessageRead_'];

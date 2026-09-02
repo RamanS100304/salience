@@ -123,9 +123,27 @@ class BaseRepository(Generic[ModelT]):
         return entity
 
     async def update(self, entity: ModelT, **changes: Any) -> ModelT:
+        """Apply changes, flush, and reload what the database generated.
+
+        The refresh is not optional, and the reason is easy to miss. ``updated_at``
+        carries ``onupdate=func.now()``, so its new value is produced by
+        PostgreSQL rather than by Python. After the UPDATE, SQLAlchemy marks that
+        attribute *expired*: the in-memory value is known to be stale and the
+        next read has to fetch it.
+
+        Under an async session, that fetch is lazy IO on plain attribute access,
+        which raises ``MissingGreenlet`` — and it raises it not here but wherever
+        the entity is later serialised, which is a confusing place to debug it.
+        Refreshing inside the await that caused the expiry keeps the returned
+        entity fully loaded, so callers can hand it straight to a Pydantic model.
+
+        Nothing before M3 reached this: M1's update paths return tokens rather
+        than the row they touched, so no expired attribute was ever read back.
+        """
         for field, value in changes.items():
             setattr(entity, field, value)
         await self.session.flush()
+        await self.session.refresh(entity)
         return entity
 
     async def soft_delete(self, entity: ModelT) -> ModelT:
@@ -133,6 +151,10 @@ class BaseRepository(Generic[ModelT]):
             raise TypeError(f"{self.model.__name__} does not support soft deletion")
         entity.deleted_at = datetime.now(UTC)  # type: ignore[attr-defined]
         await self.session.flush()
+        # Same reason as ``update``: the write fires ``onupdate`` and expires
+        # ``updated_at``, and a caller that serialises the row afterwards would
+        # trigger lazy IO outside the async context.
+        await self.session.refresh(entity)
         return entity
 
     async def restore(self, entity: ModelT) -> ModelT:

@@ -36,10 +36,16 @@ from app.repositories.auth_token_repository import (
     PasswordResetTokenRepository,
     RefreshTokenRepository,
 )
+from app.repositories.message_repository import MessageRepository
+from app.repositories.person_repository import PersonRepository
+from app.repositories.session_repository import ConversationSessionRepository
 from app.repositories.unit_of_work import SqlAlchemyUnitOfWork, UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
+from app.services.message_service import MessageService
+from app.services.person_service import PersonService
+from app.services.session_service import SessionService
 from app.services.user_service import UserService
 
 # --------------------------------------------------------------------- core --
@@ -113,6 +119,18 @@ def get_unit_of_work(session: DbSession) -> UnitOfWork:
     return SqlAlchemyUnitOfWork(session)
 
 
+def get_person_repository(session: DbSession) -> PersonRepository:
+    return PersonRepository(session)
+
+
+def get_session_repository(session: DbSession) -> ConversationSessionRepository:
+    return ConversationSessionRepository(session)
+
+
+def get_message_repository(session: DbSession) -> MessageRepository:
+    return MessageRepository(session)
+
+
 def get_audit_service(session: DbSession) -> AuditService:
     return AuditService(AuditRepository(session))
 
@@ -144,9 +162,45 @@ def get_user_service(
     return UserService(users)
 
 
+def get_person_service(
+    persons: Annotated[PersonRepository, Depends(get_person_repository)],
+    audit: Annotated[AuditService, Depends(get_audit_service)],
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+) -> PersonService:
+    return PersonService(persons=persons, audit=audit, uow=uow)
+
+
+def get_session_service(
+    sessions: Annotated[ConversationSessionRepository, Depends(get_session_repository)],
+    persons: Annotated[PersonRepository, Depends(get_person_repository)],
+    audit: Annotated[AuditService, Depends(get_audit_service)],
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+) -> SessionService:
+    return SessionService(sessions=sessions, persons=persons, audit=audit, uow=uow)
+
+
+def get_message_service(
+    messages: Annotated[MessageRepository, Depends(get_message_repository)],
+    sessions: Annotated[ConversationSessionRepository, Depends(get_session_repository)],
+    session_service: Annotated[SessionService, Depends(get_session_service)],
+    audit: Annotated[AuditService, Depends(get_audit_service)],
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+) -> MessageService:
+    return MessageService(
+        messages=messages,
+        sessions=sessions,
+        session_service=session_service,
+        audit=audit,
+        uow=uow,
+    )
+
+
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AuditServiceDep = Annotated[AuditService, Depends(get_audit_service)]
+PersonServiceDep = Annotated[PersonService, Depends(get_person_service)]
+SessionServiceDep = Annotated[SessionService, Depends(get_session_service)]
+MessageServiceDep = Annotated[MessageService, Depends(get_message_service)]
 
 
 # --------------------------------------------------------------------- auth --

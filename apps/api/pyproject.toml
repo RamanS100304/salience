@@ -71,6 +71,13 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S105", "S106", "PLR2004", "E402"]
+# An endpoint signature is a dependency declaration, not a call site: FastAPI
+# resolves every parameter by name and nothing ever calls these positionally.
+# A filter endpoint legitimately declares eight or nine of them. M1 silenced
+# this with an inline noqa on the one function that hit it; M3 adds four more
+# and every later module adds several, so the rule moves here rather than
+# accumulating a comment per route.
+"app/api/v1/endpoints/*.py" = ["PLR0917"]
 "app/core/config.py" = ["N805"]
 # Module-level generator state, mutated only under a lock (see the docstring).
 "app/core/ids.py" = ["PLW0603"]
