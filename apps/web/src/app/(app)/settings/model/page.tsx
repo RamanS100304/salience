@@ -2,10 +2,15 @@ import { Cpu } from 'lucide-react';
 import type { Metadata } from 'next';
 
 import { ModulePlaceholder } from '@/components/shared/module-placeholder';
+import { requirePermission } from '@/features/auth/queries';
 
 export const metadata: Metadata = { title: 'Model information' };
 
-export default function ModelInformationPage() {
+export default async function ModelInformationPage() {
+  // Hiding the navigation entry is not protection; the route asserts
+  // the same capability the sidebar filters on.
+  await requirePermission('model:read');
+
   return (
     <ModulePlaceholder
       title="Model information"

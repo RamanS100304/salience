@@ -2,10 +2,15 @@ import { Users } from 'lucide-react';
 import type { Metadata } from 'next';
 
 import { ModulePlaceholder } from '@/components/shared/module-placeholder';
+import { requirePermission } from '@/features/auth/queries';
 
 export const metadata: Metadata = { title: 'Users' };
 
-export default function UsersPage() {
+export default async function UsersPage() {
+  // Hiding the navigation entry is not protection; the route asserts
+  // the same capability the sidebar filters on.
+  await requirePermission('user:manage');
+
   return (
     <ModulePlaceholder
       title="Users"

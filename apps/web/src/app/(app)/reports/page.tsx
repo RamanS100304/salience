@@ -2,10 +2,15 @@ import { FileText } from 'lucide-react';
 import type { Metadata } from 'next';
 
 import { ModulePlaceholder } from '@/components/shared/module-placeholder';
+import { requirePermission } from '@/features/auth/queries';
 
 export const metadata: Metadata = { title: 'Reports' };
 
-export default function ReportsPage() {
+export default async function ReportsPage() {
+  // Hiding the navigation entry is not protection; the route asserts
+  // the same capability the sidebar filters on.
+  await requirePermission('report:generate');
+
   return (
     <ModulePlaceholder
       title="Reports"

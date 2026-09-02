@@ -2,10 +2,15 @@ import { ScrollText } from 'lucide-react';
 import type { Metadata } from 'next';
 
 import { ModulePlaceholder } from '@/components/shared/module-placeholder';
+import { requirePermission } from '@/features/auth/queries';
 
 export const metadata: Metadata = { title: 'Audit log' };
 
-export default function AuditLogPage() {
+export default async function AuditLogPage() {
+  // Hiding the navigation entry is not protection; the route asserts
+  // the same capability the sidebar filters on.
+  await requirePermission('audit:read');
+
   return (
     <ModulePlaceholder
       title="Audit log"
