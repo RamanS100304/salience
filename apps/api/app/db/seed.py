@@ -96,9 +96,14 @@ async def seed() -> int:
         state = "created" if account.email in created else "already existed"
         print(f"  {account.role.value:<11} {account.email:<36} {state}")
     print("=" * 62)
-    if created:
-        print(f"  password: {DEFAULT_PASSWORD}")
-        print("  Change it, or set SEED_PASSWORD, before sharing this environment.")
+    # Printed on every run, not only when something was created. A re-run that
+    # skips every account is exactly when someone has forgotten the password,
+    # and a seed script that withholds it at that moment is useless.
+    print(f"  password: {DEFAULT_PASSWORD}")
+    if skipped:
+        print("  Accounts marked 'already existed' keep the password they were")
+        print("  created with - the one above, unless it has since been changed.")
+    print("  Change it, or set SEED_PASSWORD, before sharing this environment.")
     print()
 
     logger.info("seed_completed", created=len(created), skipped=len(skipped))
