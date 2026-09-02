@@ -65,6 +65,18 @@ Invoke-Step 'toolchain' {
     "venv py: $(if (Test-Path $VenvPython) { & $VenvPython --version 2>&1 } else { 'MISSING' })"
 }
 
+# ------------------------------------------------- backend dependency drift --
+Invoke-Step 'backend dependencies' {
+    if (Test-Path $VenvPython) {
+        $probe = 'import argon2, jwt, fastapi, sqlalchemy, asyncpg, psycopg, alembic, structlog, pydantic_settings; print("all imports OK")'
+        & $VenvPython -c $probe 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            'MISSING PACKAGES - the virtualenv predates a dependency added to pyproject.toml.'
+            'Fix: .\scripts\bootstrap.ps1'
+        }
+    } else { 'virtualenv missing' }
+}
+
 # ------------------------------------------------------------------- files --
 Invoke-Step 'files' {
     foreach ($p in @('apps\api\.env', 'apps\web\.env.local', 'apps\api\.venv\Scripts\uvicorn.exe',

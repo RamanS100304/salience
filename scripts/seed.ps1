@@ -2,24 +2,29 @@
 <#
     PulseAI — load the demo dataset.
 
-    The seed data arrives with Module 3, which is the first module to define a
-    conversation hierarchy worth seeding. Until then this reports that plainly
-    rather than failing with an import error; from M3 onward it just works, with
-    no change to this file.
+    Creates one account per role. Idempotent: existing accounts are left alone,
+    so re-running never overwrites a password you have changed. The script
+    refuses to run when ENVIRONMENT=production.
 
     Usage:  .\scripts\seed.ps1
 #>
 $ErrorActionPreference = 'Stop'
-$Root = Split-Path -Parent $PSScriptRoot
+. "$PSScriptRoot\_common.ps1"
+
+$Root = Get-RepoRoot
 
 if (-not (Test-Path (Join-Path $Root 'apps\api\app\db\seed.py'))) {
     Write-Host 'Nothing to seed yet.' -ForegroundColor Yellow
-    Write-Host 'The demo dataset ships with Module 3 (Conversation Manager).'
+    Write-Host 'The demo dataset ships with Module 1.'
     exit 0
 }
 
+Assert-Venv
+Assert-EnvFile
+Assert-BackendDependencies
+
 Push-Location (Join-Path $Root 'apps\api')
 try {
-    & .\.venv\Scripts\python.exe -m app.db.seed
+    Invoke-Checked -Description 'Seeding' -Command (Get-VenvPython) -Arguments @('-m', 'app.db.seed')
     Write-Host 'Demo dataset loaded.' -ForegroundColor Green
 } finally { Pop-Location }

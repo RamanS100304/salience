@@ -14,7 +14,9 @@
     Usage:  .\scripts\dev.ps1
 #>
 $ErrorActionPreference = 'Stop'
-$Root = Split-Path -Parent $PSScriptRoot
+. "$PSScriptRoot\_common.ps1"
+
+$Root = Get-RepoRoot
 Set-Location $Root
 
 $ApiUrl = 'http://127.0.0.1:8000/api/v1/health'
@@ -23,27 +25,21 @@ $LogDir = Join-Path $Root 'logs'
 $ApiLog = Join-Path $LogDir 'api.log'
 $WebLog = Join-Path $LogDir 'web.log'
 
-function Fail($message, $hint) {
-    Write-Host "`n  $message" -ForegroundColor Red
-    if ($hint) { Write-Host "  $hint" -ForegroundColor Yellow }
-    exit 1
-}
-
 # ------------------------------------------------------------- preflight ----
-if (-not (Test-Path 'apps\api\.venv\Scripts\uvicorn.exe')) {
-    Fail 'Backend virtualenv is missing.' 'Run: .\scripts\bootstrap.ps1'
-}
-if (-not (Test-Path 'apps\api\.env')) {
-    Fail 'apps\api\.env is missing.' 'Copy apps\api\.env.example and fill in your Neon URLs (docs\SETUP.md section 3).'
-}
+Assert-Venv
+Assert-EnvFile
+# Catches a virtualenv built before a dependency was added, which would
+# otherwise surface as a traceback in a window you are not looking at.
+Assert-BackendDependencies
+
 if (-not (Test-Path 'node_modules')) {
-    Fail 'Frontend dependencies are not installed.' 'Run: pnpm install'
+    Stop-WithHint 'Frontend dependencies are not installed.' 'Run: pnpm install'
 }
 
 $busy = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
 if ($busy) {
     $proc = Get-Process -Id $busy[0].OwningProcess -ErrorAction SilentlyContinue
-    Fail "Port 8000 is already in use by $($proc.ProcessName) (pid $($busy[0].OwningProcess))." 'Close that window, or stop it with: Stop-Process -Id <pid>'
+    Stop-WithHint "Port 8000 is already in use by $($proc.ProcessName) (pid $($busy[0].OwningProcess))." 'Close that window, or stop it with: Stop-Process -Id <pid>'
 }
 
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
@@ -75,7 +71,7 @@ function Wait-ForService([string]$name, [string]$url, [int]$timeoutSeconds, [str
         try {
             $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3
             if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) {
-                Write-Host " ready" -ForegroundColor Green
+                Write-Host ' ready' -ForegroundColor Green
                 return $true
             }
         } catch {
@@ -84,13 +80,13 @@ function Wait-ForService([string]$name, [string]$url, [int]$timeoutSeconds, [str
         Start-Sleep -Milliseconds 900
     }
 
-    Write-Host " FAILED" -ForegroundColor Red
+    Write-Host ' FAILED' -ForegroundColor Red
     Write-Host "  $name did not answer within $timeoutSeconds seconds." -ForegroundColor Red
     if (Test-Path $logPath) {
         Write-Host "  Last lines of $logPath :" -ForegroundColor Yellow
         Get-Content $logPath -Tail 25 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
     } else {
-        Write-Host "  No log was written - the window may have failed before starting." -ForegroundColor Yellow
+        Write-Host '  No log was written - the window may have failed before starting.' -ForegroundColor Yellow
     }
     return $false
 }

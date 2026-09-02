@@ -13,12 +13,12 @@ therefore use the same kind of database, which removes an entire category of
 
 ## 1. Prerequisites
 
-| Tool    | Version    | Check                                                 |
-| ------- | ---------- | ----------------------------------------------------- |
-| Python  | 3.12.x     | `python --version`                                    |
-| Node.js | 20.11+     | `node --version`                                      |
-| pnpm    | 9+         | `pnpm --version` — install with `npm install -g pnpm` |
-| Git     | any recent | `git --version`                                       |
+| Tool    | Version      | Check                                                 |
+| ------- | ------------ | ----------------------------------------------------- |
+| Python  | 3.12 or 3.13 | `python --version`                                    |
+| Node.js | 20.11+       | `node --version`                                      |
+| pnpm    | 9+           | `pnpm --version` — install with `npm install -g pnpm` |
+| Git     | any recent   | `git --version`                                       |
 
 On Windows, use **PowerShell** (not cmd). If `python` opens the Microsoft Store,
 install Python from python.org and tick _Add python.exe to PATH_.
@@ -222,6 +222,22 @@ that is exactly what it is for.
 **The landing page says "The API could not be reached"**
 The backend is not running, or it is on a different port than
 `API_INTERNAL_URL` in `apps/web/.env.local`.
+
+**`ModuleNotFoundError: No module named 'jwt'` (or `argon2`)**
+The virtual environment was created before that dependency was added to
+`pyproject.toml`. Installing the package globally does not help: the scripts run
+`apps\api\.venv\Scripts\python.exe`, which has its own site-packages and cannot
+see a system or user installation.
+
+The scripts now detect this and install into the virtualenv themselves, so
+re-running the one that failed is enough. To do it by hand:
+
+```powershell
+.\scripts\bootstrap.ps1
+```
+
+**Rule of thumb:** after pulling a change that touches `pyproject.toml`, run
+`bootstrap.ps1` — it is idempotent and re-installing is cheap.
 
 **`ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` on `pnpm install`**
 pnpm 11 refuses packages published within the last 24 hours. That is a
