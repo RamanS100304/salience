@@ -1,24 +1,30 @@
 import type { ReadinessResponse, Vocabulary } from '@pulseai/contracts';
-import { Activity, BrainCircuit, ShieldCheck, Sparkles } from 'lucide-react';
+import { Activity, ArrowRight, BrainCircuit, ShieldCheck, Sparkles } from 'lucide-react';
+import Link from 'next/link';
 
 import { FadeIn } from '@/components/motion/fade-in';
 import { DisclaimerBanner } from '@/components/shared/disclaimer-banner';
 import { EmotionPalette, RiskPalette } from '@/components/shared/palette-grid';
 import { StatusPill, type SystemStatus } from '@/components/shared/status-pill';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { endpoints } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/problem';
 import { serverFetch } from '@/lib/api/server';
+import { hasSession } from '@/lib/auth/session';
 import { APP_NAME, APP_TAGLINE } from '@/lib/constants';
 
 /**
- * The M0 landing page.
+ * The public landing page.
  *
  * It is deliberately more than a static splash: it renders live data fetched
  * from FastAPI on the server, which makes it a genuine end-to-end proof that
  * the Next.js server, the API, and the shared contract all agree. If the palette
  * below renders eight swatches, the whole M0 seam is working.
+ *
+ * It is also the only public door into the application, so it must offer the
+ * way in. A delivered module nobody can navigate to has not been delivered.
  */
 
 // The readiness probe must reflect the current state of the system, so this
@@ -53,6 +59,11 @@ export default async function LandingPage() {
   const { readiness, vocabulary, error } = await loadSystemState();
   const status: SystemStatus = readiness?.status ?? 'failed';
 
+  // Cookie presence only — this page never decodes a token, and an expired
+  // session simply lands on /login. Enough to avoid offering "Sign in" to
+  // someone who is already signed in.
+  const signedIn = await hasSession();
+
   return (
     <main className="relative min-h-dvh overflow-hidden">
       {/* Ambient background. Two soft radial washes rather than a busy pattern —
@@ -67,7 +78,7 @@ export default async function LandingPage() {
           <header className="space-y-6">
             <Badge variant="outline" className="gap-2">
               <Sparkles className="size-3" aria-hidden />
-              Module 0 — Foundation
+              Module 1 — Authentication &amp; RBAC
             </Badge>
 
             <h1 className="text-gradient max-w-3xl text-balance text-4xl font-semibold tracking-tight sm:text-6xl">
@@ -78,6 +89,29 @@ export default async function LandingPage() {
               {APP_TAGLINE}. PulseAI analyses conversational text for distress and emotion signals —
               and shows you which words drove every prediction.
             </p>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {signedIn ? (
+                <Button asChild size="lg">
+                  <Link href="/account">
+                    Open {APP_NAME}
+                    <ArrowRight aria-hidden />
+                  </Link>
+                </Button>
+              ) : (
+                <>
+                  <Button asChild size="lg">
+                    <Link href="/login">
+                      Sign in
+                      <ArrowRight aria-hidden />
+                    </Link>
+                  </Button>
+                  <Button asChild size="lg" variant="outline">
+                    <Link href="/signup">Create an account</Link>
+                  </Button>
+                </>
+              )}
+            </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <StatusPill status={status} label={`API ${status === 'ok' ? 'ready' : status}`} />
@@ -197,7 +231,7 @@ export default async function LandingPage() {
           <footer className="mt-16 space-y-6">
             <DisclaimerBanner />
             <p className="text-muted-foreground text-xs">
-              Next: Module 1 — authentication, roles, and the application shell.
+              Next: Module 2 — the application shell, navigation, and the shared data primitives.
             </p>
           </footer>
         </FadeIn>
