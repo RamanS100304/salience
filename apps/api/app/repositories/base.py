@@ -13,11 +13,15 @@ future change has to fight.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 from uuid import UUID
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+if TYPE_CHECKING:
+    from sqlalchemy import Executable
+    from sqlalchemy.engine import CursorResult
 
 from app.core.pagination import PageParams
 from app.models.base import Base, SoftDeleteMixin
@@ -96,6 +100,17 @@ class BaseRepository(Generic[ModelT]):
     async def exists(self, *filters: Any) -> bool:
         query = select(func.count()).select_from(self.model).where(*filters).limit(1)
         return bool((await self.session.execute(query)).scalar_one())
+
+    async def execute_dml(self, statement: Executable) -> int:
+        """Run a bulk UPDATE or DELETE and return the affected row count.
+
+        ``AsyncSession.execute`` is annotated as returning ``Result``, which has
+        no ``rowcount``; a DML statement always yields a ``CursorResult`` at
+        runtime. The cast states that once, here, rather than in every caller.
+        """
+        result = cast("CursorResult[Any]", await self.session.execute(statement))
+        await self.session.flush()
+        return int(result.rowcount or 0)
 
     # ---------------------------------------------------------------- writes
     async def add(self, entity: ModelT) -> ModelT:

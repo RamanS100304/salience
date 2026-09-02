@@ -10,12 +10,33 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Final, Literal
 
 from pydantic import Field, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 API_ROOT = Path(__file__).resolve().parents[2]
+
+#: Hosts for which TLS is neither available nor meaningful. A connection that
+#: never leaves the machine cannot be intercepted on the wire, and requiring TLS
+#: against one only means a local PostgreSQL — a CI service container, or a
+#: developer who prefers one — can never connect at all.
+LOOPBACK_HOSTS: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1", "[::1]"})
+
+
+def database_host(url: str) -> str:
+    """Extract the host from a SQLAlchemy database URL, without credentials."""
+    authority = url.split("://", 1)[-1]
+    authority = authority.split("@")[-1]
+    authority = authority.split("/", 1)[0]
+    host = authority.rsplit(":", 1)[0] if authority.count(":") == 1 else authority
+    return host.strip()
+
+
+def is_loopback(url: str) -> bool:
+    """Whether the URL points at the local machine."""
+    return database_host(url) in LOOPBACK_HOSTS
+
 
 Environment = Literal["local", "preview", "production"]
 AiProvider = Literal["mock", "mentalbert"]
@@ -68,6 +89,12 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, ge=1, le=120)
     REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=7, ge=1, le=90)
     REFRESH_TOKEN_REMEMBER_ME_DAYS: int = Field(default=30, ge=1, le=365)
+    PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = Field(default=30, ge=5, le=1440)
+
+    # Account lockout. Throttling by account rather than by IP alone, because
+    # an attacker with a botnet has many IPs and only one target email.
+    LOGIN_MAX_FAILED_ATTEMPTS: int = Field(default=5, ge=3, le=20)
+    LOGIN_LOCKOUT_MINUTES: int = Field(default=15, ge=1, le=1440)
 
     # --------------------------------------------------------------------- ai
     AI_PROVIDER: AiProvider = "mock"
@@ -93,11 +120,19 @@ class Settings(BaseSettings):
     )
 
     # ------------------------------------------------------------------- mail
+    # Delivery seam (same pattern as AI and storage): "console" writes the
+    # message to the log, which is the correct default for a machine with no
+    # mail server. Switching to "smtp" is a config change, not a code change.
+    MAILER: Literal["console", "smtp"] = "console"
+
+    #: Base URL used to build links inside outbound mail (password resets).
+    APP_PUBLIC_URL: str = "http://localhost:3000"
+
     SMTP_HOST: str | None = None
     SMTP_PORT: int = 587
     SMTP_USER: str | None = None
     SMTP_PASSWORD: str | None = None
-    SMTP_FROM: str = "PulseAI <no-reply@pulseai.local>"
+    SMTP_FROM: str = "PulseAI <no-reply@pulseai.example.com>"
 
     # ------------------------------------------------------------- validators
     @field_validator("CORS_ORIGINS", mode="before")
@@ -153,6 +188,15 @@ class Settings(BaseSettings):
         if self.STORAGE_BACKEND == "s3" and not self.STORAGE_S3_BUCKET:
             raise ValueError("STORAGE_S3_BUCKET is required when STORAGE_BACKEND=s3.")
 
+        if self.MAILER == "smtp" and not self.SMTP_HOST:
+            raise ValueError("SMTP_HOST is required when MAILER=smtp.")
+
+        if self.is_production and self.MAILER == "console":
+            raise ValueError(
+                "MAILER=console discards password-reset emails. Configure SMTP before "
+                "deploying to production."
+            )
+
         return self
 
     # -------------------------------------------------------------- computed
@@ -183,21 +227,32 @@ class Settings(BaseSettings):
         return path if path.is_absolute() else API_ROOT / path
 
     @property
+    def database_requires_tls(self) -> bool:
+        """TLS is mandatory for every database except one on this machine."""
+        return not is_loopback(self.DATABASE_URL)
+
+    @property
     def engine_connect_args(self) -> dict[str, Any]:
-        """asyncpg connect arguments for a pooled, TLS-only Neon endpoint.
+        """asyncpg connect arguments.
 
         Disabling the statement caches is not optional: PgBouncer in transaction
         mode reuses server connections between transactions, which invalidates
         asyncpg's implicit prepared statements. The resulting failures are
         intermittent rather than immediate, which makes them expensive to
         diagnose later — so the setting is pinned here (ADR-014, rule 2).
+
+        TLS is required for every remote host and skipped for loopback, where it
+        protects nothing and would make a local PostgreSQL — the CI integration
+        database, for one — impossible to reach.
         """
-        return {
+        args: dict[str, Any] = {
             "statement_cache_size": 0,
             "prepared_statement_cache_size": 0,
-            "ssl": "require",
             "server_settings": {"application_name": f"pulseai-api/{self.ENVIRONMENT}"},
         }
+        if self.database_requires_tls:
+            args["ssl"] = "require"
+        return args
 
 
 @lru_cache(maxsize=1)

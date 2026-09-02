@@ -7,7 +7,7 @@ from datetime import datetime
 
 from sqlalchemy import DateTime, MetaData, func
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
-from sqlalchemy.orm import DeclarativeBase, Mapped, declared_attr, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.core.ids import uuid7
 
@@ -33,17 +33,24 @@ class Base(DeclarativeBase):
         return f"<{type(self).__name__} id={identifier}>"
 
 
+# The mixins below declare their columns directly rather than through
+# ``declared_attr``. SQLAlchemy 2.0 copies plain ``mapped_column`` attributes to
+# each subclass, and ``declared_attr`` is only required where a column must be
+# constructed per class — a ForeignKey or a relationship. Using it here would
+# also cost real type safety: mypy resolves a ``declared_attr`` through its
+# descriptor and leaves instance attributes typed ``Mapped[UUID]`` instead of
+# ``UUID``, so every ``user.id`` passed to a plain function becomes an error.
+
+
 class UUIDPkMixin:
     """Time-ordered UUID primary key (ADR-006)."""
 
-    @declared_attr.directive
-    def id(cls) -> Mapped[uuid.UUID]:  # noqa: N805
-        return mapped_column(
-            PgUUID(as_uuid=True),
-            primary_key=True,
-            default=uuid7,
-            sort_order=-100,
-        )
+    id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True),
+        primary_key=True,
+        default=uuid7,
+        sort_order=-100,
+    )
 
 
 class TimestampMixin:
@@ -54,43 +61,36 @@ class TimestampMixin:
     one written by the API.
     """
 
-    @declared_attr.directive
-    def created_at(cls) -> Mapped[datetime]:  # noqa: N805
-        return mapped_column(
-            DateTime(timezone=True),
-            nullable=False,
-            server_default=func.now(),
-            sort_order=100,
-        )
-
-    @declared_attr.directive
-    def updated_at(cls) -> Mapped[datetime]:  # noqa: N805
-        return mapped_column(
-            DateTime(timezone=True),
-            nullable=False,
-            server_default=func.now(),
-            onupdate=func.now(),
-            sort_order=101,
-        )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        sort_order=100,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+        sort_order=101,
+    )
 
 
 class SoftDeleteMixin:
     """Reversible deletion (ADR-007).
 
     Rows are never removed by the application. Every read path must filter on
-    ``deleted_at IS NULL``; the partial indexes in §4.2 exist so that filter is
-    free.
+    ``deleted_at IS NULL``; the partial indexes in the architecture exist so that
+    filter is free.
     """
 
-    @declared_attr.directive
-    def deleted_at(cls) -> Mapped[datetime | None]:  # noqa: N805
-        return mapped_column(
-            DateTime(timezone=True),
-            nullable=True,
-            default=None,
-            index=True,
-            sort_order=102,
-        )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        default=None,
+        index=True,
+        sort_order=102,
+    )
 
     @property
     def is_deleted(self) -> bool:

@@ -2,6 +2,7 @@ import 'server-only';
 
 import { headers } from 'next/headers';
 
+import { getAccessToken } from '@/lib/auth/session';
 import { REQUEST_ID_HEADER } from '@/lib/constants';
 import { serverEnv } from '@/lib/env';
 
@@ -17,9 +18,10 @@ import { ApiError, apiErrorFromResponse } from './problem';
  * The inbound request id is propagated so a log line in FastAPI can be tied back
  * to the page render that caused it.
  *
- * Authentication is layered on in M1: the access token is read from the
- * httpOnly cookie here and attached as a bearer header. Nothing about the call
- * signature changes when that happens.
+ * The access token is read from the httpOnly cookie and attached as a bearer
+ * header, so callers never handle a credential. Renewal is not done here:
+ * a React Server Component cannot write a cookie, so `middleware.ts` refreshes
+ * before the render begins (see the comment there).
  */
 
 export interface ServerFetchOptions extends RequestInit {
@@ -30,6 +32,11 @@ export interface ServerFetchOptions extends RequestInit {
   json?: unknown;
   /** Abort the request after this many milliseconds. */
   timeoutMs?: number;
+  /**
+   * Skip the session cookie. Used by the sign-in and password-reset calls,
+   * which are unauthenticated by definition and must not carry a stale token.
+   */
+  anonymous?: boolean;
   /**
    * Non-2xx statuses to treat as success and parse normally.
    *
@@ -50,6 +57,7 @@ export async function serverFetch<T>(path: string, options: ServerFetchOptions =
     headers: extraHeaders,
     body,
     acceptStatuses = [],
+    anonymous = false,
     ...init
   } = options;
   const { API_INTERNAL_URL } = serverEnv();
@@ -61,11 +69,33 @@ export async function serverFetch<T>(path: string, options: ServerFetchOptions =
     requestHeaders.set('Content-Type', 'application/json');
   }
 
-  // Continue the trace the BFF was handed, rather than starting a new one.
+  if (!anonymous && !requestHeaders.has('Authorization')) {
+    const accessToken = await getAccessToken();
+    if (accessToken) {
+      requestHeaders.set('Authorization', `Bearer ${accessToken}`);
+    }
+  }
+
   const inbound = await headers();
+
+  // Continue the trace the BFF was handed, rather than starting a new one.
   const inboundRequestId = inbound.get(REQUEST_ID_HEADER);
   if (inboundRequestId) {
     requestHeaders.set(REQUEST_ID_HEADER, inboundRequestId);
+  }
+
+  // Forward who the browser actually is. Without this the API sees the Node
+  // process making the call, and every session and audit row records the BFF
+  // instead of the user — which turns "recognise your own devices" into a list
+  // of identical entries reading "node".
+  const userAgent = inbound.get('user-agent');
+  if (userAgent) {
+    requestHeaders.set('User-Agent', userAgent);
+  }
+
+  const clientIp = inbound.get('x-forwarded-for') ?? inbound.get('x-real-ip');
+  if (clientIp) {
+    requestHeaders.set('X-Forwarded-For', clientIp);
   }
 
   const controller = new AbortController();

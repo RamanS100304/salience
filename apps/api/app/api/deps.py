@@ -4,16 +4,15 @@ Every dependency the interface layer injects is assembled here, and only here.
 Routers ask for an abstraction; this module decides which implementation
 satisfies it. That indirection is what makes the Semester-2 model swap a
 configuration change (ADR-005).
-
-Authentication and service-factory dependencies are added in M1 and M3 as their
-layers land. Nothing is stubbed in advance.
 """
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -23,12 +22,30 @@ from app.core.constants import (
     MAX_CURSOR_LIMIT,
     MAX_PAGE_SIZE,
 )
+from app.core.context import RequestContext
 from app.core.database import get_session
+from app.core.exceptions import AuthenticationError, AuthorizationError
 from app.core.pagination import CursorParams, PageParams
+from app.core.permissions import Permission, Role, has_permission
+from app.core.security import AccessTokenClaims, decode_access_token
+from app.mail.contracts import Mailer
+from app.mail.registry import get_mailer
+from app.models.user import User
+from app.repositories.audit_repository import AuditRepository
+from app.repositories.auth_token_repository import (
+    PasswordResetTokenRepository,
+    RefreshTokenRepository,
+)
+from app.repositories.unit_of_work import SqlAlchemyUnitOfWork, UnitOfWork
+from app.repositories.user_repository import UserRepository
+from app.services.audit_service import AuditService
+from app.services.auth_service import AuthService
+from app.services.user_service import UserService
 
 # --------------------------------------------------------------------- core --
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
+MailerDep = Annotated[Mailer, Depends(get_mailer)]
 
 
 # --------------------------------------------------------------- pagination --
@@ -56,3 +73,186 @@ def cursor_params(
 
 Pagination = Annotated[PageParams, Depends(page_params)]
 CursorPagination = Annotated[CursorParams, Depends(cursor_params)]
+
+
+# ------------------------------------------------------------------ context --
+def get_request_context(request: Request) -> RequestContext:
+    """Extract the caller's origin for the audit trail.
+
+    ``X-Forwarded-For`` is trusted because in every deployed environment this
+    application sits behind exactly one proxy that sets it (Render in front of
+    the API, Vercel in front of the BFF). Only the first hop is read — the rest
+    of the header is client-controlled and worthless.
+    """
+    forwarded = request.headers.get("X-Forwarded-For")
+    ip = (
+        forwarded.split(",")[0].strip()
+        if forwarded
+        else (request.client.host if request.client else None)
+    )
+    return RequestContext(ip_address=ip or None, user_agent=request.headers.get("User-Agent"))
+
+
+RequestCtx = Annotated[RequestContext, Depends(get_request_context)]
+
+
+# --------------------------------------------------------------- repositories
+def get_user_repository(session: DbSession) -> UserRepository:
+    return UserRepository(session)
+
+
+def get_refresh_token_repository(session: DbSession) -> RefreshTokenRepository:
+    return RefreshTokenRepository(session)
+
+
+def get_reset_token_repository(session: DbSession) -> PasswordResetTokenRepository:
+    return PasswordResetTokenRepository(session)
+
+
+def get_unit_of_work(session: DbSession) -> UnitOfWork:
+    return SqlAlchemyUnitOfWork(session)
+
+
+def get_audit_service(session: DbSession) -> AuditService:
+    return AuditService(AuditRepository(session))
+
+
+# ------------------------------------------------------------------ services
+def get_auth_service(  # noqa: PLR0917 - FastAPI resolves these by name, never positionally
+    users: Annotated[UserRepository, Depends(get_user_repository)],
+    refresh_tokens: Annotated[RefreshTokenRepository, Depends(get_refresh_token_repository)],
+    reset_tokens: Annotated[PasswordResetTokenRepository, Depends(get_reset_token_repository)],
+    audit: Annotated[AuditService, Depends(get_audit_service)],
+    mailer: MailerDep,
+    settings: AppSettings,
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+) -> AuthService:
+    return AuthService(
+        users=users,
+        refresh_tokens=refresh_tokens,
+        reset_tokens=reset_tokens,
+        audit=audit,
+        mailer=mailer,
+        settings=settings,
+        uow=uow,
+    )
+
+
+def get_user_service(
+    users: Annotated[UserRepository, Depends(get_user_repository)],
+) -> UserService:
+    return UserService(users)
+
+
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+AuditServiceDep = Annotated[AuditService, Depends(get_audit_service)]
+
+
+# --------------------------------------------------------------------- auth --
+_bearer_scheme = HTTPBearer(
+    auto_error=False,
+    scheme_name="AccessToken",
+    description="Short-lived JWT issued by /auth/login. The browser never holds this "
+    "directly — the Next.js BFF attaches it server-side (ADR-002).",
+)
+
+
+async def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+    users: Annotated[UserRepository, Depends(get_user_repository)],
+    settings: AppSettings,
+) -> User:
+    """Resolve the authenticated user, or raise 401.
+
+    Decoding raises ``TokenExpiredError`` specifically for an expired token, and
+    that distinction matters: the BFF silently refreshes on ``TOKEN_EXPIRED`` and
+    signs the user out on anything else.
+
+    The user row is loaded on every request rather than trusted from the token.
+    A JWT is a snapshot — deactivating an account or changing a role has to take
+    effect immediately, not fifteen minutes later.
+    """
+    if credentials is None or not credentials.credentials:
+        raise AuthenticationError("Authentication is required.", code="NOT_AUTHENTICATED")
+
+    claims = decode_access_token(
+        credentials.credentials,
+        secret_key=settings.JWT_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+
+    user = await users.get_with_settings(claims.sub)
+    if user is None:
+        raise AuthenticationError("This account no longer exists.", code="ACCOUNT_NOT_FOUND")
+    if not user.is_active:
+        raise AuthorizationError("This account has been deactivated.", code="ACCOUNT_DISABLED")
+
+    return user
+
+
+CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+async def get_access_claims(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+    settings: AppSettings,
+) -> AccessTokenClaims:
+    """The decoded access token, without a database round trip.
+
+    Used where the endpoint needs something the token knows but the user row does
+    not — currently the session family, so the account screen can mark "this
+    device". Re-verifying the signature costs microseconds; threading the claims
+    through ``get_current_user`` would couple every consumer to a wider return
+    type for the sake of one endpoint.
+    """
+    if credentials is None or not credentials.credentials:
+        raise AuthenticationError("Authentication is required.", code="NOT_AUTHENTICATED")
+    return decode_access_token(
+        credentials.credentials,
+        secret_key=settings.JWT_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+
+
+AccessClaimsDep = Annotated[AccessTokenClaims, Depends(get_access_claims)]
+
+
+def require_roles(*roles: Role) -> Callable[[User], Awaitable[User]]:
+    """Coarse route-level gating by role.
+
+    This is only half of the enforcement. It answers "may this role call this
+    endpoint"; it cannot answer "does this row belong to this user". Services
+    still assert ownership. Route guards alone are how row-level leaks happen.
+    """
+    allowed = frozenset(roles)
+
+    async def guard(user: CurrentUserDep) -> User:
+        if user.role not in allowed:
+            raise AuthorizationError(
+                "Your role does not permit this action.", code="ROLE_NOT_PERMITTED"
+            )
+        return user
+
+    return guard
+
+
+def require_permission(permission: Permission) -> Callable[[User], Awaitable[User]]:
+    """Gate on a capability rather than a role.
+
+    Preferred over ``require_roles``: capabilities survive a role being split or
+    renamed, and the endpoint then documents what it needs rather than who is
+    currently allowed to do it.
+    """
+
+    async def guard(user: CurrentUserDep) -> User:
+        if not has_permission(user.role, permission):
+            raise AuthorizationError(
+                "Your role does not permit this action.", code="PERMISSION_DENIED"
+            )
+        return user
+
+    return guard
+
+
+AdminUser = Annotated[User, Depends(require_roles(Role.ADMIN))]

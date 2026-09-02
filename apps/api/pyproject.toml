@@ -20,6 +20,8 @@ dependencies = [
     "alembic>=1.14.0",
     "structlog>=24.4.0",
     "python-multipart>=0.0.20",
+    "argon2-cffi>=23.1.0",
+    "pyjwt>=2.10.0",
 ]
 
 [project.optional-dependencies]
@@ -73,7 +75,10 @@ ignore = [
 # Module-level generator state, mutated only under a lock (see the docstring).
 "app/core/ids.py" = ["PLW0603"]
 # `UUID as PgUUID` is the conventional alias for the PostgreSQL column type.
-"app/models/base.py" = ["N811"]
+"app/models/*.py" = ["N811"]
+# Inline HTML in email bodies. Wrapping it would change the rendered output,
+# and an email client is not a code reviewer.
+"app/mail/templates.py" = ["E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

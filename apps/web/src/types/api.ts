@@ -7,14 +7,25 @@
  */
 
 export type {
+  AcceptedResponse,
+  CurrentUser,
   Emotion,
   EmotionValence,
   ErrorDetail,
   ExplanationTokenType,
   HealthResponse,
+  LoginRequest,
+  LoginResponse,
+  Permission,
   ProblemDetail,
   ReadinessCheck,
   ReadinessResponse,
+  RegisterRequest,
   RiskLevel,
+  Role,
+  SessionSummary,
+  TokenPair,
+  UserPublic,
+  UserSettings,
   Vocabulary,
 } from '@pulseai/contracts';

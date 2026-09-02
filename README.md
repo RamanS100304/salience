@@ -15,8 +15,8 @@ it does not diagnose, and it does not replace a clinician.
 
 |                    |                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------- |
-| **Current module** | M0 — Foundation ✅                                                                |
-| **Next module**    | M1 — Authentication & RBAC                                                        |
+| **Current module** | M1 — Authentication & RBAC ✅                                                     |
+| **Next module**    | M2 — App shell & navigation                                                       |
 | **AI provider**    | `mock` (deterministic). MentalBERT lands in Semester 2 behind the same interface. |
 
 ---
@@ -29,8 +29,13 @@ Full walkthrough, including the Neon database: **[`docs/SETUP.md`](docs/SETUP.md
 .\scripts\bootstrap.ps1     # install everything, generate a JWT secret
 # → fill in the two Neon URLs in apps/api/.env
 .\scripts\migrate.ps1       # create the schema
+.\scripts\seed.ps1          # three demo accounts, one per role
 .\scripts\dev.ps1           # API on :8000, web on :3000
 ```
+
+Sign in at <http://localhost:3000/login> with any of the seeded accounts —
+`admin@pulseai.example.com`, `researcher@pulseai.example.com`, or
+`reviewer@pulseai.example.com` — using the password `seed.ps1` prints.
 
 macOS / Linux: `make bootstrap`, `make migrate`, `make dev`.
 
@@ -71,7 +76,14 @@ The eight approved emotion labels are declared once, in
 chart palette that forgets an emotion is a compile error, not a blank slice. CI
 fails any pull request where the two have drifted.
 
-**3. Predictions are immutable and attributed.**
+**3. A stolen session dies on first reuse.**
+Every login opens a refresh-token _family_; each refresh revokes the token it
+was given and issues a successor in the same family. Presenting an
+already-revoked token therefore means it was replayed, so the whole family is
+revoked and the audit trail records it. That turns a stolen refresh token from
+indefinite access into one successful use followed by a forced sign-out.
+
+**4. Predictions are immutable and attributed.**
 A prediction is never updated. Re-analysis inserts a new row bound to a new
 model version, so a report generated in October still shows what the model said
 in October. Every prediction surface names the model that produced it.
@@ -128,7 +140,7 @@ containers
 |         | Module                                      | Status     |
 | ------- | ------------------------------------------- | ---------- |
 | M0      | Foundation                                  | ✅         |
-| M1      | Authentication & RBAC                       |            |
+| M1      | Authentication & RBAC                       | ✅         |
 | M2      | App shell & navigation                      |            |
 | M3      | Conversation manager                        |            |
 | M4      | AI service layer                            |            |

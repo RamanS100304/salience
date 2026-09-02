@@ -46,3 +46,18 @@ export type ReadinessCheck = Schemas['ReadinessCheck'];
 /** RFC 9457 Problem Details — the only error shape the API returns. */
 export type ProblemDetail = Schemas['ProblemDetail'];
 export type ErrorDetail = Schemas['ErrorDetail'];
+
+// ------------------------------------------------------------------- auth
+export type Role = Schemas['Role'];
+export type Permission = Schemas['Permission'];
+
+export type UserPublic = Schemas['UserPublic'];
+export type CurrentUser = Schemas['CurrentUser'];
+export type UserSettings = Schemas['UserSettingsRead'];
+
+export type LoginRequest = Schemas['LoginRequest'];
+export type LoginResponse = Schemas['LoginResponse'];
+export type RegisterRequest = Schemas['RegisterRequest'];
+export type TokenPair = Schemas['TokenPair'];
+export type SessionSummary = Schemas['SessionSummary'];
+export type AcceptedResponse = Schemas['AcceptedResponse'];

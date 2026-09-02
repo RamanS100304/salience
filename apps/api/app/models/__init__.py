@@ -5,16 +5,30 @@ Every model module must be imported here. Alembic's autogenerate walks
 never gets a migration.
 
 Modules are added as their owning module lands:
-    M1  user, auth_token, user_settings
+    M1  user, auth_token, user_settings, audit_log
     M3  person, conversation_session, message
     M4  model_version, prediction
     M5  reviewer_note, tag
     M7  report
-    M9  audit_log
 """
 
 from __future__ import annotations
 
+from app.models.audit_log import AuditAction, AuditLog
+from app.models.auth_token import PasswordResetToken, RefreshToken
 from app.models.base import Base, SoftDeleteMixin, TimestampMixin, UUIDPkMixin
+from app.models.user import User
+from app.models.user_settings import UserSettings
 
-__all__ = ["Base", "SoftDeleteMixin", "TimestampMixin", "UUIDPkMixin"]
+__all__ = [
+    "AuditAction",
+    "AuditLog",
+    "Base",
+    "PasswordResetToken",
+    "RefreshToken",
+    "SoftDeleteMixin",
+    "TimestampMixin",
+    "UUIDPkMixin",
+    "User",
+    "UserSettings",
+]

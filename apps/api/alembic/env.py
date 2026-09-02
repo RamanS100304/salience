@@ -15,7 +15,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app.core.config import get_settings
+from app.core.config import get_settings, is_loopback
 from app.models import Base  # Base.metadata is what autogenerate compares against
 
 config = context.config
@@ -27,16 +27,17 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
-    """Return the migration URL, forcing TLS.
+    """Return the migration URL, forcing TLS for any remote host.
 
     Neon rejects unencrypted connections. psycopg negotiates TLS by default, but
-    stating it explicitly means a misconfigured local proxy fails loudly instead
-    of silently downgrading.
+    stating it explicitly means a misconfigured proxy fails loudly instead of
+    silently downgrading. A loopback database is exempt: TLS protects nothing
+    there, and demanding it makes a local PostgreSQL unreachable.
     """
     url = get_settings().DIRECT_DATABASE_URL
-    if "sslmode=" not in url:
-        url += "&sslmode=require" if "?" in url else "?sslmode=require"
-    return url
+    if is_loopback(url) or "sslmode=" in url:
+        return url
+    return url + ("&sslmode=require" if "?" in url else "?sslmode=require")
 
 
 def run_migrations_offline() -> None:

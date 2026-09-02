@@ -11,25 +11,42 @@ concurrency:
   group: ci-api-${{ github.ref }}
   cancel-in-progress: true
 
-defaults:
-  run:
-    working-directory: apps/api
-
 jobs:
   quality:
     name: Lint, type-check, test
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+
+    # A real PostgreSQL, not SQLite. The schema uses CITEXT, JSONB, INET,
+    # partial indexes and a native enum; a substitute database would prove
+    # nothing about the code that actually ships.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pulseai
+          POSTGRES_PASSWORD: pulseai
+          POSTGRES_DB: pulseai_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: apps/api
 
     env:
-      # Unit tests are hermetic: services run against fake repositories and the
-      # HTTP suite runs in-process. These placeholders exist only so fail-fast
-      # settings validation has something well-formed to accept.
       ENVIRONMENT: local
       LOG_LEVEL: WARNING
-      DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/ci
-      DIRECT_DATABASE_URL: postgresql+psycopg://ci:ci@localhost:5432/ci
+      # Loopback, so config skips the TLS requirement it applies to Neon.
+      DATABASE_URL: postgresql+asyncpg://pulseai:pulseai@127.0.0.1:5432/pulseai_test
+      DIRECT_DATABASE_URL: postgresql+psycopg://pulseai:pulseai@127.0.0.1:5432/pulseai_test
       JWT_SECRET_KEY: continuous-integration-secret-value-not-used-anywhere
+      MAILER: console
+      PULSEAI_RUN_INTEGRATION: '1'
 
     steps:
       - uses: actions/checkout@v4
@@ -54,5 +71,17 @@ jobs:
       - name: mypy (strict)
         run: mypy app
 
+      - name: Apply migrations
+        run: alembic upgrade head
+
+      # Fails if a model has drifted from the migrations that build the schema.
+      # Catching that here is what stops a column existing in development and
+      # nowhere else.
+      - name: Schema matches the models
+        run: alembic check
+
       - name: pytest
-        run: pytest --cov=app --cov-report=term-missing -m "not integration and not e2e"
+        run: pytest --cov=app --cov-report=term-missing
+
+      - name: Seed script is runnable
+        run: python -m app.db.seed

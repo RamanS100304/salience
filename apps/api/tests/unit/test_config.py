@@ -56,11 +56,44 @@ def test_s3_backend_requires_a_bucket() -> None:
         make(STORAGE_BACKEND="s3")
 
 
+#: The minimum a production configuration must now satisfy.
+PRODUCTION = {
+    "ENVIRONMENT": "production",
+    "CORS_ORIGINS": "https://app.example.com",
+    "MAILER": "smtp",
+    "SMTP_HOST": "smtp.example.com",
+}
+
+
 def test_docs_are_disabled_in_production() -> None:
-    settings = make(ENVIRONMENT="production", CORS_ORIGINS="https://app.example.com")
+    settings = make(**PRODUCTION)
     assert settings.docs_url is None
     assert settings.openapi_url is None
     assert settings.is_production is True
+
+
+def test_production_rejects_the_console_mailer() -> None:
+    """Otherwise every password-reset email is silently discarded."""
+    with pytest.raises(ValidationError, match="MAILER=console"):
+        make(**{**PRODUCTION, "MAILER": "console"})
+
+
+def test_smtp_mailer_requires_a_host() -> None:
+    with pytest.raises(ValidationError, match="SMTP_HOST"):
+        make(MAILER="smtp")
+
+
+def test_tls_is_required_for_a_remote_database() -> None:
+    settings = make(DATABASE_URL="postgresql+asyncpg://u:p@db.neon.tech/pulseai")
+    assert settings.database_requires_tls is True
+    assert settings.engine_connect_args["ssl"] == "require"
+
+
+def test_tls_is_not_demanded_of_a_loopback_database() -> None:
+    """A local PostgreSQL — the CI integration database — has no TLS to offer."""
+    settings = make(DATABASE_URL="postgresql+asyncpg://u:p@127.0.0.1:5432/pulseai")
+    assert settings.database_requires_tls is False
+    assert "ssl" not in settings.engine_connect_args
 
 
 def test_docs_are_enabled_locally() -> None:
@@ -69,7 +102,9 @@ def test_docs_are_enabled_locally() -> None:
 
 def test_pooler_connect_args_disable_prepared_statements() -> None:
     """Non-negotiable for PgBouncer transaction pooling (ADR-014, rule 2)."""
-    args = make().engine_connect_args
+    args = make(
+        DATABASE_URL="postgresql+asyncpg://u:p@ep-x-pooler.neon.tech/db"
+    ).engine_connect_args
     assert args["statement_cache_size"] == 0
     assert args["prepared_statement_cache_size"] == 0
     assert args["ssl"] == "require"

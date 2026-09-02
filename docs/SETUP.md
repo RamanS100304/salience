@@ -108,11 +108,38 @@ Expected output ends with:
 
 ```
 INFO  [alembic.runtime.migration] Running upgrade  -> 0001, Enable the PostgreSQL extensions the schema depends on
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, Authentication, authorisation and the audit trail
 ```
 
 ---
 
-## 5. Run it
+## 5. Create the demo accounts
+
+```powershell
+.\scripts\seed.ps1          # or:  make seed
+```
+
+Three accounts, one per role, so RBAC can be exercised immediately:
+
+| Role       | Email                            |
+| ---------- | -------------------------------- |
+| Admin      | `admin@pulseai.example.com`      |
+| Researcher | `researcher@pulseai.example.com` |
+| Reviewer   | `reviewer@pulseai.example.com`   |
+
+The script prints the shared password and is idempotent — re-running never
+overwrites a password you have changed. It refuses to run when
+`ENVIRONMENT=production`, because seeding well-known credentials into a deployed
+environment is how demo accounts become an incident. Set `SEED_PASSWORD` to use
+your own.
+
+The addresses sit under `example.com`, which RFC 2606 reserves for
+documentation. They are syntactically valid and cannot reach a real mailbox even
+if you configure SMTP later.
+
+---
+
+## 6. Run it
 
 ```powershell
 .\scripts\dev.ps1            # or:  make dev
@@ -125,15 +152,23 @@ Two windows open:
 | API | <http://127.0.0.1:8000/docs> | Interactive OpenAPI documentation |
 | Web | <http://localhost:3000>      | The PulseAI landing page          |
 
-**How to tell it worked.** Open <http://localhost:3000>. The page renders the
-eight emotion swatches — which it fetched from FastAPI on the server — and a
-**System checks** table showing `database: ok` and `migrations: at head 0001`.
-If both are green, the entire M0 seam is working: Next.js, the API, the shared
-contract, and Neon.
+**How to tell it worked.**
+
+1. Open <http://localhost:3000>. The page renders the eight emotion swatches —
+   fetched from FastAPI on the server — and a **System checks** table showing
+   `database: ok` and `migrations: at head 0002`.
+2. Sign in at <http://localhost:3000/login> as `researcher@pulseai.example.com`.
+   You land on the account page showing your role, your resolved permissions,
+   and one active session marked **This device**.
+3. Sign in as `admin@pulseai.example.com` in a different browser. The same page
+   now shows an **Administration** card that the researcher could not see —
+   `RoleGate` hides it, and the API returns 403 to the researcher independently.
+
+If all three hold, M0 and M1 are working end to end.
 
 ---
 
-## 6. Everyday commands
+## 7. Everyday commands
 
 | Task                          | PowerShell                                                                          | make                             |
 | ----------------------------- | ----------------------------------------------------------------------------------- | -------------------------------- |
@@ -150,7 +185,7 @@ request otherwise (ADR-012).
 
 ---
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 **Start here.** `.\scripts\doctor.ps1` runs every startup step in order —
 toolchain, files, port 8000, application import, resolved settings, a live
@@ -197,13 +232,24 @@ if pnpm rewrites it with placeholders again, replace them with `true` — or run
 `pnpm approve-builds` and accept `esbuild` and `unrs-resolver`. Nothing else in
 the tree is permitted to run scripts.
 
+**No password-reset email arrives**
+Expected. `MAILER=console` is the local default, so the message — including the
+reset link — is written to the API terminal instead of being sent. Copy the link
+from there. Setting `MAILER=smtp` with `SMTP_HOST` switches to real delivery
+with no code change.
+
+**`Incorrect email or password` for an account you are sure exists**
+Five failed attempts lock an account for fifteen minutes; the message deliberately
+does not say so until the lockout is active. Wait it out, or reset the password —
+a successful reset clears the lockout.
+
 **PowerShell refuses to run the scripts**
 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then retry. This
 affects only the current terminal.
 
 ---
 
-## 8. What is deliberately not here
+## 9. What is deliberately not here
 
 - **Docker.** Removed at approval (ADR-013).
 - **A local PostgreSQL install.** Replaced by Neon branches (ADR-014).
