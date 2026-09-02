@@ -1,0 +1,103 @@
+import 'server-only';
+
+import { headers } from 'next/headers';
+
+import { REQUEST_ID_HEADER } from '@/lib/constants';
+import { serverEnv } from '@/lib/env';
+
+import { ApiError, apiErrorFromResponse } from './problem';
+
+/**
+ * The server-side API client.
+ *
+ * Every call from a Server Component or a Server Action goes through here. The
+ * browser never talks to FastAPI directly (ADR-002) — it talks to this app,
+ * which holds the credential and forwards it server-to-server.
+ *
+ * The inbound request id is propagated so a log line in FastAPI can be tied back
+ * to the page render that caused it.
+ *
+ * Authentication is layered on in M1: the access token is read from the
+ * httpOnly cookie here and attached as a bearer header. Nothing about the call
+ * signature changes when that happens.
+ */
+
+export interface ServerFetchOptions extends RequestInit {
+  /**
+   * Serialised as JSON with the appropriate content type. Takes precedence over
+   * `body`, which stays available for the multipart and streaming cases.
+   */
+  json?: unknown;
+  /** Abort the request after this many milliseconds. */
+  timeoutMs?: number;
+  /**
+   * Non-2xx statuses to treat as success and parse normally.
+   *
+   * Some endpoints answer with a full domain body under an error status — the
+   * readiness probe returns 503 with the complete list of failing checks. That
+   * body is information, and throwing it away to raise a generic "request
+   * failed" is strictly worse than reading it.
+   */
+  acceptStatuses?: readonly number[];
+}
+
+const DEFAULT_TIMEOUT_MS = 15_000;
+
+export async function serverFetch<T>(path: string, options: ServerFetchOptions = {}): Promise<T> {
+  const {
+    json,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    headers: extraHeaders,
+    body,
+    acceptStatuses = [],
+    ...init
+  } = options;
+  const { API_INTERNAL_URL } = serverEnv();
+
+  const requestHeaders = new Headers(extraHeaders);
+  requestHeaders.set('Accept', 'application/json');
+
+  if (json !== undefined) {
+    requestHeaders.set('Content-Type', 'application/json');
+  }
+
+  // Continue the trace the BFF was handed, rather than starting a new one.
+  const inbound = await headers();
+  const inboundRequestId = inbound.get(REQUEST_ID_HEADER);
+  if (inboundRequestId) {
+    requestHeaders.set(REQUEST_ID_HEADER, inboundRequestId);
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_INTERNAL_URL}${path}`, {
+      ...init,
+      headers: requestHeaders,
+      body: json === undefined ? body : JSON.stringify(json),
+      signal: controller.signal,
+    });
+  } catch (cause) {
+    const aborted = cause instanceof Error && cause.name === 'AbortError';
+    throw new ApiError(
+      aborted
+        ? `The API did not respond within ${timeoutMs}ms.`
+        : 'Could not reach the API. Is the backend running on ' + API_INTERNAL_URL + '?',
+      { status: 0, code: aborted ? 'API_TIMEOUT' : 'API_UNREACHABLE', cause },
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  if (!response.ok && !acceptStatuses.includes(response.status)) {
+    throw await apiErrorFromResponse(response);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return (await response.json()) as T;
+}

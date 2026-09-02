@@ -1,0 +1,58 @@
+name: CI — Web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      ['apps/web/**', 'packages/**', 'package.json', 'pnpm-*.yaml', '.github/workflows/ci-web.yml']
+  pull_request:
+    paths:
+      ['apps/web/**', 'packages/**', 'package.json', 'pnpm-*.yaml', '.github/workflows/ci-web.yml']
+
+concurrency:
+  group: ci-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, type-check, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      NEXT_PUBLIC_APP_NAME: PulseAI
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      API_INTERNAL_URL: http://127.0.0.1:8000
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prettier
+        run: pnpm format:check
+
+      - name: ESLint
+        run: pnpm --filter @pulseai/web lint
+
+      - name: TypeScript
+        run: pnpm -r --if-present typecheck
+
+      - name: Vitest
+        run: pnpm --filter @pulseai/web test
+
+      # The landing page is dynamic, so the build compiles and type-checks the
+      # route without needing the API to answer.
+      - name: Next build
+        run: pnpm --filter @pulseai/web build

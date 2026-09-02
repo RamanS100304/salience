@@ -1,0 +1,118 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pulseai-api"
+version = "0.1.0"
+description = "PulseAI — Explainable AI Mental Health Conversation Analytics Platform (API)"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.7.0",
+    "email-validator>=2.2.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30.0",
+    "psycopg[binary]>=3.2.3",
+    "greenlet>=3.1.1",
+    "alembic>=1.14.0",
+    "structlog>=24.4.0",
+    "python-multipart>=0.0.20",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "httpx>=0.28.0",
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+# ---------------------------------------------------------------------------
+# Ruff — linter + formatter. One tool, no black/isort/flake8 stack to maintain.
+# ---------------------------------------------------------------------------
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["app", "tests"]
+extend-exclude = ["alembic/versions", ".venv", "venv", ".venv*"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",    # pycodestyle
+    "F",         # pyflakes
+    "I",         # isort
+    "N",         # pep8-naming
+    "UP",        # pyupgrade
+    "B",         # bugbear
+    "C4",        # comprehensions
+    "SIM",       # simplify
+    "RUF",       # ruff-specific
+    "ASYNC",     # async correctness
+    "S",         # bandit security
+    "PL",        # pylint subset
+]
+ignore = [
+    "S101",      # assert — used deliberately in tests and invariants
+    "PLR0913",   # many arguments — constructor injection is the point
+    "B008",      # function call in default — this is how FastAPI Depends works
+    "UP046",     # PEP 695 generics — Generic[T] stays clearer with Pydantic models
+    "UP047",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S105", "S106", "PLR2004", "E402"]
+"app/core/config.py" = ["N805"]
+# Module-level generator state, mutated only under a lock (see the docstring).
+"app/core/ids.py" = ["PLW0603"]
+# `UUID as PgUUID` is the conventional alias for the PostgreSQL column type.
+"app/models/base.py" = ["N811"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+# ---------------------------------------------------------------------------
+# mypy — strict. The domain layer is only trustworthy if it is actually typed.
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+warn_return_any = true
+disallow_untyped_decorators = false
+plugins = ["pydantic.mypy"]
+exclude = ["alembic/versions/", "\\.venv/"]
+
+[[tool.mypy.overrides]]
+module = ["asyncpg.*", "alembic.*"]
+ignore_missing_imports = true
+
+# ---------------------------------------------------------------------------
+# pytest
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q --strict-markers --strict-config"
+markers = [
+    "integration: requires a live database connection (Neon 'test' branch)",
+    "e2e: full HTTP flow through the application",
+]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/db/seed.py", "*/__init__.py"]
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]

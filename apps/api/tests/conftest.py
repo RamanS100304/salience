@@ -1,0 +1,47 @@
+"""Shared test fixtures.
+
+Environment defaults are installed *before* the application is imported so the
+suite never reads a developer's real ``.env``. Real environment variables take
+precedence over the dotenv file in pydantic-settings, so ``setdefault`` here is
+enough to make every unit test hermetic — and a stray connection to a real Neon
+branch during a unit test becomes impossible rather than merely unlikely.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import AsyncIterator
+
+os.environ.setdefault("ENVIRONMENT", "local")
+os.environ.setdefault("LOG_LEVEL", "WARNING")
+os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/pulseai_test")
+os.environ.setdefault(
+    "DIRECT_DATABASE_URL", "postgresql+psycopg://test:test@localhost:5432/pulseai_test"
+)
+os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret-value-not-used-in-any-real-environment")
+os.environ.setdefault("CORS_ORIGINS", "http://localhost:3000")
+
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+
+from app.core.config import Settings, get_settings
+from app.main import create_app
+
+
+@pytest.fixture(scope="session")
+def settings() -> Settings:
+    return get_settings()
+
+
+@pytest.fixture
+def app(settings: Settings) -> FastAPI:
+    return create_app(settings)
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """HTTP client bound directly to the ASGI app — no network, no server."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as http_client:
+        yield http_client

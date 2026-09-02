@@ -1,0 +1,25 @@
+{
+  "name": "pulseai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PulseAI — Explainable AI Mental Health Conversation Analytics Platform",
+  "engines": {
+    "node": ">=20.11.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @pulseai/web dev",
+    "build": "pnpm --filter @pulseai/contracts build && pnpm --filter @pulseai/web build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "format": "prettier --write \"**/*.{ts,tsx,mjs,json,md,css,yaml,yml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,mjs,json,md,css,yaml,yml}\"",
+    "generate:types": "node scripts/generate-types.mjs"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "prettier-plugin-tailwindcss": "^0.6.9",
+    "typescript": "^5.7.2"
+  }
+}

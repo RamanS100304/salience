@@ -1,0 +1,153 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   PulseAI design tokens (ADR-011, §8.2)
+
+   Dark is the product's default theme, not an inversion bolted on afterwards:
+   the dark palette below is the designed one, and the light palette is derived
+   from it. Every colour a component can use is declared here as an HSL triplet
+   so Tailwind can compose it with opacity modifiers (`bg-primary/10`).
+   ========================================================================== */
+
+@layer base {
+  :root {
+    /* Light theme — derived from the dark palette, not the other way round. */
+    --background: 0 0% 100%;
+    --foreground: 240 10% 3.9%;
+
+    --surface: 240 5% 98%;
+    --surface-elevated: 0 0% 100%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 3.9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 3.9%;
+
+    --primary: 239 84% 67%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 46%;
+
+    --accent: 240 5% 96%;
+    --accent-foreground: 240 6% 10%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
+    --ring: 239 84% 67%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    /* The designed palette. */
+    --background: 240 10% 3.9%; /* #09090B */
+    --foreground: 0 0% 98%; /* #FAFAFA */
+
+    --surface: 240 6% 6%; /* #111113 */
+    --surface-elevated: 240 4% 10%; /* #18181B */
+
+    --card: 240 6% 6%;
+    --card-foreground: 0 0% 98%;
+
+    --popover: 240 4% 10%;
+    --popover-foreground: 0 0% 98%;
+
+    --primary: 239 84% 67%; /* indigo-500 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 240 4% 12%;
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 240 4% 12%;
+    --muted-foreground: 240 5% 65%; /* #A1A1AA */
+
+    --accent: 240 4% 14%;
+    --accent-foreground: 0 0% 98%;
+
+    --destructive: 350 89% 60%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 240 6% 16%; /* #27272A */
+    --input: 240 6% 16%;
+    --ring: 239 84% 67%;
+  }
+
+  /* Semantic colours. Identical in both themes: a High-risk message must not
+     change colour when the operator flips the theme, because the hue is part of
+     the meaning rather than part of the decoration. */
+  :root,
+  .dark {
+    --risk-high: 350 89% 60%; /* #F43F5E */
+    --risk-medium: 38 92% 50%; /* #F59E0B */
+    --risk-low: 160 84% 39%; /* #10B981 */
+
+    --emotion-despair: 263 70% 58%; /* #7C3AED */
+    --emotion-anxiety: 38 92% 50%; /* #F59E0B */
+    --emotion-anger: 0 84% 60%; /* #EF4444 */
+    --emotion-sadness: 217 91% 60%; /* #3B82F6 */
+    --emotion-fear: 292 84% 61%; /* #D946EF */
+    --emotion-hope: 160 84% 39%; /* #10B981 */
+    --emotion-neutral: 240 4% 46%; /* #71717A */
+    --emotion-joy: 187 85% 53%; /* #22D3EE */
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings:
+      'rlig' 1,
+      'calt' 1;
+  }
+
+  /* Keyboard focus must always be visible; pointer focus must not shout. */
+  :focus-visible {
+    @apply ring-ring ring-offset-background outline-none ring-2 ring-offset-2;
+  }
+
+  ::selection {
+    @apply bg-primary/25;
+  }
+}
+
+@layer components {
+  /* Used sparingly and deliberately: the command palette, modal overlays, the
+     auth shell, and sticky table headers. Everywhere else it makes a dark UI
+     look cheap (§8.2). */
+  .glass {
+    @apply bg-surface/70 border border-white/5 backdrop-blur-xl;
+  }
+
+  .text-gradient {
+    @apply from-foreground via-foreground to-foreground/55 bg-gradient-to-br bg-clip-text text-transparent;
+  }
+}
+
+/* Every animation in the product respects this. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

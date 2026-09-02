@@ -1,0 +1,133 @@
+"""Generic repository.
+
+A repository owns *how data is fetched and written*. It does not own *whether it
+should be* — no authorization, no business rules, no transaction management
+(ADR-004, rules 3 and 6). Services compose repositories and decide.
+
+Concrete repositories subclass this and add only the queries their aggregate
+needs. When a query is more than a filtered select, it belongs in the concrete
+subclass, not here: a base class that grows a query DSL becomes the thing every
+future change has to fight.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any, Generic, TypeVar
+from uuid import UUID
+
+from sqlalchemy import Select, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.pagination import PageParams
+from app.models.base import Base, SoftDeleteMixin
+
+ModelT = TypeVar("ModelT", bound=Base)
+
+
+class BaseRepository(Generic[ModelT]):
+    """CRUD primitives shared by every aggregate."""
+
+    model: type[ModelT]
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    # ------------------------------------------------------------- internals
+    @property
+    def _supports_soft_delete(self) -> bool:
+        return issubclass(self.model, SoftDeleteMixin)
+
+    def _base_query(self, *, include_deleted: bool = False) -> Select[tuple[ModelT]]:
+        query = select(self.model)
+        if self._supports_soft_delete and not include_deleted:
+            query = query.where(self.model.deleted_at.is_(None))  # type: ignore[attr-defined]
+        return query
+
+    # ----------------------------------------------------------------- reads
+    async def get(self, entity_id: UUID, *, include_deleted: bool = False) -> ModelT | None:
+        """Return one entity by id, or ``None``.
+
+        Returning ``None`` rather than raising is deliberate: only the service
+        knows whether absence is an error (a fetch) or expected (an upsert probe).
+        """
+        query = self._base_query(include_deleted=include_deleted).where(
+            self.model.id == entity_id  # type: ignore[attr-defined]
+        )
+        return (await self.session.execute(query)).scalar_one_or_none()
+
+    async def paginate(
+        self,
+        *,
+        params: PageParams,
+        filters: list[Any] | None = None,
+        order_by: Any | None = None,
+        include_deleted: bool = False,
+    ) -> tuple[list[ModelT], int]:
+        """Return one page of entities together with the total match count.
+
+        Named ``paginate`` rather than ``list`` deliberately: a method called
+        ``list`` shadows the builtin inside the class body, which makes every
+        ``list[...]`` annotation in the class resolve to the method instead of
+        the type.
+        """
+        query = self._base_query(include_deleted=include_deleted)
+        if filters:
+            query = query.where(*filters)
+
+        total = await self.count(filters=filters, include_deleted=include_deleted)
+
+        query = query.order_by(order_by if order_by is not None else self.model.id.desc())  # type: ignore[attr-defined]
+        query = query.offset(params.offset).limit(params.limit)
+
+        rows = (await self.session.execute(query)).scalars().all()
+        return list(rows), total
+
+    async def count(
+        self, *, filters: list[Any] | None = None, include_deleted: bool = False
+    ) -> int:
+        query = select(func.count()).select_from(self.model)
+        if self._supports_soft_delete and not include_deleted:
+            query = query.where(self.model.deleted_at.is_(None))  # type: ignore[attr-defined]
+        if filters:
+            query = query.where(*filters)
+        return (await self.session.execute(query)).scalar_one()
+
+    async def exists(self, *filters: Any) -> bool:
+        query = select(func.count()).select_from(self.model).where(*filters).limit(1)
+        return bool((await self.session.execute(query)).scalar_one())
+
+    # ---------------------------------------------------------------- writes
+    async def add(self, entity: ModelT) -> ModelT:
+        """Stage a new entity and flush so its server-side defaults are populated.
+
+        Flush, never commit — the transaction belongs to the service.
+        """
+        self.session.add(entity)
+        await self.session.flush()
+        return entity
+
+    async def update(self, entity: ModelT, **changes: Any) -> ModelT:
+        for field, value in changes.items():
+            setattr(entity, field, value)
+        await self.session.flush()
+        return entity
+
+    async def soft_delete(self, entity: ModelT) -> ModelT:
+        if not self._supports_soft_delete:
+            raise TypeError(f"{self.model.__name__} does not support soft deletion")
+        entity.deleted_at = datetime.now(UTC)  # type: ignore[attr-defined]
+        await self.session.flush()
+        return entity
+
+    async def restore(self, entity: ModelT) -> ModelT:
+        if not self._supports_soft_delete:
+            raise TypeError(f"{self.model.__name__} does not support soft deletion")
+        entity.deleted_at = None  # type: ignore[attr-defined]
+        await self.session.flush()
+        return entity
+
+    async def hard_delete(self, entity: ModelT) -> None:
+        """Irreversible removal. Reserved for the admin purge path (ADR-007)."""
+        await self.session.delete(entity)
+        await self.session.flush()

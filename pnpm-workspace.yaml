@@ -1,0 +1,16 @@
+packages:
+  - 'apps/web'
+  - 'packages/*'
+
+# pnpm blocks dependency lifecycle scripts by default — a supply-chain
+# protection, and a good one. These two genuinely need to run:
+#
+#   esbuild        downloads its native binary; vitest cannot run without it
+#   unrs-resolver  compiles the native module eslint's import resolver uses
+#
+# Every other package in the tree stays blocked. Newer pnpm writes this key
+# itself with "set this to true or false" placeholders and then refuses to
+# install until a human decides; these are those decisions.
+allowBuilds:
+  esbuild: true
+  unrs-resolver: true

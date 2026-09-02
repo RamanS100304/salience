@@ -1,0 +1,58 @@
+name: CI — API contract
+
+# The frontend is generated from the backend's OpenAPI schema (ADR-012). If a
+# backend change alters the schema and the generated types are not regenerated,
+# the two halves drift silently and the failure surfaces at runtime, in a
+# component, weeks later. This job makes that a merge blocker instead.
+
+on:
+  pull_request:
+    paths: ['apps/api/**', 'packages/contracts/**', 'docs/api/openapi.json']
+
+concurrency:
+  group: contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    name: Schema is in sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      ENVIRONMENT: local
+      DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/ci
+      DIRECT_DATABASE_URL: postgresql+psycopg://ci:ci@localhost:5432/ci
+      JWT_SECRET_KEY: continuous-integration-secret-value-not-used-anywhere
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install API dependencies
+        run: pip install -e ".[dev]"
+        working-directory: apps/api
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fail if docs/api/openapi.json is stale
+        run: node scripts/generate-types.mjs --check
+
+      - name: Fail if packages/contracts is stale
+        run: |
+          node scripts/generate-types.mjs
+          git diff --exit-code -- packages/contracts/src/generated \
+            || (echo "::error::Run 'pnpm generate:types' and commit the result." && exit 1)

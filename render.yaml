@@ -1,0 +1,51 @@
+# Render blueprint for the PulseAI API.
+#
+# Native Python runtime, no Dockerfile (ADR-013). Migrations run as a
+# pre-deploy command rather than at application startup, because startup
+# migrations race across replicas.
+
+services:
+  - type: web
+    name: pulseai-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: apps/api
+    healthCheckPath: /api/v1/health/ready
+
+    buildCommand: |
+      pip install --upgrade pip
+      pip install -r requirements.txt
+
+    preDeployCommand: alembic upgrade head
+
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log
+
+    envVars:
+      - key: PYTHON_VERSION
+        value: '3.12'
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: AI_PROVIDER
+        value: mock
+      - key: STORAGE_BACKEND
+        value: s3
+      # Set in the Render dashboard — never in this file.
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: STORAGE_S3_BUCKET
+        sync: false
+      - key: STORAGE_S3_ENDPOINT_URL
+        sync: false
+      - key: STORAGE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: STORAGE_S3_SECRET_ACCESS_KEY
+        sync: false
