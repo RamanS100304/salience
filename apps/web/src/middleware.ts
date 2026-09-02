@@ -25,13 +25,26 @@ import {
  * the signing key out of the edge runtime entirely.
  */
 
-/** Everything under these prefixes requires a session. */
-const PROTECTED_PREFIXES = ['/account'] as const;
+/**
+ * Everything under these prefixes requires a session.
+ *
+ * Kept in step with the application shell: every route rendered inside
+ * `app/(app)` belongs here. The API enforces the same rules independently —
+ * this list only decides whether to render a page or send someone to sign in.
+ */
+const PROTECTED_PREFIXES = [
+  '/dashboard',
+  '/persons',
+  '/analytics',
+  '/reports',
+  '/settings',
+  '/account',
+] as const;
 
 /** Signed-in users are bounced away from these. */
 const AUTH_PREFIXES = ['/login', '/signup', '/forgot-password', '/reset-password'] as const;
 
-const SIGNED_IN_LANDING = '/account';
+const SIGNED_IN_LANDING = '/dashboard';
 
 function matches(pathname: string, prefixes: readonly string[]): boolean {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

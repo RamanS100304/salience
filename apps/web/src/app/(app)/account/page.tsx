@@ -4,12 +4,14 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { FadeIn } from '@/components/motion/fade-in';
+import { PageHeader } from '@/components/shared/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { logoutAction, revokeSessionAction } from '@/features/auth/actions';
 import { RoleGate } from '@/features/auth/components/role-gate';
+import { getCurrentUser } from '@/features/auth/queries';
 import { endpoints } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/problem';
 import { serverFetch } from '@/lib/api/server';
@@ -28,8 +30,10 @@ const ROLE_DESCRIPTION: Record<string, string> = {
 
 async function loadAccount(): Promise<{ user: CurrentUser; sessions: SessionSummary[] }> {
   try {
+    // `getCurrentUser` is request-cached, so this shares the single
+    // `/auth/me` call the application shell has already made this render.
     const [user, sessions] = await Promise.all([
-      serverFetch<CurrentUser>(endpoints.auth.me()),
+      getCurrentUser(),
       serverFetch<SessionSummary[]>(endpoints.auth.sessions()),
     ]);
     return { user, sessions };
@@ -49,12 +53,10 @@ export default async function AccountPage() {
   return (
     <div className="space-y-10">
       <FadeIn>
-        <header className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Account</h1>
-          <p className="text-muted-foreground text-sm">
-            Your identity, what your role permits, and where you are signed in.
-          </p>
-        </header>
+        <PageHeader
+          title="Account"
+          description="Your identity, what your role permits, and where you are signed in."
+        />
       </FadeIn>
 
       <FadeIn delay={0.06}>

@@ -15,8 +15,8 @@ it does not diagnose, and it does not replace a clinician.
 
 |                    |                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------- |
-| **Current module** | M1 — Authentication & RBAC ✅                                                     |
-| **Next module**    | M2 — App shell & navigation                                                       |
+| **Current module** | M2 — App shell & navigation ✅                                                    |
+| **Next module**    | M3 — Conversation manager                                                         |
 | **AI provider**    | `mock` (deterministic). MentalBERT lands in Semester 2 behind the same interface. |
 
 ---
@@ -141,7 +141,7 @@ containers
 | ------- | ------------------------------------------- | ---------- |
 | M0      | Foundation                                  | ✅         |
 | M1      | Authentication & RBAC                       | ✅         |
-| M2      | App shell & navigation                      |            |
+| M2      | App shell & navigation                      | ✅         |
 | M3      | Conversation manager                        |            |
 | M4      | AI service layer                            |            |
 | M5      | Conversation analysis UI                    |            |

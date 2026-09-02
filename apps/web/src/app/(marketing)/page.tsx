@@ -78,7 +78,7 @@ export default async function LandingPage() {
           <header className="space-y-6">
             <Badge variant="outline" className="gap-2">
               <Sparkles className="size-3" aria-hidden />
-              Module 1 — Authentication &amp; RBAC
+              Module 2 — Application shell &amp; navigation
             </Badge>
 
             <h1 className="text-gradient max-w-3xl text-balance text-4xl font-semibold tracking-tight sm:text-6xl">
@@ -93,7 +93,7 @@ export default async function LandingPage() {
             <div className="flex flex-wrap items-center gap-3">
               {signedIn ? (
                 <Button asChild size="lg">
-                  <Link href="/account">
+                  <Link href="/dashboard">
                     Open {APP_NAME}
                     <ArrowRight aria-hidden />
                   </Link>
@@ -231,7 +231,7 @@ export default async function LandingPage() {
           <footer className="mt-16 space-y-6">
             <DisclaimerBanner />
             <p className="text-muted-foreground text-xs">
-              Next: Module 2 — the application shell, navigation, and the shared data primitives.
+              Next: Module 3 — the conversation manager: people, sessions, and messages.
             </p>
           </footer>
         </FadeIn>
