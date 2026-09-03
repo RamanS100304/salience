@@ -9,11 +9,17 @@
  *
  *   node scripts/generate-types.mjs           regenerate
  *   node scripts/generate-types.mjs --check    fail if the committed schema is stale (CI)
+ *
+ * The TypeScript step calls openapi-typescript's Node API rather than shelling
+ * out to its CLI through pnpm. That is not a style preference — see the comment
+ * above generateTypes().
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import openapiTS, { COMMENT_HEADER, astToString } from 'openapi-typescript';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const API_DIR = join(ROOT, 'apps', 'api');
@@ -53,6 +59,8 @@ function exportSchema() {
     'sys.stdout.write(json.dumps(create_app().openapi(), indent=2, sort_keys=True))',
   ].join('; ');
 
+  // Spawning python is safe without a shell on every platform: the venv path
+  // resolves to a real .exe on Windows, not a .cmd shim.
   const result = spawnSync(python, ['-c', program], {
     cwd: API_DIR,
     encoding: 'utf8',
@@ -68,17 +76,39 @@ function exportSchema() {
 
   if (result.error) fail(`could not run "${python}": ${result.error.message}`);
   if (result.status !== 0) fail(`schema export failed:\n${result.stderr}`);
-  return `${result.stdout}\n`;
+
+  // Normalise line endings. Python's stdout is in text mode, so on Windows it
+  // translates every \n into \r\n; on Linux it does not. Without this the
+  // committed schema would flip line endings depending on who regenerated it,
+  // and `--check` would fail forever on Windows — comparing CRLF output against
+  // a checkout that .gitattributes pins to LF.
+  return `${result.stdout.replace(/\r\n/g, '\n')}\n`;
 }
 
-function generateTypes() {
-  const result = spawnSync(
-    process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
-    ['exec', 'openapi-typescript', SCHEMA_PATH, '--output', TYPES_PATH, '--root-types'],
-    { cwd: ROOT, encoding: 'utf8', stdio: 'inherit' },
-  );
-  if (result.status !== 0) fail('openapi-typescript failed');
-  writeFileSync(TYPES_PATH, BANNER + readFileSync(TYPES_PATH, 'utf8'), 'utf8');
+/**
+ * Render the schema to TypeScript, in this process.
+ *
+ * This used to run `pnpm exec openapi-typescript` with `cwd` set to the
+ * repository root — but `openapi-typescript` was a dependency of
+ * `packages/contracts`, not of the root. pnpm does not hoist a workspace
+ * package's dependencies to the root bin directory, so the binary was not on
+ * the path `pnpm exec` searches and the command failed before it ever saw the
+ * schema. The root now declares the dependency, because this file imports it.
+ *
+ * The failure was invisible for a second reason worth keeping in mind: the old
+ * code tested only `result.status !== 0` and reported a fixed string, throwing
+ * away `result.stderr` and `result.error`. Every possible cause — a missing
+ * binary, an invalid schema, a spawn that never started — produced the same
+ * five words. Errors are now reported with what actually happened.
+ *
+ * Calling the Node API rather than the CLI removes the subprocess entirely,
+ * along with the shell quoting and platform differences that come with it. It
+ * is what the CLI does internally — including `COMMENT_HEADER`, re-used here
+ * rather than retyped — so the emitted file is byte-identical to the CLI's.
+ */
+async function generateTypes() {
+  const ast = await openapiTS(pathToFileURL(SCHEMA_PATH), { rootTypes: true });
+  writeFileSync(TYPES_PATH, BANNER + COMMENT_HEADER + astToString(ast), 'utf8');
 }
 
 const schema = exportSchema();
@@ -99,5 +129,14 @@ mkdirSync(dirname(SCHEMA_PATH), { recursive: true });
 mkdirSync(dirname(TYPES_PATH), { recursive: true });
 writeFileSync(SCHEMA_PATH, schema, 'utf8');
 console.log(`wrote ${SCHEMA_PATH.replace(ROOT, '.')}`);
-generateTypes();
+
+try {
+  await generateTypes();
+} catch (error) {
+  // Surface what actually went wrong. The previous version collapsed every
+  // failure into one sentence, which is how a spawn error spent an evening
+  // looking like a schema error.
+  fail(`openapi-typescript failed:\n${error?.stack ?? error}`);
+}
+
 console.log(`wrote ${TYPES_PATH.replace(ROOT, '.')}`);
