@@ -1,3 +1,5 @@
+import { clientEnv } from '@/lib/env';
+
 import { ApiError, apiErrorFromResponse } from './problem';
 
 /**
@@ -27,7 +29,14 @@ import { ApiError, apiErrorFromResponse } from './problem';
 /** Everything here is relative to the BFF passthrough, never to the API host. */
 export const PROXY_PREFIX = '/api/proxy';
 
-const DEFAULT_TIMEOUT_MS = 20_000;
+/**
+ * The browser waits for the proxy, and the proxy may make two upstream attempts
+ * — one that answers 401, and the retry after renewal. Bounding the browser at
+ * the same number as a single attempt would make the caller give up on a
+ * request that was still legitimately in progress, and report a timeout for
+ * what was actually a successful renewal.
+ */
+const DEFAULT_TIMEOUT_MS = 2 * clientEnv.NEXT_PUBLIC_API_TIMEOUT_MS + 1_000;
 
 export interface ClientFetchOptions extends Omit<RequestInit, 'body'> {
   /** Serialised as JSON with the appropriate content type. */

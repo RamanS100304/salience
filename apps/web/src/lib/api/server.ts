@@ -4,7 +4,7 @@ import { headers } from 'next/headers';
 
 import { getAccessToken } from '@/lib/auth/session';
 import { REQUEST_ID_HEADER } from '@/lib/constants';
-import { serverEnv } from '@/lib/env';
+import { clientEnv, serverEnv } from '@/lib/env';
 
 import { ApiError, apiErrorFromResponse } from './problem';
 
@@ -48,7 +48,11 @@ export interface ServerFetchOptions extends RequestInit {
   acceptStatuses?: readonly number[];
 }
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+/**
+ * One knob, three consumers — see `NEXT_PUBLIC_API_TIMEOUT_MS` in `lib/env.ts`.
+ * A caller may still override it per request where it knows better.
+ */
+const DEFAULT_TIMEOUT_MS = clientEnv.NEXT_PUBLIC_API_TIMEOUT_MS;
 
 export async function serverFetch<T>(path: string, options: ServerFetchOptions = {}): Promise<T> {
   const {

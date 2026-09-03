@@ -9,7 +9,7 @@ import {
   clearedSessionCookies,
 } from '@/lib/auth/session';
 import { REQUEST_ID_HEADER } from '@/lib/constants';
-import { serverEnv } from '@/lib/env';
+import { clientEnv, serverEnv } from '@/lib/env';
 
 /**
  * The authenticated passthrough (§3.3).
@@ -62,7 +62,12 @@ const FORWARDED_RESPONSE_HEADERS = ['content-type', 'server-timing', REQUEST_ID_
 
 const METHODS_WITH_BODY = new Set(['POST', 'PUT', 'PATCH']);
 
-const TIMEOUT_MS = 20_000;
+/**
+ * The ceiling on one upstream attempt. A 401 costs a second attempt after the
+ * renewal, so a request can legitimately take up to twice this — which is why
+ * `lib/api/client.ts` allows for two of them before giving up on the proxy.
+ */
+const TIMEOUT_MS = clientEnv.NEXT_PUBLIC_API_TIMEOUT_MS;
 
 interface RouteContext {
   params: Promise<{ path: string[] }>;
