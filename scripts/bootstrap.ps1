@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <#
-    PulseAI — one-time developer bootstrap (Windows / PowerShell).
+    Salience — one-time developer bootstrap (Windows / PowerShell).
 
     Creates the backend virtual environment, installs Python and Node
     dependencies, and copies the .env templates if they do not exist yet.

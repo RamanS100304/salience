@@ -25,7 +25,7 @@ pytestmark = [pytest.mark.integration, requires_database]
 PASSWORD = "correct-horse-battery"
 
 
-async def register(api: AsyncClient, email: str = "flow@pulseai.example.com") -> dict[str, object]:
+async def register(api: AsyncClient, email: str = "flow@salience.example.com") -> dict[str, object]:
     response = await api.post(
         "/auth/register",
         json={"email": email, "full_name": "Flow Tester", "password": PASSWORD},
@@ -34,7 +34,7 @@ async def register(api: AsyncClient, email: str = "flow@pulseai.example.com") ->
     return response.json()
 
 
-async def login(api: AsyncClient, email: str = "flow@pulseai.example.com") -> dict[str, str]:
+async def login(api: AsyncClient, email: str = "flow@salience.example.com") -> dict[str, str]:
     response = await api.post("/auth/login", json={"email": email, "password": PASSWORD})
     assert response.status_code == 200, response.text
     return response.json()
@@ -50,18 +50,18 @@ class TestRegistrationAndLogin:
             "/auth/me", headers={"Authorization": f"Bearer {tokens['access_token']}"}
         )
         assert me.status_code == 200
-        assert me.json()["email"] == "flow@pulseai.example.com"
+        assert me.json()["email"] == "flow@salience.example.com"
         assert me.json()["settings"] is not None
 
     async def test_email_uniqueness_is_case_insensitive_in_the_database(
         self, api: AsyncClient
     ) -> None:
         """CITEXT, not application-level lowercasing."""
-        await register(api, "Mixed.Case@pulseai.example.com")
+        await register(api, "Mixed.Case@salience.example.com")
         duplicate = await api.post(
             "/auth/register",
             json={
-                "email": "mixed.case@pulseai.example.com",
+                "email": "mixed.case@salience.example.com",
                 "full_name": "Imposter",
                 "password": PASSWORD,
             },
@@ -69,9 +69,9 @@ class TestRegistrationAndLogin:
         assert duplicate.status_code == 409
 
     async def test_login_accepts_a_differently_cased_address(self, api: AsyncClient) -> None:
-        await register(api, "Casing@pulseai.example.com")
+        await register(api, "Casing@salience.example.com")
         response = await api.post(
-            "/auth/login", json={"email": "CASING@pulseai.example.com", "password": PASSWORD}
+            "/auth/login", json={"email": "CASING@salience.example.com", "password": PASSWORD}
         )
         assert response.status_code == 200
 
@@ -182,7 +182,7 @@ class TestAuditTrail:
         await login(api)
         await api.post(
             "/auth/login",
-            json={"email": "flow@pulseai.example.com", "password": "wrong-password"},
+            json={"email": "flow@salience.example.com", "password": "wrong-password"},
         )
 
         actions = (await db_session.execute(select(AuditLog.action))).scalars().all()

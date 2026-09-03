@@ -1,6 +1,6 @@
 'use client';
 
-import type { CurrentUser } from '@pulseai/contracts';
+import type { CurrentUser } from '@salience/contracts';
 import { Menu, Search } from 'lucide-react';
 
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';

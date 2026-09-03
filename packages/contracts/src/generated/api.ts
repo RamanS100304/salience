@@ -1,5 +1,5 @@
 /**
- * PulseAI API contract — GENERATED FILE, DO NOT EDIT.
+ * Salience API contract — GENERATED FILE, DO NOT EDIT.
  *
  * Regenerate with:  pnpm generate:types
  * Source of truth:  apps/api (FastAPI + Pydantic v2)
@@ -706,7 +706,7 @@ export interface components {
             environment: string;
             /**
              * Service
-             * @default pulseai-api
+             * @default salience-api
              */
             service: string;
             /**
@@ -1019,7 +1019,7 @@ export interface components {
          *       "request_id": "01J8ZR8Q5S0000000000000000",
          *       "status": 404,
          *       "title": "Resource not found",
-         *       "type": "https://api.pulseai.app/errors/resource-not-found"
+         *       "type": "https://api.salience.app/errors/resource-not-found"
          *     }
          */
         ProblemDetail: {

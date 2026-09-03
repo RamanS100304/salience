@@ -15,7 +15,7 @@
  * must not import `server-only`, and must not assume `document` exists.
  */
 
-export const SIDEBAR_COOKIE = 'pulseai_sidebar';
+export const SIDEBAR_COOKIE = 'salience_sidebar';
 
 /** A preference, not a session: a year is the right order of magnitude. */
 export const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;

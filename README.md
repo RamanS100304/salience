@@ -1,12 +1,12 @@
-# PulseAI
+# Salience
 
 **Explainable AI Mental Health Conversation Analytics Platform**
 
-PulseAI analyses conversational text for distress and emotion signals, and shows
+Salience analyses conversational text for distress and emotion signals, and shows
 which words drove every prediction. It is a decision-support and research tool:
 it does not diagnose, and it does not replace a clinician.
 
-> PulseAI is a decision-support and research tool. Its output is not a diagnosis
+> Salience is a decision-support and research tool. Its output is not a diagnosis
 > and must not be used as a substitute for professional clinical judgement.
 
 ---
@@ -34,8 +34,8 @@ Full walkthrough, including the Neon database: **[`docs/SETUP.md`](docs/SETUP.md
 ```
 
 Sign in at <http://localhost:3000/login> with any of the seeded accounts —
-`admin@pulseai.example.com`, `researcher@pulseai.example.com`, or
-`reviewer@pulseai.example.com` — using the password `seed.ps1` prints.
+`admin@salience.example.com`, `researcher@salience.example.com`, or
+`reviewer@salience.example.com` — using the password `seed.ps1` prints.
 
 macOS / Linux: `make bootstrap`, `make migrate`, `make dev`.
 
@@ -47,7 +47,7 @@ startup step and writes a redacted report to `logs\doctor.log`.
 ## Repository layout
 
 ```
-pulseai/
+salience/
 ├── apps/
 │   ├── api/            FastAPI · Clean Architecture · SQLAlchemy 2.0 · Alembic
 │   └── web/            Next.js 15 App Router · TypeScript · Tailwind · shadcn/ui

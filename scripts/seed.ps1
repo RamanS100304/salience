@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <#
-    PulseAI — load the demo dataset.
+    Salience — load the demo dataset.
 
     Creates one account per role. Idempotent: existing accounts are left alone,
     so re-running never overwrites a password you have changed. The script

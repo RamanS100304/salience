@@ -20,7 +20,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error('[PulseAI] unhandled error', error);
+    console.error('[Salience] unhandled error', error);
   }, [error]);
 
   return (

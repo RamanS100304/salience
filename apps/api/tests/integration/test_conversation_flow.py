@@ -82,7 +82,7 @@ async def make_session(
 # --------------------------------------------------------------------- tests --
 class TestTheHappyPath:
     async def test_person_to_session_to_transcript(self, api: AsyncClient) -> None:
-        headers = await actor(api, "happy@pulseai.example.com")
+        headers = await actor(api, "happy@salience.example.com")
 
         person = await make_person(api, headers, "Person A")
         session = await make_session(api, headers, person["id"])
@@ -112,7 +112,7 @@ class TestTheHappyPath:
         assert row["message_count"] == 2
 
     async def test_a_person_carries_its_subresource_link(self, api: AsyncClient) -> None:
-        headers = await actor(api, "nested@pulseai.example.com")
+        headers = await actor(api, "nested@salience.example.com")
         person = await make_person(api, headers, "Person A")
         await make_session(api, headers, person["id"], "First")
         await make_session(api, headers, person["id"], "Second")
@@ -125,7 +125,7 @@ class TestTheHappyPath:
 
 class TestTheDatabaseEnforcesWhatTheServiceClaims:
     async def test_a_live_duplicate_code_is_rejected(self, api: AsyncClient) -> None:
-        headers = await actor(api, "codes@pulseai.example.com")
+        headers = await actor(api, "codes@salience.example.com")
         await make_person(api, headers, "Person A")
 
         duplicate = await api.post("/persons", json={"code": "Person A"}, headers=headers)
@@ -136,7 +136,7 @@ class TestTheDatabaseEnforcesWhatTheServiceClaims:
     async def test_the_partial_index_frees_a_deleted_code(self, api: AsyncClient) -> None:
         """The index is partial precisely so this works. A plain unique index
         would consume the pseudonym permanently on the first deletion."""
-        headers = await actor(api, "reuse@pulseai.example.com")
+        headers = await actor(api, "reuse@salience.example.com")
         first = await make_person(api, headers, "Person A")
 
         deleted = await api.delete(f"/persons/{first['id']}", headers=headers)
@@ -151,7 +151,7 @@ class TestTheDatabaseEnforcesWhatTheServiceClaims:
     ) -> None:
         """The message constraint is deliberately *not* partial — the opposite
         choice from the person code, and for the opposite reason."""
-        headers = await actor(api, "sequences@pulseai.example.com")
+        headers = await actor(api, "sequences@salience.example.com")
         person = await make_person(api, headers, "Person A")
         session = await make_session(api, headers, person["id"])
 
@@ -178,7 +178,7 @@ class TestTheDatabaseEnforcesWhatTheServiceClaims:
         read the same maximum and one of them violates the unique constraint.
         With it they serialise, and the transcript is numbered 1..8 exactly once.
         """
-        headers = await actor(api, "race@pulseai.example.com")
+        headers = await actor(api, "race@salience.example.com")
         person = await make_person(api, headers, "Person A")
         session = await make_session(api, headers, person["id"])
 
@@ -200,7 +200,7 @@ class TestTheDatabaseEnforcesWhatTheServiceClaims:
         assert reread.json()["message_count"] == 8
 
     async def test_a_retried_append_creates_one_row(self, api: AsyncClient) -> None:
-        headers = await actor(api, "idempotent@pulseai.example.com")
+        headers = await actor(api, "idempotent@salience.example.com")
         person = await make_person(api, headers, "Person A")
         session = await make_session(api, headers, person["id"])
         body = {"content": "Sent once, delivered twice."}
@@ -217,7 +217,7 @@ class TestTheDatabaseEnforcesWhatTheServiceClaims:
         assert reread.json()["message_count"] == 1
 
     async def test_an_import_is_written_in_one_transaction(self, api: AsyncClient) -> None:
-        headers = await actor(api, "import@pulseai.example.com")
+        headers = await actor(api, "import@salience.example.com")
         person = await make_person(api, headers, "Person A")
         session = await make_session(api, headers, person["id"])
 
@@ -241,7 +241,7 @@ class TestTheDatabaseEnforcesWhatTheServiceClaims:
         }
 
     async def test_the_transcript_cursor_walks_a_long_conversation(self, api: AsyncClient) -> None:
-        headers = await actor(api, "cursor@pulseai.example.com")
+        headers = await actor(api, "cursor@salience.example.com")
         person = await make_person(api, headers, "Person A")
         session = await make_session(api, headers, person["id"])
         await api.post(
@@ -263,7 +263,7 @@ class TestTheDatabaseEnforcesWhatTheServiceClaims:
         assert seen == list(range(1, 56))
 
     async def test_the_interval_check_constraint_is_real(self, api: AsyncClient) -> None:
-        headers = await actor(api, "interval@pulseai.example.com")
+        headers = await actor(api, "interval@salience.example.com")
         person = await make_person(api, headers, "Person A")
 
         response = await api.post(
@@ -286,8 +286,8 @@ class TestEveryRole:
     async def test_a_researcher_cannot_reach_another_researchers_subject(
         self, api: AsyncClient
     ) -> None:
-        owner = await actor(api, "owner@pulseai.example.com")
-        intruder = await actor(api, "intruder@pulseai.example.com")
+        owner = await actor(api, "owner@salience.example.com")
+        intruder = await actor(api, "intruder@salience.example.com")
         person = await make_person(api, owner, "Person A")
         session = await make_session(api, owner, person["id"])
 
@@ -300,8 +300,8 @@ class TestEveryRole:
 
     async def test_a_reviewer_reads_everything_and_writes_nothing(self, api: AsyncClient) -> None:
         """ADR-025, asserted in both directions."""
-        owner = await actor(api, "reviewed@pulseai.example.com")
-        reviewer = await actor(api, "reviewer@pulseai.example.com", role=Role.REVIEWER)
+        owner = await actor(api, "reviewed@salience.example.com")
+        reviewer = await actor(api, "reviewer@salience.example.com", role=Role.REVIEWER)
         person = await make_person(api, owner, "Person A")
         session = await make_session(api, owner, person["id"])
         await api.post(
@@ -333,8 +333,8 @@ class TestEveryRole:
     async def test_an_admin_may_work_inside_another_researchers_data(
         self, api: AsyncClient
     ) -> None:
-        owner = await actor(api, "researcher@pulseai.example.com")
-        admin = await actor(api, "admin@pulseai.example.com", role=Role.ADMIN)
+        owner = await actor(api, "researcher@salience.example.com")
+        admin = await actor(api, "admin@salience.example.com", role=Role.ADMIN)
         person = await make_person(api, owner, "Person A")
 
         session = await make_session(api, admin, person["id"], "Administrative review")
@@ -348,7 +348,7 @@ class TestEveryRole:
         assert renamed.json()["owner_id"] == person["owner_id"]
 
     async def test_deleting_a_subject_hides_everything_beneath_it(self, api: AsyncClient) -> None:
-        headers = await actor(api, "cascade@pulseai.example.com")
+        headers = await actor(api, "cascade@salience.example.com")
         person = await make_person(api, headers, "Person A")
         session = await make_session(api, headers, person["id"])
         message = await api.post(
@@ -368,7 +368,7 @@ class TestEveryRole:
     async def test_a_closed_conversation_refuses_writes_until_it_is_reopened(
         self, api: AsyncClient
     ) -> None:
-        headers = await actor(api, "closed@pulseai.example.com")
+        headers = await actor(api, "closed@salience.example.com")
         person = await make_person(api, headers, "Person A")
         session = await make_session(api, headers, person["id"])
 
@@ -395,7 +395,7 @@ class TestTheAuditTrail:
     async def test_every_mutation_is_recorded_and_none_carries_message_text(
         self, api: AsyncClient, db_session: Any
     ) -> None:
-        headers = await actor(api, "audited@pulseai.example.com")
+        headers = await actor(api, "audited@salience.example.com")
         person = await make_person(api, headers, "Person A")
         session = await make_session(api, headers, person["id"])
         secret = "I have not slept properly in three weeks."
@@ -413,7 +413,7 @@ class TestTheAuditTrail:
     async def test_the_hierarchy_is_persisted_where_it_claims_to_be(
         self, api: AsyncClient, db_session: Any
     ) -> None:
-        headers = await actor(api, "persisted@pulseai.example.com")
+        headers = await actor(api, "persisted@salience.example.com")
         person = await make_person(api, headers, "Person A")
         session = await make_session(api, headers, person["id"])
         await api.post(

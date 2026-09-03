@@ -1,4 +1,4 @@
-import type { CurrentUser, SessionSummary } from '@pulseai/contracts';
+import type { CurrentUser, SessionSummary } from '@salience/contracts';
 import { KeyRound, Laptop, ShieldCheck, UserRound } from 'lucide-react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -202,7 +202,7 @@ export default async function AccountPage() {
 
           <p className="text-muted-foreground text-xs leading-relaxed">
             Revoking ends the whole rotation chain for that device, not just its newest token.
-            PulseAI also revokes a chain automatically if a token is ever replayed, which turns a
+            Salience also revokes a chain automatically if a token is ever replayed, which turns a
             stolen session into a single use followed by a forced sign-out.
           </p>
         </section>

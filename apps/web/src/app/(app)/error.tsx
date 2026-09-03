@@ -23,7 +23,7 @@ export default function AppError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error('[PulseAI] page error', error);
+    console.error('[Salience] page error', error);
   }, [error]);
 
   return (

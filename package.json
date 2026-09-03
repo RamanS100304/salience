@@ -1,15 +1,15 @@
 {
-  "name": "pulseai",
+  "name": "salience",
   "version": "0.1.0",
   "private": true,
-  "description": "PulseAI — Explainable AI Mental Health Conversation Analytics Platform",
+  "description": "Salience — Explainable AI Mental Health Conversation Analytics Platform",
   "engines": {
     "node": ">=20.11.0",
     "pnpm": ">=9.0.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @pulseai/web dev",
-    "build": "pnpm --filter @pulseai/contracts build && pnpm --filter @pulseai/web build",
+    "dev": "pnpm --filter @salience/web dev",
+    "build": "pnpm --filter @salience/contracts build && pnpm --filter @salience/web build",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",

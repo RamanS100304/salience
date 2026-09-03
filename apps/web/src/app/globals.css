@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   PulseAI design tokens (ADR-011, §8.2)
+   Salience design tokens (ADR-011, §8.2)
 
    Dark is the product's default theme, not an inversion bolted on afterwards:
    the dark palette below is the designed one, and the light palette is derived

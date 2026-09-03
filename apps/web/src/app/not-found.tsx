@@ -17,7 +17,7 @@ export default function NotFound() {
         <Button asChild variant="outline">
           <Link href="/">
             <ArrowLeft aria-hidden />
-            Back to PulseAI
+            Back to Salience
           </Link>
         </Button>
       </div>

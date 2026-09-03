@@ -1,4 +1,4 @@
-import type { ReadinessResponse, Vocabulary } from '@pulseai/contracts';
+import type { ReadinessResponse, Vocabulary } from '@salience/contracts';
 import { Activity, ArrowRight, BrainCircuit, ShieldCheck, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 
@@ -86,8 +86,8 @@ export default async function LandingPage() {
             </h1>
 
             <p className="text-muted-foreground max-w-2xl text-pretty text-lg leading-relaxed">
-              {APP_TAGLINE}. PulseAI analyses conversational text for distress and emotion signals —
-              and shows you which words drove every prediction.
+              {APP_TAGLINE}. Salience analyses conversational text for distress and emotion signals
+              — and shows you which words drove every prediction.
             </p>
 
             <div className="flex flex-wrap items-center gap-3">

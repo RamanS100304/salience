@@ -1,4 +1,4 @@
-import type { Permission, Role } from '@pulseai/contracts';
+import type { Permission, Role } from '@salience/contracts';
 
 /**
  * Hides controls the current user cannot use.

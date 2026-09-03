@@ -1,4 +1,4 @@
-# PulseAI — task runner (macOS / Linux / Git Bash / WSL).
+# Salience — task runner (macOS / Linux / Git Bash / WSL).
 # Windows PowerShell users: the equivalents live in scripts/*.ps1.
 
 API := apps/api
@@ -22,7 +22,7 @@ dev-api: ## Run the FastAPI server only
 	cd $(API) && ./.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 dev-web: ## Run the Next.js server only
-	pnpm --filter @pulseai/web dev
+	pnpm --filter @salience/web dev
 
 migrate: ## Apply all pending migrations to the configured Neon branch
 	cd $(API) && ./.venv/bin/alembic upgrade head

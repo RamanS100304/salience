@@ -24,9 +24,9 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: pulseai
-          POSTGRES_PASSWORD: pulseai
-          POSTGRES_DB: pulseai_test
+          POSTGRES_USER: salience
+          POSTGRES_PASSWORD: salience
+          POSTGRES_DB: salience_test
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready
@@ -42,11 +42,11 @@ jobs:
       ENVIRONMENT: local
       LOG_LEVEL: WARNING
       # Loopback, so config skips the TLS requirement it applies to Neon.
-      DATABASE_URL: postgresql+asyncpg://pulseai:pulseai@127.0.0.1:5432/pulseai_test
-      DIRECT_DATABASE_URL: postgresql+psycopg://pulseai:pulseai@127.0.0.1:5432/pulseai_test
+      DATABASE_URL: postgresql+asyncpg://salience:salience@127.0.0.1:5432/salience_test
+      DIRECT_DATABASE_URL: postgresql+psycopg://salience:salience@127.0.0.1:5432/salience_test
       JWT_SECRET_KEY: continuous-integration-secret-value-not-used-anywhere
       MAILER: console
-      PULSEAI_RUN_INTEGRATION: '1'
+      SALIENCE_RUN_INTEGRATION: '1'
 
     steps:
       - uses: actions/checkout@v4

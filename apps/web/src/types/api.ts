@@ -1,7 +1,7 @@
 /**
  * Application-facing view of the API contract.
  *
- * Components import from here rather than reaching into `@pulseai/contracts`
+ * Components import from here rather than reaching into `@salience/contracts`
  * directly, so that when a generated name is awkward, or a type needs
  * narrowing for UI use, there is one place to do it.
  */
@@ -28,4 +28,4 @@ export type {
   UserPublic,
   UserSettings,
   Vocabulary,
-} from '@pulseai/contracts';
+} from '@salience/contracts';

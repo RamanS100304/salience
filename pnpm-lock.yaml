@@ -23,7 +23,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@pulseai/contracts':
+      '@salience/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@radix-ui/react-avatar':

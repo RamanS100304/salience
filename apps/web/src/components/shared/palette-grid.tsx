@@ -1,4 +1,4 @@
-import type { Emotion, RiskLevel } from '@pulseai/contracts';
+import type { Emotion, RiskLevel } from '@salience/contracts';
 
 import { EMOTION_ORDER, EMOTION_TOKENS, RISK_ORDER, RISK_TOKENS } from '@/lib/design/tokens';
 

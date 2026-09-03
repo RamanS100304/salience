@@ -1,6 +1,6 @@
 'use client';
 
-import type { CurrentUser } from '@pulseai/contracts';
+import type { CurrentUser } from '@salience/contracts';
 
 import { CommandPalette } from '@/components/layout/command-palette';
 import { MobileNav } from '@/components/layout/mobile-nav';

@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 /**
  * Avatar.
  *
- * PulseAI stores no profile images — there is no upload surface and no CDN, by
+ * Salience stores no profile images — there is no upload surface and no CDN, by
  * design — so in practice this always renders initials. It is still built on
  * the primitive because the image fallback path is the part that is easy to get
  * wrong, and because M9's profile screen may add an image later.

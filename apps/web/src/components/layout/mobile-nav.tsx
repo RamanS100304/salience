@@ -22,7 +22,7 @@ export function MobileNav({ sections }: { sections: NavSection[] }) {
       <SheetContent side="left" className="p-0">
         <SheetTitle className="sr-only">Navigation</SheetTitle>
         <SheetDescription className="sr-only">
-          Move between the sections of PulseAI.
+          Move between the sections of Salience.
         </SheetDescription>
 
         <div className="border-border flex h-14 shrink-0 items-center border-b px-4">

@@ -1,7 +1,7 @@
-import type { Emotion, EmotionValence, RiskLevel } from '@pulseai/contracts';
+import type { Emotion, EmotionValence, RiskLevel } from '@salience/contracts';
 
 /**
- * The visual vocabulary of PulseAI.
+ * The visual vocabulary of Salience.
  *
  * Every colour the product uses to encode meaning is declared here once and
  * consumed through a CSS variable. Components never hard-code a hex value: a

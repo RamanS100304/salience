@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Final
 
-APP_NAME: Final[str] = "PulseAI"
+APP_NAME: Final[str] = "Salience"
 APP_DESCRIPTION: Final[str] = (
     "Explainable AI Mental Health Conversation Analytics Platform. "
     "A decision-support system: it analyses conversational text and explains its "
@@ -22,11 +22,11 @@ API_V1_PREFIX: Final[str] = "/api/v1"
 REQUEST_ID_HEADER: Final[str] = "X-Request-ID"
 
 #: Base URI for RFC 9457 ``type`` values. Never dereferenced at runtime.
-PROBLEM_TYPE_BASE: Final[str] = "https://api.pulseai.app/errors"
+PROBLEM_TYPE_BASE: Final[str] = "https://api.salience.app/errors"
 
 #: The one sentence that must appear on every analysis surface and export.
 DECISION_SUPPORT_DISCLAIMER: Final[str] = (
-    "PulseAI is a decision-support and research tool. Its output is not a "
+    "Salience is a decision-support and research tool. Its output is not a "
     "diagnosis and must not be used as a substitute for professional clinical "
     "judgement."
 )

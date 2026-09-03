@@ -2,7 +2,7 @@ import 'server-only';
 
 import { cookies } from 'next/headers';
 
-import type { TokenPair } from '@pulseai/contracts';
+import type { TokenPair } from '@salience/contracts';
 
 /**
  * The cookie boundary (ADR-002).
@@ -25,8 +25,8 @@ import type { TokenPair } from '@pulseai/contracts';
  * that, so nothing has to decode a JWT outside the API.
  */
 
-export const ACCESS_COOKIE = 'pulseai_access';
-export const REFRESH_COOKIE = 'pulseai_refresh';
+export const ACCESS_COOKIE = 'salience_access';
+export const REFRESH_COOKIE = 'salience_refresh';
 
 /** Seconds of slack, so a token is replaced slightly before it actually expires. */
 const EXPIRY_SKEW_SECONDS = 15;

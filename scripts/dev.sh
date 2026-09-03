@@ -11,5 +11,5 @@ cleanup() { echo; echo "Shutting down…"; kill 0; }
 trap cleanup EXIT INT TERM
 
 ( cd apps/api && ./.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 ) &
-pnpm --filter @pulseai/web dev &
+pnpm --filter @salience/web dev &
 wait

@@ -2,7 +2,7 @@ import 'server-only';
 
 import { cache } from 'react';
 
-import type { CurrentUser, Permission } from '@pulseai/contracts';
+import type { CurrentUser, Permission } from '@salience/contracts';
 
 import { endpoints } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/problem';

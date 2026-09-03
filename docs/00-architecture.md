@@ -1,4 +1,4 @@
-# PulseAI — Architecture Decision Record
+# Salience — Architecture Decision Record
 
 **Version 1.1 · Approved 2026-09-01**
 

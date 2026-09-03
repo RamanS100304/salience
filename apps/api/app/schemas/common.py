@@ -44,7 +44,7 @@ class ProblemDetail(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "type": "https://api.pulseai.app/errors/resource-not-found",
+                "type": "https://api.salience.app/errors/resource-not-found",
                 "title": "Resource not found",
                 "status": 404,
                 "detail": "Session 018f… does not exist or you do not have access to it",
@@ -76,7 +76,7 @@ class HealthResponse(BaseModel):
     """Liveness. Answers "is this process running", nothing more."""
 
     status: Literal["ok"] = "ok"
-    service: str = "pulseai-api"
+    service: str = "salience-api"
     version: str = APP_VERSION
     environment: str
 

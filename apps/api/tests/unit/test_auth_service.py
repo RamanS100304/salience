@@ -48,7 +48,7 @@ CONTEXT = RequestContext(ip_address="203.0.113.7", user_agent="pytest/1.0")
 
 
 def make_user(
-    *, email: str = "rita@pulseai.example.com", role: Role = Role.RESEARCHER, active: bool = True
+    *, email: str = "rita@salience.example.com", role: Role = Role.RESEARCHER, active: bool = True
 ) -> User:
     user = User(
         email=email,
@@ -97,7 +97,7 @@ class TestRegistration:
         h = Harness()
         user = await h.service.register(
             RegisterRequest(
-                email="new@pulseai.example.com", full_name="New Person", password=PASSWORD
+                email="new@salience.example.com", full_name="New Person", password=PASSWORD
             ),
             CONTEXT,
         )
@@ -109,7 +109,7 @@ class TestRegistration:
         h = Harness()
         user = await h.service.register(
             RegisterRequest(
-                email="new@pulseai.example.com", full_name="New Person", password=PASSWORD
+                email="new@salience.example.com", full_name="New Person", password=PASSWORD
             ),
             CONTEXT,
         )
@@ -117,21 +117,21 @@ class TestRegistration:
         assert verify_password(PASSWORD, user.password_hash)
 
     async def test_duplicate_email_conflicts(self) -> None:
-        h = Harness(users=[make_user(email="taken@pulseai.example.com")])
+        h = Harness(users=[make_user(email="taken@salience.example.com")])
         with pytest.raises(ConflictError):
             await h.service.register(
                 RegisterRequest(
-                    email="taken@pulseai.example.com", full_name="Imposter", password=PASSWORD
+                    email="taken@salience.example.com", full_name="Imposter", password=PASSWORD
                 ),
                 CONTEXT,
             )
 
     async def test_duplicate_check_is_case_insensitive(self) -> None:
-        h = Harness(users=[make_user(email="taken@pulseai.example.com")])
+        h = Harness(users=[make_user(email="taken@salience.example.com")])
         with pytest.raises(ConflictError):
             await h.service.register(
                 RegisterRequest(
-                    email="TAKEN@pulseai.example.com", full_name="Imposter", password=PASSWORD
+                    email="TAKEN@salience.example.com", full_name="Imposter", password=PASSWORD
                 ),
                 CONTEXT,
             )
@@ -171,11 +171,11 @@ class TestLogin:
         h = Harness(users=[make_user()])
         with pytest.raises(AuthenticationError) as unknown:
             await h.service.login(
-                LoginRequest(email="nobody@pulseai.example.com", password=PASSWORD), CONTEXT
+                LoginRequest(email="nobody@salience.example.com", password=PASSWORD), CONTEXT
             )
         with pytest.raises(AuthenticationError) as wrong:
             await h.service.login(
-                LoginRequest(email="rita@pulseai.example.com", password="not-the-password"),
+                LoginRequest(email="rita@salience.example.com", password="not-the-password"),
                 CONTEXT,
             )
         assert unknown.value.detail == wrong.value.detail
@@ -320,7 +320,7 @@ class TestPasswordReset:
 
     async def test_request_for_an_unknown_address_is_silent(self) -> None:
         h = Harness(users=[make_user()])
-        await h.service.request_password_reset("nobody@pulseai.example.com", CONTEXT)
+        await h.service.request_password_reset("nobody@salience.example.com", CONTEXT)
         assert h.reset.tokens == []
         assert h.mailer.sent == []
 
@@ -466,7 +466,7 @@ class TestSessions:
         assert await h.service.list_sessions(user_id=user.id) == []
 
     async def test_a_session_belonging_to_someone_else_is_not_found(self) -> None:
-        owner, intruder = make_user(), make_user(email="other@pulseai.example.com")
+        owner, intruder = make_user(), make_user(email="other@salience.example.com")
         h = Harness(users=[owner, intruder])
         await h.service.login(LoginRequest(email=owner.email, password=PASSWORD), CONTEXT)
         target = h.refresh.tokens[0]

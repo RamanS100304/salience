@@ -13,10 +13,10 @@ import os
 import pytest
 
 #: CI sets this and points DATABASE_URL at a service container.
-RUN_INTEGRATION = os.environ.get("PULSEAI_RUN_INTEGRATION") == "1"
+RUN_INTEGRATION = os.environ.get("SALIENCE_RUN_INTEGRATION") == "1"
 
 #: Apply as ``pytestmark`` in every module in this package.
 requires_database = pytest.mark.skipif(
     not RUN_INTEGRATION,
-    reason="set PULSEAI_RUN_INTEGRATION=1 and point DATABASE_URL at a test database",
+    reason="set SALIENCE_RUN_INTEGRATION=1 and point DATABASE_URL at a test database",
 )

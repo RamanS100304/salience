@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import type { TokenPair } from '@pulseai/contracts';
+import type { TokenPair } from '@salience/contracts';
 
 import {
   ACCESS_COOKIE,

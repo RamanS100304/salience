@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <#
-    Static checks over every PulseAI PowerShell script.
+    Static checks over every Salience PowerShell script.
 
     1. It parses.
     2. It does not call a native command directly while $ErrorActionPreference

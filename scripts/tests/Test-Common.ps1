@@ -2,7 +2,7 @@
 <#
     Regression tests for scripts\_common.ps1.
 
-    These exist because three separate releases of the PulseAI dev scripts were
+    These exist because three separate releases of the Salience dev scripts were
     shipped broken in the same way: a native command wrote to stderr, and under
     Windows PowerShell 5.1 with $ErrorActionPreference = 'Stop' that alone
     aborted the script - even when the command had succeeded. Type checking and
@@ -93,7 +93,7 @@ Assert-Equal 'silent success' 0 (Invoke-Fake (New-FakeCommand) 'native')
 Assert-Equal 'exit code is propagated verbatim' 42 (Invoke-Fake (New-FakeCommand -ExitCode 42) 'native')
 
 # A command that cannot be launched must never inherit the previous exit code.
-$missing = Invoke-Native -Command 'pulseai-no-such-command-exists' -Quiet
+$missing = Invoke-Native -Command 'salience-no-such-command-exists' -Quiet
 Assert-Equal 'a missing executable is non-zero' $true ($missing -ne 0)
 
 Assert-Equal '$ErrorActionPreference is restored' 'Stop' $ErrorActionPreference
@@ -107,7 +107,7 @@ Assert-Equal 'stderr never contaminates the value' '3.12' `
     (Invoke-Fake (New-FakeCommand -StdOut '3.12' -StdErr 'WARNING: a new release of pip is available') 'output')
 Assert-Equal 'output is trimmed' 'v20.11.0' (Invoke-Fake (New-FakeCommand -StdOut 'v20.11.0') 'output')
 Assert-Equal 'no stdout yields empty string' '' (Invoke-Fake (New-FakeCommand -StdErr 'only stderr') 'output')
-Assert-Equal 'missing executable yields empty string' '' (Get-NativeOutput -Command 'pulseai-no-such-command-exists')
+Assert-Equal 'missing executable yields empty string' '' (Get-NativeOutput -Command 'salience-no-such-command-exists')
 
 Write-Host "`nInvoke-Checked" -ForegroundColor Cyan
 

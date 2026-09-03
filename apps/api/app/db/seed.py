@@ -33,7 +33,7 @@ from app.repositories.user_repository import UserRepository
 logger = get_logger(__name__)
 
 #: Overridable, so a shared demo environment need not use the published value.
-DEFAULT_PASSWORD = os.environ.get("SEED_PASSWORD", "PulseAI-Demo-2026!")
+DEFAULT_PASSWORD = os.environ.get("SEED_PASSWORD", "Salience-Demo-2026!")
 
 #: RFC 2606 reserves example.com for documentation, so these addresses are
 #: syntactically valid and cannot reach a real mailbox. A plausible-looking
@@ -48,9 +48,9 @@ class DemoAccount:
 
 
 DEMO_ACCOUNTS: tuple[DemoAccount, ...] = (
-    DemoAccount("admin@pulseai.example.com", "Ada Admin", Role.ADMIN),
-    DemoAccount("researcher@pulseai.example.com", "Rita Researcher", Role.RESEARCHER),
-    DemoAccount("reviewer@pulseai.example.com", "Ravi Reviewer", Role.REVIEWER),
+    DemoAccount("admin@salience.example.com", "Ada Admin", Role.ADMIN),
+    DemoAccount("researcher@salience.example.com", "Rita Researcher", Role.RESEARCHER),
+    DemoAccount("reviewer@salience.example.com", "Ravi Reviewer", Role.REVIEWER),
 )
 
 
@@ -90,7 +90,7 @@ async def seed() -> int:
     await dispose_engine()
 
     print()
-    print("PulseAI demo accounts")
+    print("Salience demo accounts")
     print("=" * 62)
     for account in DEMO_ACCOUNTS:
         state = "created" if account.email in created else "already existed"

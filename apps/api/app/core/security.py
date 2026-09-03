@@ -117,8 +117,8 @@ def tokens_match(presented: str, stored_hash: str) -> bool:
 
 # --------------------------------------------------------------------- JWT ---
 
-JWT_ISSUER: Final[str] = "pulseai"
-JWT_AUDIENCE: Final[str] = "pulseai-api"
+JWT_ISSUER: Final[str] = "salience"
+JWT_AUDIENCE: Final[str] = "salience-api"
 TokenType = Literal["access"]
 
 

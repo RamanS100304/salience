@@ -63,7 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     logger.info(
         "application_started",
-        service="pulseai-api",
+        service="salience-api",
         version=APP_VERSION,
         environment=settings.ENVIRONMENT,
         ai_provider=settings.AI_PROVIDER,
@@ -89,7 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url=settings.openapi_url,
         lifespan=lifespan,
-        contact={"name": "PulseAI", "url": "https://github.com/"},
+        contact={"name": "Salience", "url": "https://github.com/"},
         license_info={"name": "MIT"},
     )
     app.state.settings = settings

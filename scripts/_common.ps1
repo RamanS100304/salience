@@ -1,5 +1,5 @@
 <#
-    Shared helpers for the PulseAI scripts.
+    Shared helpers for the Salience scripts.
 
     Dot-source with:  . "$PSScriptRoot\_common.ps1"
 

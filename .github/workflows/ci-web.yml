@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 15
 
     env:
-      NEXT_PUBLIC_APP_NAME: PulseAI
+      NEXT_PUBLIC_APP_NAME: Salience
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       API_INTERNAL_URL: http://127.0.0.1:8000
       NEXT_TELEMETRY_DISABLED: '1'
@@ -44,15 +44,15 @@ jobs:
         run: pnpm format:check
 
       - name: ESLint
-        run: pnpm --filter @pulseai/web lint
+        run: pnpm --filter @salience/web lint
 
       - name: TypeScript
         run: pnpm -r --if-present typecheck
 
       - name: Vitest
-        run: pnpm --filter @pulseai/web test
+        run: pnpm --filter @salience/web test
 
       # The landing page is dynamic, so the build compiles and type-checks the
       # route without needing the API to answer.
       - name: Next build
-        run: pnpm --filter @pulseai/web build
+        run: pnpm --filter @salience/web build

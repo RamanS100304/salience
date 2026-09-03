@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <#
-    PulseAI — environment diagnostic.
+    Salience — environment diagnostic.
 
     Runs every startup step in order, captures the output of each, and writes a
     single redacted report to logs\doctor.log. Credentials are stripped before
@@ -54,7 +54,7 @@ function Invoke-Step([string]$title, [scriptblock]$block) {
     }
 }
 
-Write-Line "PulseAI doctor - $(Get-Date -Format o)"
+Write-Line "Salience doctor - $(Get-Date -Format o)"
 Write-Line "root: $Root"
 
 # ---------------------------------------------------------------- toolchain --
@@ -97,7 +97,7 @@ Invoke-Step 'port 8000' {
 }
 
 # ------------------------------------------- import the app + probe the DB --
-$Probe = Join-Path $env:TEMP 'pulseai_probe.py'
+$Probe = Join-Path $env:TEMP 'salience_probe.py'
 @'
 import asyncio
 import sys
@@ -168,8 +168,8 @@ Invoke-Step 'alembic heads' {
 
 # ----------------------------------------------------- uvicorn smoke test --
 Write-Section 'uvicorn smoke test (8 seconds)'
-$OutFile = Join-Path $env:TEMP 'pulseai_uvicorn_out.log'
-$ErrFile = Join-Path $env:TEMP 'pulseai_uvicorn_err.log'
+$OutFile = Join-Path $env:TEMP 'salience_uvicorn_out.log'
+$ErrFile = Join-Path $env:TEMP 'salience_uvicorn_err.log'
 Remove-Item $OutFile, $ErrFile -ErrorAction SilentlyContinue
 
 $proc = Start-Process -FilePath $VenvUvicorn `

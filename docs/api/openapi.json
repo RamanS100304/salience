@@ -478,7 +478,7 @@
             "type": "string"
           },
           "service": {
-            "default": "pulseai-api",
+            "default": "salience-api",
             "title": "Service",
             "type": "string"
           },
@@ -1098,7 +1098,7 @@
           "request_id": "01J8ZR8Q5S0000000000000000",
           "status": 404,
           "title": "Resource not found",
-          "type": "https://api.pulseai.app/errors/resource-not-found"
+          "type": "https://api.salience.app/errors/resource-not-found"
         },
         "properties": {
           "code": {
@@ -1621,14 +1621,14 @@
   },
   "info": {
     "contact": {
-      "name": "PulseAI",
+      "name": "Salience",
       "url": "https://github.com/"
     },
-    "description": "Explainable AI Mental Health Conversation Analytics Platform. A decision-support system: it analyses conversational text and explains its reasoning. It does not diagnose, and it does not replace a clinician.\n\n> PulseAI is a decision-support and research tool. Its output is not a diagnosis and must not be used as a substitute for professional clinical judgement.",
+    "description": "Explainable AI Mental Health Conversation Analytics Platform. A decision-support system: it analyses conversational text and explains its reasoning. It does not diagnose, and it does not replace a clinician.\n\n> Salience is a decision-support and research tool. Its output is not a diagnosis and must not be used as a substitute for professional clinical judgement.",
     "license": {
       "name": "MIT"
     },
-    "title": "PulseAI",
+    "title": "Salience",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",

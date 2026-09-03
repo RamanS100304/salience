@@ -1,4 +1,4 @@
-# Render blueprint for the PulseAI API.
+# Render blueprint for the Salience API.
 #
 # Native Python runtime, no Dockerfile (ADR-013). Migrations run as a
 # pre-deploy command rather than at application startup, because startup
@@ -6,7 +6,7 @@
 
 services:
   - type: web
-    name: pulseai-api
+    name: salience-api
     runtime: python
     plan: free
     region: singapore

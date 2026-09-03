@@ -132,7 +132,7 @@ class Settings(BaseSettings):
     SMTP_PORT: int = 587
     SMTP_USER: str | None = None
     SMTP_PASSWORD: str | None = None
-    SMTP_FROM: str = "PulseAI <no-reply@pulseai.example.com>"
+    SMTP_FROM: str = "Salience <no-reply@salience.example.com>"
 
     # ------------------------------------------------------------- validators
     @field_validator("CORS_ORIGINS", mode="before")
@@ -248,7 +248,7 @@ class Settings(BaseSettings):
         args: dict[str, Any] = {
             "statement_cache_size": 0,
             "prepared_statement_cache_size": 0,
-            "server_settings": {"application_name": f"pulseai-api/{self.ENVIRONMENT}"},
+            "server_settings": {"application_name": f"salience-api/{self.ENVIRONMENT}"},
         }
         if self.database_requires_tls:
             args["ssl"] = "require"

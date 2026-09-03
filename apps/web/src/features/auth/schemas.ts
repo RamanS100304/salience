@@ -26,7 +26,7 @@ const BLOCKED_PASSWORDS = new Set([
   'administrator',
   'letmeinplease',
   'welcome123456',
-  'pulseai12345',
+  'salience12345',
   'changeme1234',
 ]);
 

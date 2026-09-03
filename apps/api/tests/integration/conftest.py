@@ -1,6 +1,6 @@
 """Fixtures for tests that need a real PostgreSQL.
 
-Skipped entirely unless ``PULSEAI_RUN_INTEGRATION=1``, so a developer without a
+Skipped entirely unless ``SALIENCE_RUN_INTEGRATION=1``, so a developer without a
 database still gets a green suite. CI sets it, points ``DATABASE_URL`` at a
 service container, and applies the migrations first — which means these tests
 exercise the schema the migrations actually produce, not one assembled by

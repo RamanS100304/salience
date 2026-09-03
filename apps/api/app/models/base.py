@@ -24,7 +24,7 @@ NAMING_CONVENTION = {
 
 
 class Base(DeclarativeBase):
-    """Declarative base for every ORM model in PulseAI."""
+    """Declarative base for every ORM model in Salience."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 

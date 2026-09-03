@@ -14,7 +14,7 @@ import { z } from 'zod';
  */
 
 const clientSchema = z.object({
-  NEXT_PUBLIC_APP_NAME: z.string().min(1).default('PulseAI'),
+  NEXT_PUBLIC_APP_NAME: z.string().min(1).default('Salience'),
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
 });
 

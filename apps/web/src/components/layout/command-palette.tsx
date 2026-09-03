@@ -1,6 +1,6 @@
 'use client';
 
-import type { CurrentUser } from '@pulseai/contracts';
+import type { CurrentUser } from '@salience/contracts';
 import { Link2, LogOut, Moon, PanelLeft, Sun, UserRound } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useRouter } from 'next/navigation';

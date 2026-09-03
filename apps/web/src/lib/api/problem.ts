@@ -1,4 +1,4 @@
-import type { ProblemDetail } from '@pulseai/contracts';
+import type { ProblemDetail } from '@salience/contracts';
 
 /**
  * A failed API call, carrying the server's Problem Details document.

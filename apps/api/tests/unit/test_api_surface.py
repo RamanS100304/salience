@@ -15,7 +15,7 @@ async def test_root_advertises_the_service(client: AsyncClient) -> None:
     response = await client.get("/")
     assert response.status_code == 200
     body = response.json()
-    assert body["service"] == "PulseAI"
+    assert body["service"] == "Salience"
     assert body["api"] == API_V1_PREFIX
     assert "not a diagnosis" in body["disclaimer"]
 

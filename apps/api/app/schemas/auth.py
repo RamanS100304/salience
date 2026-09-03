@@ -32,7 +32,7 @@ _BLOCKED_PASSWORDS: Final[frozenset[str]] = frozenset(
         "administrator",
         "letmeinplease",
         "welcome123456",
-        "pulseai12345",
+        "salience12345",
         "changeme1234",
     }
 )

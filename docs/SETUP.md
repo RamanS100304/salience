@@ -1,4 +1,4 @@
-# PulseAI — Local Setup
+# Salience — Local Setup
 
 From a clean machine to a running stack. Budget 15 minutes, most of it waiting
 on installs.
@@ -28,7 +28,7 @@ install Python from python.org and tick _Add python.exe to PATH_.
 ## 2. Provision the database (once)
 
 1. Create a free account at <https://neon.tech> and create a project named
-   **`pulseai`**. Choose the region closest to you.
+   **`salience`**. Choose the region closest to you.
 2. Neon creates a `main` branch. In **Branches → New branch**, create a branch
    called **`dev`** from `main`. This is the branch your machine will use;
    `main` is reserved for the deployed application.
@@ -54,7 +54,7 @@ You do **not** need to enable any extensions by hand — migration `0001` does i
 ## 3. Configure the project
 
 ```powershell
-cd $HOME\Desktop\pulseai
+cd $HOME\Desktop\salience
 .\scripts\bootstrap.ps1
 ```
 
@@ -121,11 +121,11 @@ INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, Authentication, 
 
 Three accounts, one per role, so RBAC can be exercised immediately:
 
-| Role       | Email                            |
-| ---------- | -------------------------------- |
-| Admin      | `admin@pulseai.example.com`      |
-| Researcher | `researcher@pulseai.example.com` |
-| Reviewer   | `reviewer@pulseai.example.com`   |
+| Role       | Email                             |
+| ---------- | --------------------------------- |
+| Admin      | `admin@salience.example.com`      |
+| Researcher | `researcher@salience.example.com` |
+| Reviewer   | `reviewer@salience.example.com`   |
 
 The script prints the shared password and is idempotent — re-running never
 overwrites a password you have changed. It refuses to run when
@@ -150,17 +150,17 @@ Two windows open:
 |     | URL                          |                                   |
 | --- | ---------------------------- | --------------------------------- |
 | API | <http://127.0.0.1:8000/docs> | Interactive OpenAPI documentation |
-| Web | <http://localhost:3000>      | The PulseAI landing page          |
+| Web | <http://localhost:3000>      | The Salience landing page         |
 
 **How to tell it worked.**
 
 1. Open <http://localhost:3000>. The page renders the eight emotion swatches —
    fetched from FastAPI on the server — and a **System checks** table showing
    `database: ok` and `migrations: at head 0002`.
-2. Sign in at <http://localhost:3000/login> as `researcher@pulseai.example.com`.
+2. Sign in at <http://localhost:3000/login> as `researcher@salience.example.com`.
    You land on the account page showing your role, your resolved permissions,
    and one active session marked **This device**.
-3. Sign in as `admin@pulseai.example.com` in a different browser. The same page
+3. Sign in as `admin@salience.example.com` in a different browser. The same page
    now shows an **Administration** card that the researcher could not see —
    `RoleGate` hides it, and the API returns 403 to the researcher independently.
 

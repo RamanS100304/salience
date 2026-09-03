@@ -14,9 +14,9 @@ from collections.abc import AsyncIterator
 
 os.environ.setdefault("ENVIRONMENT", "local")
 os.environ.setdefault("LOG_LEVEL", "WARNING")
-os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/pulseai_test")
+os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/salience_test")
 os.environ.setdefault(
-    "DIRECT_DATABASE_URL", "postgresql+psycopg://test:test@localhost:5432/pulseai_test"
+    "DIRECT_DATABASE_URL", "postgresql+psycopg://test:test@localhost:5432/salience_test"
 )
 os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret-value-not-used-in-any-real-environment")
 os.environ.setdefault("CORS_ORIGINS", "http://localhost:3000")

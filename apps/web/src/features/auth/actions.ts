@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
-import type { AcceptedResponse, LoginResponse, UserPublic } from '@pulseai/contracts';
+import type { AcceptedResponse, LoginResponse, UserPublic } from '@salience/contracts';
 
 import { endpoints } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/problem';

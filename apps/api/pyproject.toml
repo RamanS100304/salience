@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pulseai-api"
+name = "salience-api"
 version = "0.1.0"
-description = "PulseAI — Explainable AI Mental Health Conversation Analytics Platform (API)"
+description = "Salience — Explainable AI Mental Health Conversation Analytics Platform (API)"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "fastapi>=0.115.0",

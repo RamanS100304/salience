@@ -1,6 +1,6 @@
 """UUIDv7 generation (ADR-006).
 
-Every entity in PulseAI uses a time-ordered UUID as its primary key:
+Every entity in Salience uses a time-ordered UUID as its primary key:
 
 * **Non-enumerable.** Sequential integers in a URL leak how much data exists and
   invite trivial enumeration. For clinical-adjacent data that is unacceptable.

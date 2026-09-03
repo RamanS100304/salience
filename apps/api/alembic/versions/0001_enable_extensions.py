@@ -5,7 +5,7 @@ Revises:
 Created: 2026-09-01
 
 Running this as migration 0001 rather than as a manual setup step means a fresh
-Neon branch becomes a working PulseAI database with one command, and CI can
+Neon branch becomes a working Salience database with one command, and CI can
 create and destroy branches without a checklist.
 
     citext   case-insensitive email uniqueness on users.email

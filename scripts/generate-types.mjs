@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PulseAI — contract generation pipeline (ADR-012).
+ * Salience — contract generation pipeline (ADR-012).
  *
  *   FastAPI app  ->  docs/api/openapi.json  ->  packages/contracts/src/generated/api.ts
  *
@@ -29,7 +29,7 @@ const CHECK_ONLY = process.argv.includes('--check');
 
 const BANNER = [
   '/**',
-  ' * PulseAI API contract — GENERATED FILE, DO NOT EDIT.',
+  ' * Salience API contract — GENERATED FILE, DO NOT EDIT.',
   ' *',
   ' * Regenerate with:  pnpm generate:types',
   ' * Source of truth:  apps/api (FastAPI + Pydantic v2)',

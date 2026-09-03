@@ -84,14 +84,14 @@ def test_smtp_mailer_requires_a_host() -> None:
 
 
 def test_tls_is_required_for_a_remote_database() -> None:
-    settings = make(DATABASE_URL="postgresql+asyncpg://u:p@db.neon.tech/pulseai")
+    settings = make(DATABASE_URL="postgresql+asyncpg://u:p@db.neon.tech/salience")
     assert settings.database_requires_tls is True
     assert settings.engine_connect_args["ssl"] == "require"
 
 
 def test_tls_is_not_demanded_of_a_loopback_database() -> None:
     """A local PostgreSQL — the CI integration database — has no TLS to offer."""
-    settings = make(DATABASE_URL="postgresql+asyncpg://u:p@127.0.0.1:5432/pulseai")
+    settings = make(DATABASE_URL="postgresql+asyncpg://u:p@127.0.0.1:5432/salience")
     assert settings.database_requires_tls is False
     assert "ssl" not in settings.engine_connect_args
 

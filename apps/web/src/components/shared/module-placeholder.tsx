@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 /**
  * A destination that exists in the navigation but not yet in the product.
  *
- * PulseAI is built module by module against an approved roadmap, so during
+ * Salience is built module by module against an approved roadmap, so during
  * Semester 1 there are always routes that are real, protected, and navigable
  * while their contents are still scheduled. This is what those routes render.
  *

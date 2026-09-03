@@ -1,5 +1,5 @@
 /**
- * PulseAI API contract.
+ * Salience API contract.
  *
  * Everything in `./generated` is produced from the FastAPI OpenAPI schema by
  * `pnpm generate:types` and must never be edited by hand. This file is the

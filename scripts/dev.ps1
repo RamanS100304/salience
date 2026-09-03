@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <#
-    PulseAI — start the backend and frontend.
+    Salience — start the backend and frontend.
 
     Both processes run in their own window so Ctrl+C stops them individually,
     and both tee their output to logs\ so a crash leaves evidence. This window
@@ -58,7 +58,7 @@ Start-Process $shell -ArgumentList '-NoExit', '-Command', (
 Write-Host 'Starting web  -> http://localhost:3000' -ForegroundColor Cyan
 Start-Process $shell -ArgumentList '-NoExit', '-Command', (
     "Set-Location '$Root'; " +
-    "pnpm --filter @pulseai/web dev 2>&1 | " +
+    "pnpm --filter @salience/web dev 2>&1 | " +
     "Tee-Object -FilePath '$WebLog'"
 )
 

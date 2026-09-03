@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Permission } from '@pulseai/contracts';
+import type { Permission } from '@salience/contracts';
 
 import { buildBreadcrumbs, isActivePath, visibleItems, visibleSections } from './nav-config';
 

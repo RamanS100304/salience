@@ -1,6 +1,6 @@
 'use client';
 
-import type { CurrentUser } from '@pulseai/contracts';
+import type { CurrentUser } from '@salience/contracts';
 import { ChevronsUpDown, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useTransition } from 'react';

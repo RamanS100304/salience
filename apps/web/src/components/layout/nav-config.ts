@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import type { Permission } from '@pulseai/contracts';
+import type { Permission } from '@salience/contracts';
 
 /**
  * The navigation model.
