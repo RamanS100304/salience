@@ -63,15 +63,38 @@ Start-Process $shell -ArgumentList '-NoExit', '-Command', (
 )
 
 # ---------------------------------------------------------------- verify ----
-function Wait-ForService([string]$name, [string]$url, [int]$timeoutSeconds, [string]$logPath) {
+#
+# The per-request timeout is deliberately generous, and that is a correction
+# rather than a preference. The landing page is a Server Component that renders
+# two API calls, one of which is the readiness check, which touches the database.
+# On a managed database (ADR-014) that round trip is remote, so a three-second
+# ceiling reports "web did not answer" about a stack that is answering perfectly
+# well - the exact class of misleading diagnostic this script exists to prevent.
+#
+# The elapsed time is printed on success instead, so a slow start is visible as
+# a number rather than fatal, and .\scripts\doctor.ps1 says where the time went.
+function Wait-ForService {
+    param(
+        [string]$name,
+        [string]$url,
+        [int]$timeoutSeconds,
+        [string]$logPath,
+        [int]$requestTimeoutSeconds = 25
+    )
+
     Write-Host "`nWaiting for $name ..." -NoNewline
     $deadline = (Get-Date).AddSeconds($timeoutSeconds)
+    $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
     while ((Get-Date) -lt $deadline) {
         try {
-            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3
+            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec $requestTimeoutSeconds
             if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) {
-                Write-Host ' ready' -ForegroundColor Green
+                $ms = [int]$stopwatch.Elapsed.TotalMilliseconds
+                Write-Host " ready ($ms ms)" -ForegroundColor Green
+                if ($ms -gt 5000) {
+                    Write-Host "  $name answered, but slowly. Run .\scripts\doctor.ps1 - it times the database round trip." -ForegroundColor Yellow
+                }
                 return $true
             }
         } catch {
@@ -91,8 +114,10 @@ function Wait-ForService([string]$name, [string]$url, [int]$timeoutSeconds, [str
     return $false
 }
 
-$apiOk = Wait-ForService 'API' $ApiUrl 45 $ApiLog
-$webOk = Wait-ForService 'web' $WebUrl 90 $WebLog
+# The API's liveness endpoint touches nothing, so it should answer instantly;
+# a slow answer there is a real problem and should not be waited out quietly.
+$apiOk = Wait-ForService -name 'API' -url $ApiUrl -timeoutSeconds 45 -logPath $ApiLog -requestTimeoutSeconds 5
+$webOk = Wait-ForService -name 'web' -url $WebUrl -timeoutSeconds 120 -logPath $WebLog -requestTimeoutSeconds 25
 
 Write-Host ''
 if ($apiOk -and $webOk) {

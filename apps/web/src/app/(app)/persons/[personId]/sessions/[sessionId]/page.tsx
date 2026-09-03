@@ -13,6 +13,7 @@ import { SessionLifecycleButton } from '@/features/sessions/components/session-l
 import { SessionRowActions } from '@/features/sessions/components/session-row-actions';
 import { SessionStatusBadge } from '@/features/sessions/components/session-status-badge';
 import { getConversationSession } from '@/features/sessions/queries';
+import { eager } from '@/lib/api/eager';
 import { ApiError } from '@/lib/api/problem';
 
 interface SessionPageProps {
@@ -32,35 +33,43 @@ export async function generateMetadata({ params }: SessionPageProps): Promise<Me
 /**
  * One conversation, and its transcript.
  *
- * Three server fetches, run in parallel because none of them depends on
- * another's result: the conversation, its subject, and the first slice of the
- * transcript. Awaiting them in sequence would make the page as slow as the sum
- * of three round trips for no reason.
+ * Four server fetches, all started together because none of them depends on
+ * another's result: the signed-in user, the conversation, its subject, and the
+ * first slice of the transcript. Awaited in sequence — which is how this page
+ * was first written — it cost four remote round trips, and on a managed
+ * database (ADR-014) that is the difference between a page and a wait.
  *
- * The `personId` in the URL is verified against the conversation rather than
- * trusted. A conversation reachable at another subject's path would make the
+ * The one thing that cannot be parallelised away is the check below. The
+ * `personId` in the URL is verified against the conversation rather than
+ * trusted: a conversation reachable at another subject's path would make the
  * breadcrumb, the back link and every "delete and return here" action point at
- * the wrong subject — and would let a URL assert a relationship the database
- * does not have.
+ * the wrong subject, and would let a URL assert a relationship the database does
+ * not have. Starting the transcript before that check is settled costs one
+ * discarded request on a URL nobody types by accident, and the API authorizes
+ * every one of these calls independently in any case.
  */
 export default async function SessionPage({ params }: SessionPageProps) {
-  const user = await requirePermission('person:read_own');
   const { personId, sessionId } = await params;
 
+  const pendingSession = eager(getConversationSession(sessionId));
+  const pendingPerson = eager(getPerson(personId));
+  const pendingTranscript = eager(getTranscriptFirstSlice(sessionId));
+
+  const user = await requirePermission('person:read_own');
+
   let session;
+  let person;
+  let transcript;
   try {
-    session = await getConversationSession(sessionId);
+    session = await pendingSession();
+    person = await pendingPerson();
+    transcript = await pendingTranscript();
   } catch (error) {
     if (error instanceof ApiError && (error.isNotFound || error.isForbidden)) notFound();
     throw error;
   }
 
   if (session.person_id !== personId) notFound();
-
-  const [person, transcript] = await Promise.all([
-    getPerson(personId),
-    getTranscriptFirstSlice(sessionId),
-  ]);
 
   const canWrite = user.permissions.includes('message:write');
 

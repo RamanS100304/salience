@@ -68,9 +68,19 @@ Invoke-Step 'toolchain' {
 # ------------------------------------------------- backend dependency drift --
 Invoke-Step 'backend dependencies' {
     if (Test-Path $VenvPython) {
-        $probe = 'import argon2, jwt, fastapi, sqlalchemy, asyncpg, psycopg, alembic, structlog, pydantic_settings; print("all imports OK")'
-        & $VenvPython -c $probe 2>&1
-        if ($LASTEXITCODE -ne 0) {
+        # No quotes and no parentheses inside the probe. Windows PowerShell 5.1
+        # rewrites the arguments of a native call, and the print("...") that used
+        # to be here reached python with its quotes stripped - so python raised
+        # SyntaxError and this step reported MISSING PACKAGES against a
+        # virtualenv that was complete. A diagnostic that invents failures is
+        # worse than no diagnostic. The exit code is the whole signal; the same
+        # probe string is used by Assert-BackendDependencies in _common.ps1.
+        $probe = 'import argon2, jwt, fastapi, sqlalchemy, asyncpg, psycopg, alembic, structlog, pydantic_settings'
+        $output = & $VenvPython -c $probe 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            'all imports OK'
+        } else {
+            $output
             'MISSING PACKAGES - the virtualenv predates a dependency added to pyproject.toml.'
             'Fix: .\scripts\bootstrap.ps1'
         }
@@ -133,13 +143,92 @@ print("alembic driver   :", s.DIRECT_DATABASE_URL.split("://")[0])
 print("alembic pooled   :", "-pooler" in s.DIRECT_DATABASE_URL)
 
 section("database connectivity")
-from app.core.database import check_connection, dispose_engine
+import statistics
+import time
+
+from sqlalchemy.sql import text
+
+from app.core.database import check_connection, dispose_engine, get_engine
+
+
+def redact(url: str) -> str:
+    """The host and database name, never the credential in front of them."""
+    after_scheme = url.split("://", 1)[-1]
+    return after_scheme.split("@", 1)[-1] if "@" in after_scheme else after_scheme
+
+
+def verdict(median_ms: float) -> str:
+    if median_ms < 5:
+        return "local - a query costs nothing"
+    if median_ms < 40:
+        return "same region - healthy for a managed database"
+    if median_ms < 120:
+        return "same continent - noticeable, still workable"
+    if median_ms < 400:
+        return "different continent - every page pays this several times over"
+    return "very far away - this alone explains multi-second pages"
 
 
 async def main() -> None:
     try:
         await check_connection()
         print("OK: SELECT 1 succeeded")
+    except Exception:
+        traceback.print_exc()
+        await dispose_engine()
+        return
+
+    # Why this section exists. Every request that touches the database is at
+    # least one network round trip to a managed host (ADR-014), and a request
+    # that runs N statements pays it N times. When pages take seconds while the
+    # endpoints that touch nothing answer in under a millisecond, this is the
+    # number that says why - and it is the difference between "the code is slow"
+    # and "the database is far away".
+    section("database round-trip latency")
+    print("endpoint         :", redact(s.DATABASE_URL))
+
+    engine = get_engine()
+    try:
+        # Disposed first so the connection below is genuinely new, rather than
+        # one the readiness check above already opened and left in the pool.
+        await engine.dispose()
+
+        started = time.perf_counter()
+        async with engine.connect() as connection:
+            connect_ms = (time.perf_counter() - started) * 1000
+            print(f"open connection  : {connect_ms:9.1f} ms   TCP + TLS + auth")
+
+            samples = []
+            for _ in range(10):
+                at = time.perf_counter()
+                await connection.execute(text("SELECT 1"))
+                samples.append((time.perf_counter() - at) * 1000)
+
+        median = statistics.median(samples)
+        print(
+            f"SELECT 1         : {min(samples):9.1f} ms min"
+            f"  {median:9.1f} ms median"
+            f"  {max(samples):9.1f} ms max"
+        )
+
+        pooled = []
+        for _ in range(5):
+            at = time.perf_counter()
+            async with engine.connect() as pooled_connection:
+                await pooled_connection.execute(text("SELECT 1"))
+            pooled.append((time.perf_counter() - at) * 1000)
+        print(
+            f"pooled checkout  : {statistics.median(pooled):9.1f} ms median"
+            "   one statement, including pool_pre_ping"
+        )
+
+        print()
+        print("verdict          :", verdict(median))
+        print()
+        print("A request that runs N statements costs roughly N times the median")
+        print("above. GET /auth/me runs a handful; a list endpoint runs more. If")
+        print("the median is in the hundreds of milliseconds, the Neon project is")
+        print("in a distant region and that is the whole story - see docs/SETUP.md.")
     except Exception:
         traceback.print_exc()
     finally:

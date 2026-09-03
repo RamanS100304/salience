@@ -18,6 +18,7 @@ import {
   toSessionSort,
   toSessionStatusFilter,
 } from '@/features/sessions/schemas';
+import { eager } from '@/lib/api/eager';
 import { ApiError } from '@/lib/api/problem';
 import { toSearchParams } from '@/lib/table/search-params';
 import { readTableState } from '@/lib/table/state';
@@ -45,26 +46,35 @@ export async function generateMetadata({ params }: PersonPageProps): Promise<Met
 }
 
 export default async function PersonPage({ params, searchParams }: PersonPageProps) {
-  const user = await requirePermission('person:read_own');
   const { personId } = await params;
+  const query = toSearchParams(await searchParams);
+  const table = readTableState(query, { sort: DEFAULT_SESSION_SORT });
+
+  // All three requests are started together. None of them depends on another's
+  // result, and on a managed database each one is a remote round trip — awaited
+  // in sequence this page cost three of them, which is most of the time a user
+  // spends looking at a spinner. `eager` keeps that safe in front of the guard.
+  const pendingPerson = eager(getPerson(personId));
+  const pendingSessions = eager(
+    listPersonSessions(personId, {
+      page: table.page,
+      pageSize: table.pageSize,
+      sort: toSessionSort(table.sort),
+      status: toSessionStatusFilter(query.get(SESSION_STATUS_PARAM)),
+    }),
+  );
+
+  const user = await requirePermission('person:read_own');
 
   let person;
+  let sessions;
   try {
-    person = await getPerson(personId);
+    person = await pendingPerson();
+    sessions = await pendingSessions();
   } catch (error) {
     if (error instanceof ApiError && (error.isNotFound || error.isForbidden)) notFound();
     throw error;
   }
-
-  const query = toSearchParams(await searchParams);
-  const table = readTableState(query, { sort: DEFAULT_SESSION_SORT });
-
-  const sessions = await listPersonSessions(personId, {
-    page: table.page,
-    pageSize: table.pageSize,
-    sort: toSessionSort(table.sort),
-    status: toSessionStatusFilter(query.get(SESSION_STATUS_PARAM)),
-  });
 
   const canWrite = user.permissions.includes('person:write');
 

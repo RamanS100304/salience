@@ -8,6 +8,7 @@ import { NewPersonButton } from '@/features/persons/components/new-person-button
 import { PersonsTable } from '@/features/persons/components/persons-table';
 import { listPersons } from '@/features/persons/queries';
 import { DEFAULT_PERSON_SORT, toPersonSort } from '@/features/persons/schemas';
+import { eager } from '@/lib/api/eager';
 import { readSearch, toSearchParams } from '@/lib/table/search-params';
 import { readTableState } from '@/lib/table/state';
 
@@ -30,21 +31,20 @@ export default async function PersonsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  // Hiding the navigation entry is not protection; the route asserts the same
-  // capability the sidebar filters on, and the API decides independently.
-  const user = await requirePermission('person:read_own');
-
   const params = toSearchParams(await searchParams);
   const table = readTableState(params, { sort: DEFAULT_PERSON_SORT });
   const sort = toPersonSort(table.sort);
   const search = readSearch(params);
 
-  const page = await listPersons({
-    page: table.page,
-    pageSize: table.pageSize,
-    sort,
-    search,
-  });
+  // The list is started before the guard is awaited, so the two round trips
+  // overlap instead of queueing. `eager` is what makes that safe in front of a
+  // guard that can refuse — see its own file.
+  const persons = eager(listPersons({ page: table.page, pageSize: table.pageSize, sort, search }));
+
+  // Hiding the navigation entry is not protection; the route asserts the same
+  // capability the sidebar filters on, and the API decides independently.
+  const user = await requirePermission('person:read_own');
+  const page = await persons();
 
   const canWrite = user.permissions.includes('person:write');
 
