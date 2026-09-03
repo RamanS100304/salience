@@ -1,0 +1,100 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+
+import { PageHeader } from '@/components/shared/page-header';
+import { SkeletonTable } from '@/components/shared/skeletons';
+import { Badge } from '@/components/ui/badge';
+import { requirePermission } from '@/features/auth/queries';
+import { PersonFacts } from '@/features/persons/components/person-facts';
+import { PersonRowActions } from '@/features/persons/components/person-row-actions';
+import { getPerson } from '@/features/persons/queries';
+import { NewSessionButton } from '@/features/sessions/components/new-session-button';
+import { SessionsTable } from '@/features/sessions/components/sessions-table';
+import { listPersonSessions } from '@/features/sessions/queries';
+import {
+  DEFAULT_SESSION_SORT,
+  SESSION_STATUS_PARAM,
+  toSessionSort,
+  toSessionStatusFilter,
+} from '@/features/sessions/schemas';
+import { ApiError } from '@/lib/api/problem';
+import { toSearchParams } from '@/lib/table/search-params';
+import { readTableState } from '@/lib/table/state';
+
+interface PersonPageProps {
+  params: Promise<{ personId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/**
+ * A 404 rather than a 403 for a subject the caller may not read is the API's
+ * decision, not this page's (M3 §5.1): a 403 on a real id would confirm the id
+ * is real, which turns the endpoint into an existence oracle over a pseudonymous
+ * dataset. This page has nothing to distinguish, and calls `notFound()` for
+ * both.
+ */
+export async function generateMetadata({ params }: PersonPageProps): Promise<Metadata> {
+  const { personId } = await params;
+  try {
+    const person = await getPerson(personId);
+    return { title: person.code };
+  } catch {
+    return { title: 'Subject' };
+  }
+}
+
+export default async function PersonPage({ params, searchParams }: PersonPageProps) {
+  const user = await requirePermission('person:read_own');
+  const { personId } = await params;
+
+  let person;
+  try {
+    person = await getPerson(personId);
+  } catch (error) {
+    if (error instanceof ApiError && (error.isNotFound || error.isForbidden)) notFound();
+    throw error;
+  }
+
+  const query = toSearchParams(await searchParams);
+  const table = readTableState(query, { sort: DEFAULT_SESSION_SORT });
+
+  const sessions = await listPersonSessions(personId, {
+    page: table.page,
+    pageSize: table.pageSize,
+    sort: toSessionSort(table.sort),
+    status: toSessionStatusFilter(query.get(SESSION_STATUS_PARAM)),
+  });
+
+  const canWrite = user.permissions.includes('person:write');
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title={person.code}
+        description={
+          person.description ??
+          'No description recorded. Add cohort or study context so this subject is recognisable later.'
+        }
+        eyebrow={<Badge variant="outline">Subject</Badge>}
+        actions={
+          canWrite ? (
+            <>
+              <NewSessionButton personId={person.id} />
+              <PersonRowActions person={person} afterDelete="navigate" />
+            </>
+          ) : undefined
+        }
+      />
+
+      <PersonFacts person={person} />
+
+      <section className="space-y-4" aria-label="Conversations">
+        <h2 className="text-sm font-medium">Conversations</h2>
+        <Suspense fallback={<SkeletonTable rows={5} columns={5} />}>
+          <SessionsTable personId={person.id} page={sessions} canWrite={canWrite} />
+        </Suspense>
+      </section>
+    </div>
+  );
+}

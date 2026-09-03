@@ -5,7 +5,7 @@ import { useActionState } from 'react';
 import { Input } from '@/components/ui/input';
 import { forgotPasswordAction } from '@/features/auth/actions';
 import { initialFormState } from '@/features/auth/form-state';
-import { Field } from '@/features/auth/components/field';
+import { Field } from '@/components/shared/field';
 import { FormAlert } from '@/features/auth/components/form-alert';
 import { SubmitButton } from '@/features/auth/components/submit-button';
 

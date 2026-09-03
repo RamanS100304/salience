@@ -77,6 +77,24 @@ describe('buildBreadcrumbs', () => {
     expect(buildBreadcrumbs('/persons/new-subject')[1]?.label).toBe('New Subject');
   });
 
+  it('names the conversation grouping segment and does not link it', () => {
+    // `/persons/<id>/sessions` is a real URL segment with no page behind it,
+    // and no exact-path entry can register it because the id varies.
+    const crumbs = buildBreadcrumbs(
+      '/persons/018f1e5a-0000-7000-8000-000000000001/sessions/018f1e5a-0000-7000-8000-000000000002',
+    );
+
+    expect(crumbs.map((crumb) => crumb.label)).toEqual([
+      'People',
+      '#018f1e5a',
+      'Conversations',
+      '#018f1e5a',
+    ]);
+    expect(crumbs[2]?.href).toBeNull();
+    expect(crumbs[1]?.href).toBe('/persons/018f1e5a-0000-7000-8000-000000000001');
+    expect(crumbs.at(-1)?.current).toBe(true);
+  });
+
   it('returns nothing at the root', () => {
     expect(buildBreadcrumbs('/')).toEqual([]);
   });

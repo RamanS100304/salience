@@ -68,8 +68,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         description: 'Pseudonymous subjects and their conversations',
         icon: UsersRound,
         permission: 'person:read_own',
-        status: 'planned',
-        module: 'Module 3',
+        status: 'ready',
         keywords: ['persons', 'subjects', 'conversations', 'sessions', 'messages'],
       },
       {
@@ -191,6 +190,20 @@ const PATH_LABELS: Record<string, { label: string; linkable: boolean }> = {
   '/settings/audit': { label: 'Audit log', linkable: true },
 };
 
+/**
+ * Labels for a path segment wherever it appears, when the full path cannot be
+ * registered because it contains an identifier.
+ *
+ * `/persons/<uuid>/sessions/<uuid>` is the case that forced this: "sessions" is
+ * a real segment of the URL, it groups routes rather than having a page of its
+ * own, and no exact-path entry can name it because the id in front of it is
+ * different for every subject. Without this the trail reads "Sessions" and links
+ * to a route that does not exist.
+ */
+const SEGMENT_LABELS: Record<string, { label: string; linkable: boolean }> = {
+  sessions: { label: 'Conversations', linkable: false },
+};
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -216,7 +229,7 @@ export function buildBreadcrumbs(pathname: string): Crumb[] {
 
   return segments.map((segment, index) => {
     const path = `/${segments.slice(0, index + 1).join('/')}`;
-    const known = PATH_LABELS[path];
+    const known = PATH_LABELS[path] ?? SEGMENT_LABELS[segment];
     const current = index === segments.length - 1;
 
     return {

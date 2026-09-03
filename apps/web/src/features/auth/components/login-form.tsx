@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { loginAction } from '@/features/auth/actions';
 import { initialFormState } from '@/features/auth/form-state';
-import { Field } from '@/features/auth/components/field';
+import { Field } from '@/components/shared/field';
 import { FormAlert } from '@/features/auth/components/form-alert';
 import { PasswordField } from '@/features/auth/components/password-field';
 import { SubmitButton } from '@/features/auth/components/submit-button';

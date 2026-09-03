@@ -78,7 +78,7 @@ export default async function LandingPage() {
           <header className="space-y-6">
             <Badge variant="outline" className="gap-2">
               <Sparkles className="size-3" aria-hidden />
-              Module 2 — Application shell &amp; navigation
+              Module 3 — Conversation manager
             </Badge>
 
             <h1 className="text-gradient max-w-3xl text-balance text-4xl font-semibold tracking-tight sm:text-6xl">
@@ -231,7 +231,8 @@ export default async function LandingPage() {
           <footer className="mt-16 space-y-6">
             <DisclaimerBanner />
             <p className="text-muted-foreground text-xs">
-              Next: Module 3 — the conversation manager: people, sessions, and messages.
+              Next: Module 4 — the AI service layer: deterministic mock providers behind the three
+              interfaces MentalBERT will replace.
             </p>
           </footer>
         </FadeIn>

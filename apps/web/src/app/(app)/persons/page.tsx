@@ -1,28 +1,67 @@
-import { UsersRound } from 'lucide-react';
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 
-import { ModulePlaceholder } from '@/components/shared/module-placeholder';
+import { PageHeader } from '@/components/shared/page-header';
+import { SkeletonTable } from '@/components/shared/skeletons';
 import { requirePermission } from '@/features/auth/queries';
+import { NewPersonButton } from '@/features/persons/components/new-person-button';
+import { PersonsTable } from '@/features/persons/components/persons-table';
+import { listPersons } from '@/features/persons/queries';
+import { DEFAULT_PERSON_SORT, toPersonSort } from '@/features/persons/schemas';
+import { readSearch, toSearchParams } from '@/lib/table/search-params';
+import { readTableState } from '@/lib/table/state';
 
 export const metadata: Metadata = { title: 'People' };
 
-export default async function PersonsPage() {
-  // Hiding the navigation entry is not protection; the route asserts
-  // the same capability the sidebar filters on.
-  await requirePermission('person:read_own');
+/**
+ * The subject list.
+ *
+ * A Server Component that reads its own view state out of the URL and asks the
+ * API for exactly that page. Nothing is fetched twice and nothing is filtered in
+ * the browser: the table renders what it is given and writes the URL for the
+ * next request (§8.1).
+ *
+ * Every value out of the URL is validated on the way in — `?page=-4` and
+ * `?sort=whatever` must produce a sane view rather than a 422 from the API or a
+ * negative offset in a query.
+ */
+export default async function PersonsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // Hiding the navigation entry is not protection; the route asserts the same
+  // capability the sidebar filters on, and the API decides independently.
+  const user = await requirePermission('person:read_own');
+
+  const params = toSearchParams(await searchParams);
+  const table = readTableState(params, { sort: DEFAULT_PERSON_SORT });
+  const sort = toPersonSort(table.sort);
+  const search = readSearch(params);
+
+  const page = await listPersons({
+    page: table.page,
+    pageSize: table.pageSize,
+    sort,
+    search,
+  });
+
+  const canWrite = user.permissions.includes('person:write');
 
   return (
-    <ModulePlaceholder
-      title="People"
-      module="Module 3"
-      icon={UsersRound}
-      description="Pseudonymous subjects, their conversation sessions, and every message in them."
-      delivers={[
-        'Create, edit and soft-delete people — identified by a code such as “Person A”, with no name, email or contact field anywhere in the schema.',
-        'Conversation sessions per person, with channel, status, and a denormalised message count.',
-        'A message composer and a transcript importer accepting pasted text, CSV and JSON.',
-        'Optimistic updates and a full set of loading, empty and error states on every list.',
-      ]}
-    />
+    <div className="space-y-8">
+      <PageHeader
+        title="People"
+        description="Pseudonymous subjects and the conversations recorded against them. There is no name, email or contact field anywhere in this system."
+        actions={canWrite ? <NewPersonButton /> : undefined}
+      />
+
+      {/* The table reads the query string through `useSearchParams`, which needs
+          a boundary above it. The fallback is the same shape as the table, so
+          nothing moves when it resolves. */}
+      <Suspense fallback={<SkeletonTable rows={6} columns={6} />}>
+        <PersonsTable page={page} canWrite={canWrite} />
+      </Suspense>
+    </div>
   );
 }

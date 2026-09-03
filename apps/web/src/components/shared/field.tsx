@@ -33,6 +33,11 @@ interface FieldProps {
 /**
  * Label, control, hint and error as one unit.
  *
+ * Lived in `features/auth/components` until M3b, when the person and session
+ * forms needed it too. Moved rather than copied: two near-identical field
+ * components are how a product ends up accessible on some forms and not others,
+ * which is the exact failure this component exists to prevent.
+ *
  * Wiring `aria-describedby` and `aria-invalid` by hand on every input is how a
  * form ends up accessible on three fields out of five. Doing it once here means
  * every field in the product announces its error to a screen reader.

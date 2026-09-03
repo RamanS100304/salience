@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import type { TokenPair } from '@salience/contracts';
-
+import { renewSession } from '@/lib/auth/renew';
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
@@ -23,6 +22,12 @@ import {
  * token's lifetime, so the browser drops it exactly when it stops being useful.
  * That means nothing outside the API ever decodes or verifies a JWT, which keeps
  * the signing key out of the edge runtime entirely.
+ *
+ * **This runs for page and RSC requests only.** `/api/proxy` is excluded from
+ * the matcher below, because the BFF proxy renews for itself. Two layers both
+ * renewing the same request would present the same refresh token twice, and the
+ * API — correctly — treats a replayed refresh token as a stolen one and revokes
+ * the family. One owner per class of request; see `lib/auth/renew.ts`.
  */
 
 /**
@@ -48,31 +53,6 @@ const SIGNED_IN_LANDING = '/dashboard';
 
 function matches(pathname: string, prefixes: readonly string[]): boolean {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-}
-
-async function renew(request: NextRequest, refreshToken: string): Promise<TokenPair | null> {
-  const apiUrl = process.env.API_INTERNAL_URL;
-  if (!apiUrl) return null;
-
-  try {
-    const response = await fetch(`${apiUrl}/api/v1/auth/refresh`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        // Forwarded so the API records the real client on the rotated session
-        // rather than attributing every renewal to the edge runtime.
-        'X-Forwarded-For': request.headers.get('X-Forwarded-For') ?? '',
-        'User-Agent': request.headers.get('User-Agent') ?? '',
-      },
-      body: JSON.stringify({ refresh_token: refreshToken }),
-      cache: 'no-store',
-    });
-    if (!response.ok) return null;
-    return (await response.json()) as TokenPair;
-  } catch {
-    // The API being unreachable is not a reason to destroy a valid session.
-    return null;
-  }
 }
 
 function redirectToLogin(request: NextRequest): NextResponse {
@@ -109,7 +89,10 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   }
 
   // No access token but a refresh token survives: renew before rendering.
-  const tokens = await renew(request, refreshToken);
+  const tokens = await renewSession(refreshToken, {
+    userAgent: request.headers.get('User-Agent'),
+    forwardedFor: request.headers.get('X-Forwarded-For'),
+  });
 
   if (!tokens) {
     // The family was revoked, expired, or flagged for reuse. Sign out.
@@ -151,7 +134,13 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Everything except static assets and the Next.js internals. Renewal must not
-  // be attempted for an image request.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:png|jpg|svg|webp)$).*)'],
+  // Everything except static assets, the Next.js internals, and the BFF proxy.
+  //
+  // Renewal must not be attempted for an image request, and must not be
+  // attempted for `/api/proxy` at all: that route owns renewal for the requests
+  // it forwards, and a second renewal here would race it into a false reuse
+  // detection.
+  matcher: [
+    '/((?!api/proxy|_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:png|jpg|svg|webp)$).*)',
+  ],
 };

@@ -30,6 +30,32 @@ export const endpoints = {
   users: {
     list: () => `${API_V1}/users`,
   },
+
+  // M3 — Conversation manager
+  //
+  // `conversationSessions`, never `sessions`: `auth.sessions` above is a list of
+  // refresh-token families, and the two are different things. The API's own
+  // schemas carry the same prefix for the same reason.
+  persons: {
+    list: () => `${API_V1}/persons`,
+    create: () => `${API_V1}/persons`,
+    detail: (personId: string) => `${API_V1}/persons/${personId}`,
+    sessions: (personId: string) => `${API_V1}/persons/${personId}/sessions`,
+  },
+  conversationSessions: {
+    list: () => `${API_V1}/sessions`,
+    create: () => `${API_V1}/sessions`,
+    detail: (sessionId: string) => `${API_V1}/sessions/${sessionId}`,
+    transcript: (sessionId: string) => `${API_V1}/sessions/${sessionId}/messages`,
+    appendMessage: (sessionId: string) => `${API_V1}/sessions/${sessionId}/messages`,
+    // A colon action rather than a nested resource (§5.1): importing is not a
+    // second collection of messages, it is a different way of writing the one
+    // that already exists.
+    importMessages: (sessionId: string) => `${API_V1}/sessions/${sessionId}/messages:bulk`,
+  },
+  messages: {
+    detail: (messageId: string) => `${API_V1}/messages/${messageId}`,
+  },
 } as const;
 
 export type EndpointBuilder = typeof endpoints;

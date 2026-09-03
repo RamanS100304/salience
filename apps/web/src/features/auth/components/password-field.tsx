@@ -4,7 +4,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 
 import { Input } from '@/components/ui/input';
-import { Field } from '@/features/auth/components/field';
+import { Field } from '@/components/shared/field';
 import { MIN_PASSWORD_LENGTH, passwordStrength } from '@/features/auth/schemas';
 import { cn } from '@/lib/utils';
 
