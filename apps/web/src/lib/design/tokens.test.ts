@@ -6,6 +6,8 @@ import {
   EMOTION_TOKENS,
   RISK_ORDER,
   RISK_TOKENS,
+  TAG_COLOR_ORDER,
+  TAG_TOKENS,
 } from '@/lib/design/tokens';
 
 describe('design tokens', () => {
@@ -43,6 +45,20 @@ describe('design tokens', () => {
   it('gives every token a text label, because colour alone never encodes meaning', () => {
     for (const token of [...Object.values(EMOTION_TOKENS), ...Object.values(RISK_TOKENS)]) {
       expect(token.label.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('gives every tag slot a hue of its own, and none of them is a risk or emotion hue', () => {
+    expect(Object.keys(TAG_TOKENS)).toHaveLength(8);
+    expect([...TAG_COLOR_ORDER].sort()).toEqual(Object.keys(TAG_TOKENS).sort());
+    expect(new Set(TAG_COLOR_ORDER).size).toBe(TAG_COLOR_ORDER.length);
+
+    const hexes = Object.values(TAG_TOKENS).map((token) => token.hex);
+    expect(new Set(hexes).size).toBe(hexes.length);
+
+    // Red is risk's. A tag that looked like a risk level would read as a prediction.
+    for (const reserved of [RISK_TOKENS.High.hex, EMOTION_TOKENS.Anger.hex]) {
+      expect(hexes).not.toContain(reserved);
     }
   });
 });

@@ -97,8 +97,8 @@ export function MessageComposer({ session, canWrite, closedAction }: MessageComp
   if (!canWrite) {
     return (
       <p className="border-border text-muted-foreground rounded-xl border border-dashed px-4 py-3 text-sm">
-        Your role can read this transcript but not add to it. Reviewer notes and tags arrive in
-        Module&nbsp;5.
+        Your role can read this transcript but not add to it. You can still add notes and tags to
+        any turn from the inspector.
       </p>
     );
   }

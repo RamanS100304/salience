@@ -4,6 +4,9 @@ import { notFound } from 'next/navigation';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { Badge } from '@/components/ui/badge';
+import { AnalysisWorkspace } from '@/features/analysis/components/analysis-workspace';
+import { TurnFooter, TurnMeta } from '@/features/analysis/components/turn-signals';
+import { getDisclaimerText } from '@/features/analysis/queries';
 import { requirePermission } from '@/features/auth/queries';
 import { Transcript } from '@/features/messages/components/transcript';
 import { getTranscriptFirstSlice } from '@/features/messages/queries';
@@ -31,13 +34,19 @@ export async function generateMetadata({ params }: SessionPageProps): Promise<Me
 }
 
 /**
- * One conversation, and its transcript.
+ * One conversation: its transcript, and the analysis workspace around it.
  *
- * Four server fetches, all started together because none of them depends on
- * another's result: the signed-in user, the conversation, its subject, and the
- * first slice of the transcript. Awaited in sequence — which is how this page
- * was first written — it cost four remote round trips, and on a managed
- * database (ADR-014) that is the difference between a page and a wait.
+ * Five server fetches, all started together because none of them depends on
+ * another's result: the signed-in user, the conversation, its subject, the first
+ * slice of the transcript, and the decision-support wording. Awaited in
+ * sequence — which is how this page was first written — it cost four remote round
+ * trips, and on a managed database (ADR-014) that is the difference between a page
+ * and a wait.
+ *
+ * The page is where the two features meet (frontend invariant 11). The
+ * workspace wraps the transcript without importing it, and the transcript is told
+ * what to hang on each row — `TurnMeta` and `TurnFooter` are handed over as
+ * component references, not imported by `features/messages`.
  *
  * The one thing that cannot be parallelised away is the check below. The
  * `personId` in the URL is verified against the conversation rather than
@@ -54,6 +63,8 @@ export default async function SessionPage({ params }: SessionPageProps) {
   const pendingSession = eager(getConversationSession(sessionId));
   const pendingPerson = eager(getPerson(personId));
   const pendingTranscript = eager(getTranscriptFirstSlice(sessionId));
+  // Never throws: a failed fetch leaves the notice on its built-in wording.
+  const disclaimer = getDisclaimerText();
 
   const user = await requirePermission('person:read_own');
 
@@ -72,6 +83,12 @@ export default async function SessionPage({ params }: SessionPageProps) {
   if (session.person_id !== personId) notFound();
 
   const canWrite = user.permissions.includes('message:write');
+  const viewer = {
+    id: user.id,
+    fullName: user.full_name,
+    role: user.role,
+    permissions: user.permissions,
+  };
 
   return (
     <div className="space-y-8">
@@ -102,16 +119,24 @@ export default async function SessionPage({ params }: SessionPageProps) {
 
       <SessionFacts session={session} />
 
-      <Transcript
+      <AnalysisWorkspace
         session={session}
         initialPage={transcript}
-        canWrite={canWrite}
-        closedAction={
-          canWrite ? (
-            <SessionLifecycleButton personId={person.id} session={session} size="sm" />
-          ) : null
-        }
-      />
+        viewer={viewer}
+        disclaimer={await disclaimer}
+      >
+        <Transcript
+          session={session}
+          initialPage={transcript}
+          canWrite={canWrite}
+          turnSlots={{ meta: TurnMeta, footer: TurnFooter }}
+          closedAction={
+            canWrite ? (
+              <SessionLifecycleButton personId={person.id} session={session} size="sm" />
+            ) : null
+          }
+        />
+      </AnalysisWorkspace>
     </div>
   );
 }

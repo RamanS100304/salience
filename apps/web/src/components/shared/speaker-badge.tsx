@@ -3,16 +3,26 @@ import { Bot, Stethoscope, User, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Speaker } from '@/types/api';
 
-import { SPEAKER_LABELS } from '../schemas';
-
 /**
  * Who said a turn.
  *
  * Given its own visual language, distinct from the risk and emotion scales,
  * because it is a different kind of fact and must not be mistaken for a
  * finding — a subject's turn coloured like a risk level would read as a
- * prediction the moment M4 lands.
+ * prediction.
+ *
+ * Lives in `components/shared` because two features draw it: the transcript row
+ * and the analysis inspector's header. It was born in `features/messages`, and
+ * the alternative to moving it was a second copy (the same move `Field` made in
+ * M3b).
  */
+
+export const SPEAKER_LABELS: Record<Speaker, string> = {
+  SUBJECT: 'Subject',
+  COUNSELOR: 'Counsellor',
+  SYSTEM: 'System',
+};
+
 const SPEAKER_STYLE: Record<Speaker, { icon: LucideIcon; className: string }> = {
   SUBJECT: { icon: User, className: 'text-primary bg-primary/10 border-primary/20' },
   COUNSELOR: {

@@ -36,8 +36,11 @@ const sheetVariants = cva(
 const SheetContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> &
-    VariantProps<typeof sheetVariants>
->(({ side, className, children, ...props }, ref) => (
+    VariantProps<typeof sheetVariants> & {
+      /** Read by a screen reader for the close control. Defaults to the nav drawer's. */
+      closeLabel?: string;
+    }
+>(({ side, className, children, closeLabel = 'Close navigation', ...props }, ref) => (
   <DialogPrimitive.Portal>
     <DialogPrimitive.Overlay className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
     <DialogPrimitive.Content
@@ -48,7 +51,7 @@ const SheetContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute right-4 top-4 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2">
         <X className="size-4" aria-hidden />
-        <span className="sr-only">Close navigation</span>
+        <span className="sr-only">{closeLabel}</span>
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPrimitive.Portal>

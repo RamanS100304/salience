@@ -52,9 +52,32 @@ export const endpoints = {
     // second collection of messages, it is a different way of writing the one
     // that already exists.
     importMessages: (sessionId: string) => `${API_V1}/sessions/${sessionId}/messages:bulk`,
+    // M4: re-analyse a whole conversation, a bounded batch per call (ADR-043).
+    analyze: (sessionId: string) => `${API_V1}/sessions/${sessionId}:analyze`,
   },
   messages: {
     detail: (messageId: string) => `${API_V1}/messages/${messageId}`,
+    // M4 — analysis
+    analyze: (messageId: string) => `${API_V1}/messages/${messageId}:analyze`,
+    predictions: (messageId: string) => `${API_V1}/messages/${messageId}/predictions`,
+    // M5a — annotation
+    notes: (messageId: string) => `${API_V1}/messages/${messageId}/notes`,
+    tags: (messageId: string) => `${API_V1}/messages/${messageId}/tags`,
+  },
+
+  // M4 — the running models, compared against a prediction's own to find stale ones
+  models: {
+    active: () => `${API_V1}/models`,
+  },
+
+  // M5a — annotation
+  notes: {
+    detail: (noteId: string) => `${API_V1}/notes/${noteId}`,
+    revisions: (noteId: string) => `${API_V1}/notes/${noteId}/revisions`,
+  },
+  tags: {
+    list: () => `${API_V1}/tags`,
+    create: () => `${API_V1}/tags`,
   },
 } as const;
 

@@ -71,6 +71,16 @@ const config: Config = {
           neutral: 'hsl(var(--emotion-neutral))',
           joy: 'hsl(var(--emotion-joy))',
         },
+        tag: {
+          slate: 'hsl(var(--tag-slate))',
+          blue: 'hsl(var(--tag-blue))',
+          teal: 'hsl(var(--tag-teal))',
+          green: 'hsl(var(--tag-green))',
+          amber: 'hsl(var(--tag-amber))',
+          orange: 'hsl(var(--tag-orange))',
+          pink: 'hsl(var(--tag-pink))',
+          purple: 'hsl(var(--tag-purple))',
+        },
       },
       borderRadius: {
         xl: 'calc(var(--radius) + 4px)',

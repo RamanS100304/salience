@@ -29,4 +29,29 @@ export const queryKeys = {
     all: ['transcript'] as const,
     forSession: (sessionId: string) => [...queryKeys.transcript.all, sessionId] as const,
   },
+
+  /**
+   * The analysis workspace (M5b).
+   *
+   * None of these is a second copy of the transcript. A turn's analysis, tags
+   * and note count live in the transcript cache and are patched there (ADR-046).
+   * What is keyed here is the data the transcript does *not* carry: the running
+   * models, one turn's prediction history, one turn's note thread, a note's
+   * edit history, and the caller's tag vocabulary. Each is fetched on demand
+   * and owned by whoever opens it.
+   */
+  analysis: {
+    all: ['analysis'] as const,
+    models: () => [...queryKeys.analysis.all, 'models'] as const,
+    history: (messageId: string) => [...queryKeys.analysis.all, 'history', messageId] as const,
+  },
+  notes: {
+    all: ['notes'] as const,
+    thread: (messageId: string) => [...queryKeys.notes.all, 'thread', messageId] as const,
+    revisions: (noteId: string) => [...queryKeys.notes.all, 'revisions', noteId] as const,
+  },
+  tags: {
+    all: ['tags'] as const,
+    vocabulary: (search: string) => [...queryKeys.tags.all, 'vocabulary', search] as const,
+  },
 } as const;

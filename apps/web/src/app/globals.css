@@ -99,6 +99,16 @@
     --emotion-hope: 160 84% 39%; /* #10B981 */
     --emotion-neutral: 240 4% 46%; /* #71717A */
     --emotion-joy: 187 85% 53%; /* #22D3EE */
+
+    /* Tag palette slots (ADR-045). No red: it belongs to risk. */
+    --tag-slate: 215 16% 47%; /* #64748B */
+    --tag-blue: 217 91% 60%; /* #3B82F6 */
+    --tag-teal: 173 80% 40%; /* #14B8A6 */
+    --tag-green: 142 71% 45%; /* #22C55E */
+    --tag-amber: 45 93% 47%; /* #EAB308 */
+    --tag-orange: 25 95% 53%; /* #F97316 */
+    --tag-pink: 330 81% 60%; /* #EC4899 */
+    --tag-purple: 271 91% 65%; /* #A855F7 */
   }
 
   * {

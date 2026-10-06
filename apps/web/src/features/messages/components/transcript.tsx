@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/shared/error-state';
 import { Button } from '@/components/ui/button';
 import { formatNumber } from '@/lib/format';
 import type { ConversationSession, TranscriptPage } from '@/types/api';
+import type { TurnSlots } from '@/types/domain';
 
 import { useTranscript } from '../hooks/use-transcript';
 import { ImportDialog } from './import-dialog';
@@ -32,9 +33,20 @@ interface TranscriptProps {
   canWrite: boolean;
   /** Passed through to the composer's closed state. See `MessageComposer`. */
   closedAction?: React.ReactNode;
+  /**
+   * What other features hang on each row (see `TurnSlots`). Optional: without it
+   * the transcript is the plain reader it was in M3b.
+   */
+  turnSlots?: TurnSlots;
 }
 
-export function Transcript({ session, initialPage, canWrite, closedAction }: TranscriptProps) {
+export function Transcript({
+  session,
+  initialPage,
+  canWrite,
+  closedAction,
+  turnSlots,
+}: TranscriptProps) {
   const [importing, setImporting] = React.useState(false);
   const { messages, error, isError, isFetching, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useTranscript(session.id, initialPage);
@@ -105,6 +117,7 @@ export function Transcript({ session, initialPage, canWrite, closedAction }: Tra
                 message={message}
                 sessionId={session.id}
                 canWrite={canWrite}
+                slots={turnSlots}
               />
             ))}
           </ol>

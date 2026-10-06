@@ -1,4 +1,4 @@
-import type { Emotion, EmotionValence, RiskLevel } from '@salience/contracts';
+import type { Emotion, EmotionValence, RiskLevel, TagColor } from '@salience/contracts';
 
 /**
  * The visual vocabulary of Salience.
@@ -98,6 +98,40 @@ export const TOKEN_TYPE_TOKENS = {
   emotion_driver: { variable: '--emotion-despair', hex: '#7C3AED', label: 'Emotion driver' },
 } as const satisfies Record<string, ColorToken>;
 
+// ------------------------------------------------------------------ tags ---
+/**
+ * The eight palette slots a tag may carry (ADR-045).
+ *
+ * The API stores which slot a tag uses, never a colour, so this record is the
+ * only place a slot becomes a hue — and because it is keyed by the generated
+ * `TagColor` union, a slot added to the API stops this file compiling until it
+ * has one. Red is absent on purpose: it belongs to risk, and a tag that looked
+ * like a risk level would read as a prediction. A tag's meaning is its name;
+ * the hue only helps someone find it again.
+ */
+export const TAG_TOKENS: Record<TagColor, ColorToken> = {
+  SLATE: { variable: '--tag-slate', hex: '#64748B', label: 'Slate' },
+  BLUE: { variable: '--tag-blue', hex: '#3B82F6', label: 'Blue' },
+  TEAL: { variable: '--tag-teal', hex: '#14B8A6', label: 'Teal' },
+  GREEN: { variable: '--tag-green', hex: '#22C55E', label: 'Green' },
+  AMBER: { variable: '--tag-amber', hex: '#EAB308', label: 'Amber' },
+  ORANGE: { variable: '--tag-orange', hex: '#F97316', label: 'Orange' },
+  PINK: { variable: '--tag-pink', hex: '#EC4899', label: 'Pink' },
+  PURPLE: { variable: '--tag-purple', hex: '#A855F7', label: 'Purple' },
+};
+
+/** The order a colour picker offers them in. */
+export const TAG_COLOR_ORDER: readonly TagColor[] = [
+  'SLATE',
+  'BLUE',
+  'TEAL',
+  'GREEN',
+  'AMBER',
+  'ORANGE',
+  'PINK',
+  'PURPLE',
+];
+
 // ------------------------------------------------------------- helpers ---
 export function riskColor(level: RiskLevel): string {
   return `hsl(var(${RISK_TOKENS[level].variable}))`;
@@ -105,6 +139,10 @@ export function riskColor(level: RiskLevel): string {
 
 export function emotionColor(emotion: Emotion): string {
   return `hsl(var(${EMOTION_TOKENS[emotion].variable}))`;
+}
+
+export function tagColor(color: TagColor): string {
+  return `hsl(var(${TAG_TOKENS[color].variable}))`;
 }
 
 /** Ordered hex list for chart libraries, which cannot resolve CSS variables. */

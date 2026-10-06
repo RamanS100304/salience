@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  type InfiniteData,
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
 
@@ -14,6 +9,7 @@ import { queryKeys } from '@/lib/query/keys';
 import { notify } from '@/lib/toast';
 import type { Message, MessageCreate, MessageUpdate, TranscriptPage } from '@/types/api';
 
+import { type TranscriptData, withMessageUpdate } from '../cache';
 import {
   TRANSCRIPT_PAGE_SIZE,
   appendMessage,
@@ -37,8 +33,6 @@ import {
  * being read: offset pagination over an append-only feed silently repeats or
  * skips turns exactly when the composer is in use (M3 §5.8).
  */
-
-type TranscriptData = InfiniteData<TranscriptPage, string | null>;
 
 /**
  * @param initialPage the first slice, already fetched on the server, so the
@@ -189,11 +183,9 @@ export function useUpdateMessage(sessionId: string) {
       updateMessage(messageId, patch),
 
     onSuccess(updated) {
-      client.setQueryData<TranscriptData>(queryKey, (data) =>
-        mapPages(data, (items) =>
-          items.map((message) => (message.id === updated.id ? updated : message)),
-        ),
-      );
+      // Merged, not replaced: the response is a plain `Message`, and the cached
+      // item also carries its analysis, tags and note count (see `withMessageUpdate`).
+      client.setQueryData<TranscriptData>(queryKey, (data) => withMessageUpdate(data, updated));
       notify.success('Turn updated');
     },
 

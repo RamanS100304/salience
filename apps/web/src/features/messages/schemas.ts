@@ -16,11 +16,9 @@ export const MAX_MESSAGE_LENGTH = 10_000;
 
 export const SPEAKERS: readonly Speaker[] = ['SUBJECT', 'COUNSELOR', 'SYSTEM'];
 
-export const SPEAKER_LABELS: Record<Speaker, string> = {
-  SUBJECT: 'Subject',
-  COUNSELOR: 'Counsellor',
-  SYSTEM: 'System',
-};
+// Defined beside `SpeakerBadge` in `components/shared`, which the analysis
+// inspector draws as well. Re-exported so this feature's own imports stay put.
+export { SPEAKER_LABELS } from '@/components/shared/speaker-badge';
 
 /**
  * Why the distinction is not cosmetic.
