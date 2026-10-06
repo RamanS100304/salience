@@ -97,7 +97,12 @@ export function useAnalyseConversation(sessionId: string): ConversationRunContro
       },
     })
       .then(async (summary) => {
-        if (!patchedEverything) await refetchTranscript();
+        // A run that ends on a cancelled or failed request cannot know what that
+        // request did. Stopping aborts the browser's wait, not the server's work,
+        // so the batch in flight may well have finished. Reading the transcript
+        // once is what makes the counts true again.
+        const outcomeUnknown = summary.reason === 'aborted' || summary.reason === 'error';
+        if (!patchedEverything || outcomeUnknown) await refetchTranscript();
         setRun({ phase: 'finished', summary, finishedAt: Date.now() });
         announce(summary);
       })

@@ -89,12 +89,31 @@ export function MessageEditDialog({
   const speaker = watch('speaker');
 
   async function onSubmit(values: MessageFormValues) {
+    const unchanged =
+      values.content === initial.content &&
+      values.speaker === initial.speaker &&
+      values.sentAt === initial.sentAt;
+
+    // Saving a form nobody changed must not be a write. The API stamps
+    // `updated_at` on any PATCH, and the analysis workspace reads that stamp as
+    // "the text changed after it was analysed" — so a no-op save would flag a
+    // turn's explanation as stale when nothing about it is.
+    if (unchanged) {
+      onOpenChange(false);
+      return;
+    }
+
     const patch: MessageUpdate = {
       content: values.content,
       speaker: values.speaker,
       // The turn already has a time; an emptied field means "leave it", not
       // "clear it", because a turn with no time cannot be placed on a timeline.
-      sent_at: fromLocalInputValue(values.sentAt) ?? message.sent_at,
+      // An untouched field keeps the stored value: the form holds it to the
+      // minute, and converting it back would quietly drop the seconds.
+      sent_at:
+        values.sentAt === initial.sentAt
+          ? message.sent_at
+          : (fromLocalInputValue(values.sentAt) ?? message.sent_at),
     };
 
     await update.mutateAsync(

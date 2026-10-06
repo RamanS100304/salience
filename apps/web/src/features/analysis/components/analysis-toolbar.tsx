@@ -216,6 +216,9 @@ function RunResult({ summary, onDismiss }: { summary: BatchRunSummary; onDismiss
         </p>
         {summary.reason !== 'done' || summary.failed.length > 0 ? (
           <p className="text-muted-foreground text-xs">
+            {summary.reason === 'aborted'
+              ? 'A batch already under way may have finished; the counts above are read back from the server. '
+              : ''}
             Running it again continues where this stopped; finished turns are skipped.
           </p>
         ) : null}
