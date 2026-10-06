@@ -128,6 +128,65 @@
         "title": "AnalysisResult",
         "type": "object"
       },
+      "Annotator": {
+        "description": "Who wrote a note or applied a tag.\n\nA name and a role, never an email address: every role can read every\nannotation on a turn it can read, and an address is not needed to know\nwhose judgement a note records.",
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "role"
+        ],
+        "title": "Annotator",
+        "type": "object"
+      },
+      "AppliedTag": {
+        "description": "A tag as it sits on a turn: the tag, and who applied it when.\n\n``tagged_by`` is always the tag's owner (ADR-045), so it is also whose\nvocabulary the tag comes from.",
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/TagColor"
+          },
+          "id": {
+            "description": "The tag's id",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tagged_at": {
+            "format": "date-time",
+            "title": "Tagged At",
+            "type": "string"
+          },
+          "tagged_by": {
+            "$ref": "#/components/schemas/Annotator"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "tagged_by",
+          "tagged_at"
+        ],
+        "title": "AppliedTag",
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -909,6 +968,49 @@
         "title": "MessageRead",
         "type": "object"
       },
+      "MessageTags": {
+        "description": "Every tag on one turn, by everyone, after a change.",
+        "properties": {
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/AppliedTag"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "message_id",
+          "tags"
+        ],
+        "title": "MessageTags",
+        "type": "object"
+      },
+      "MessageTagsUpdate": {
+        "additionalProperties": false,
+        "description": "The complete set of the caller's own tags this turn should carry.\n\nReplaces the caller's tags only. Tags other people applied are theirs, and\nare left exactly as they were.",
+        "properties": {
+          "tag_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Tag Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tag_ids"
+        ],
+        "title": "MessageTagsUpdate",
+        "type": "object"
+      },
       "MessageUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -1164,6 +1266,66 @@
         "title": "Page[PredictionRead]",
         "type": "object"
       },
+      "Page_ReviewerNoteRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewerNoteRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
+        ],
+        "title": "Page[ReviewerNoteRead]",
+        "type": "object"
+      },
+      "Page_ReviewerNoteRevisionRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewerNoteRevisionRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
+        ],
+        "title": "Page[ReviewerNoteRevisionRead]",
+        "type": "object"
+      },
+      "Page_TagRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TagRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
+        ],
+        "title": "Page[TagRead]",
+        "type": "object"
+      },
       "Page_UserPublic_": {
         "properties": {
           "items": {
@@ -1197,6 +1359,7 @@
           "analysis:run",
           "model:read",
           "note:write",
+          "note:moderate",
           "tag:write",
           "report:generate",
           "user:manage",
@@ -1750,6 +1913,161 @@
         "title": "ResetPasswordRequest",
         "type": "object"
       },
+      "ReviewerNoteCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "examples": [
+              "Language escalates from turn 3; worth a second reviewer."
+            ],
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "ReviewerNoteCreate",
+        "type": "object"
+      },
+      "ReviewerNoteRead": {
+        "description": "One note in a turn's thread.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/Annotator"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "edited_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Annotator"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who wrote the current body, when it is not the original"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "revision": {
+            "description": "1 as written; one more for every edit",
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "body",
+          "author",
+          "revision",
+          "edited_by",
+          "edited_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ReviewerNoteRead",
+        "type": "object"
+      },
+      "ReviewerNoteRevisionRead": {
+        "description": "A body a note used to have, kept when an edit replaced it.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "superseded_at": {
+            "description": "When an edit replaced it",
+            "format": "date-time",
+            "title": "Superseded At",
+            "type": "string"
+          },
+          "written_at": {
+            "description": "When this body was written",
+            "format": "date-time",
+            "title": "Written At",
+            "type": "string"
+          },
+          "written_by": {
+            "$ref": "#/components/schemas/Annotator"
+          }
+        },
+        "required": [
+          "revision",
+          "body",
+          "written_by",
+          "written_at",
+          "superseded_at"
+        ],
+        "title": "ReviewerNoteRevisionRead",
+        "type": "object"
+      },
+      "ReviewerNoteUpdate": {
+        "additionalProperties": false,
+        "description": "An edit, and the revision it was made against.\n\n``revision`` is required. It is what turns two people editing one note at\nonce into a 409 for the second, instead of a silent overwrite of the first.",
+        "properties": {
+          "body": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "revision": {
+            "description": "The note's `revision` as the editor last read it",
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "body",
+          "revision"
+        ],
+        "title": "ReviewerNoteUpdate",
+        "type": "object"
+      },
       "Role": {
         "description": "A user's assigned role. Stored on ``users.role``.",
         "enum": [
@@ -1967,6 +2285,74 @@
         "title": "Speaker",
         "type": "string"
       },
+      "TagColor": {
+        "description": "The hues a tag may carry \u2014 names, never colour values (ADR-045).\n\nA tag stores which of eight palette slots it uses, not a hex string, for\nthe same reason the emotion palette is keyed by label (ADR-015): frontend\ninvariant 5 says no component hard-codes a colour, so the design system maps\neach slot to a token, and a slot it forgot is a TypeScript error rather than\nan arbitrary colour a user typed. None is named for risk \u2014 red is left out\non purpose \u2014 and a tag's meaning is always its name, never its colour.",
+        "enum": [
+          "SLATE",
+          "BLUE",
+          "TEAL",
+          "GREEN",
+          "AMBER",
+          "ORANGE",
+          "PINK",
+          "PURPLE"
+        ],
+        "title": "TagColor",
+        "type": "string"
+      },
+      "TagCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/TagColor",
+            "default": "SLATE"
+          },
+          "name": {
+            "examples": [
+              "Escalation"
+            ],
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TagCreate",
+        "type": "object"
+      },
+      "TagRead": {
+        "description": "A tag in the caller's own vocabulary.",
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/TagColor"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "created_at"
+        ],
+        "title": "TagRead",
+        "type": "object"
+      },
       "TokenPair": {
         "description": "Issued on login and on every refresh.",
         "properties": {
@@ -1998,7 +2384,7 @@
         "type": "object"
       },
       "TranscriptMessage": {
-        "description": "A turn as the transcript returns it: the message and its latest analysis.",
+        "description": "A turn as the transcript returns it: the message, its latest analysis, and\nsince M5a its tags and note count.\n\nEvery addition is optional with a default, so a plain ``Message`` is still\nassignable to an item and code written against an earlier shape compiles.",
         "properties": {
           "analysis": {
             "anyOf": [
@@ -2025,6 +2411,12 @@
             "title": "Id",
             "type": "string"
           },
+          "note_count": {
+            "description": "Live reviewer notes on this turn; the thread is GET /messages/{id}/notes.",
+            "minimum": 0.0,
+            "title": "Note Count",
+            "type": "integer"
+          },
           "sent_at": {
             "format": "date-time",
             "title": "Sent At",
@@ -2043,6 +2435,14 @@
           },
           "speaker": {
             "$ref": "#/components/schemas/Speaker"
+          },
+          "tags": {
+            "description": "Every tag on this turn, by everyone, oldest first, each with who applied it. Change your own with PUT /messages/{id}/tags.",
+            "items": {
+              "$ref": "#/components/schemas/AppliedTag"
+            },
+            "title": "Tags",
+            "type": "array"
           },
           "updated_at": {
             "format": "date-time",
@@ -3150,6 +3550,199 @@
         ]
       }
     },
+    "/api/v1/messages/{message_id}/notes": {
+      "get": {
+        "description": "The reviewer notes on one turn, oldest first. Deleted notes are not listed.",
+        "operationId": "list_notes_api_v1_messages__message_id__notes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ReviewerNoteRead_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such turn or note, or not yours to read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Read a turn's notes",
+        "tags": [
+          "annotation"
+        ]
+      },
+      "post": {
+        "description": "Any role may annotate any turn it may read \u2014 a Reviewer included. Allowed on a closed conversation: a note records a judgement beside the transcript and changes nothing in it.",
+        "operationId": "create_note_api_v1_messages__message_id__notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewerNoteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewerNoteRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such turn or note, or not yours to read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Add a note to a turn",
+        "tags": [
+          "annotation"
+        ]
+      }
+    },
     "/api/v1/messages/{message_id}/predictions": {
       "get": {
         "description": "Every analysis of one turn, newest first, across every model version \u2014 completed and failed alike. Predictions are never rewritten, so this is the full record of what each model said.",
@@ -3253,6 +3846,95 @@
         "summary": "Prediction history",
         "tags": [
           "analysis"
+        ]
+      }
+    },
+    "/api/v1/messages/{message_id}/tags": {
+      "put": {
+        "description": "Replaces the caller's own tags on this turn with exactly `tag_ids` \u2014 send an empty list to remove them all. Tags other people applied are left as they are. Answers with every tag on the turn, so a client can replace its copy. Allowed on a closed conversation.",
+        "operationId": "replace_message_tags_api_v1_messages__message_id__tags_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageTagsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTags"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such turn, or not yours to read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "UNKNOWN_TAGS \u2014 an id that is not one of your own tags"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Set your tags on a turn",
+        "tags": [
+          "annotation"
         ]
       }
     },
@@ -3481,6 +4163,301 @@
         "summary": "Active models",
         "tags": [
           "analysis"
+        ]
+      }
+    },
+    "/api/v1/notes/{note_id}": {
+      "delete": {
+        "description": "Soft delete: the note leaves every thread and count, and its revisions are kept. Only the author, or an Admin, may delete.",
+        "operationId": "delete_note_api_v1_notes__note_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "NOT_NOTE_AUTHOR \u2014 the note is someone else's"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such turn or note, or not yours to read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Delete a note",
+        "tags": [
+          "annotation"
+        ]
+      },
+      "patch": {
+        "description": "Replaces the body. Send the `revision` you last read: if the note has been edited since, the edit is refused with 409 rather than written over the other one. The replaced body is kept, and listed at GET /notes/{id}/revisions. Only the author, or an Admin, may edit.",
+        "operationId": "update_note_api_v1_notes__note_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewerNoteUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewerNoteRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "NOT_NOTE_AUTHOR \u2014 the note is someone else's"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such turn or note, or not yours to read"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "NOTE_REVISION_CONFLICT \u2014 edited by someone else since `revision`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Edit a note",
+        "tags": [
+          "annotation"
+        ]
+      }
+    },
+    "/api/v1/notes/{note_id}/revisions": {
+      "get": {
+        "description": "Every body the note had before its current one, oldest first, with who wrote each and when it was replaced. Readable by whoever may read the note.",
+        "operationId": "list_note_revisions_api_v1_notes__note_id__revisions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Note Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ReviewerNoteRevisionRead_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such turn or note, or not yours to read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "A note's earlier versions",
+        "tags": [
+          "annotation"
         ]
       }
     },
@@ -4776,7 +5753,7 @@
     },
     "/api/v1/sessions/{session_id}:analyze": {
       "post": {
-        "description": "Analyses up to `limit` SUBJECT turns that the current models have not, in reading order, and reports progress. Call again while `progress.awaiting` is above zero. Turns already analysed are skipped, so a repeated call is always safe. A provider failure on one turn is recorded and reported in `outcomes` without stopping the batch.",
+        "description": "Analyses up to `limit` SUBJECT turns that the current models have not, in reading order, and reports progress. Call again while `progress.awaiting` is above zero. Turns already analysed are skipped, so a repeated call is always safe. A provider failure on one turn is recorded and reported in `outcomes` without stopping the batch. The batch is also bounded by time: after the first turn, a turn starts only while the turns so far suggest it will finish inside the server's batch budget (8 s by default), so `attempted` may be smaller than `limit` even when turns are still awaiting.",
         "operationId": "analyse_session_api_v1_sessions__session_id__analyze_post",
         "parameters": [
           {
@@ -4795,7 +5772,7 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 25,
+              "default": 10,
               "description": "Most turns to analyse in this request",
               "maximum": 100,
               "minimum": 1,
@@ -4894,6 +5871,185 @@
         "summary": "Re-analyse a conversation",
         "tags": [
           "analysis"
+        ]
+      }
+    },
+    "/api/v1/tags": {
+      "get": {
+        "description": "The caller's own tags, alphabetically, optionally narrowed by name.",
+        "operationId": "list_tags_api_v1_tags_get",
+        "parameters": [
+          {
+            "description": "Part of a tag name, any case",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of a tag name, any case",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_TagRead_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Your tag vocabulary",
+        "tags": [
+          "annotation"
+        ]
+      },
+      "post": {
+        "operationId": "create_tag_api_v1_tags_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "TAG_NAME_TAKEN \u2014 names ignore case"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Add a tag to your vocabulary",
+        "tags": [
+          "annotation"
         ]
       }
     },
@@ -4996,6 +6152,10 @@
     {
       "description": "Running the AI models over SUBJECT turns, and reading what they said. Every prediction is immutable and bound to the model versions that made it.",
       "name": "analysis"
+    },
+    {
+      "description": "Reviewer notes and tags \u2014 what people thought about a turn. Any role may annotate any turn it may read; notes keep their edit history.",
+      "name": "annotation"
     }
   ]
 }

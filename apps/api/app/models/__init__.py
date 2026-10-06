@@ -8,7 +8,7 @@ Modules are added as their owning module lands:
     M1  user, auth_token, user_settings, audit_log
     M3  person, conversation_session, message
     M4  model_version, prediction
-    M5  reviewer_note, tag
+    M5a reviewer_note, tag
     M7  report
 """
 
@@ -22,6 +22,8 @@ from app.models.message import Message
 from app.models.model_version import ModelVersion
 from app.models.person import Person
 from app.models.prediction import Prediction, PredictionToken
+from app.models.reviewer_note import ReviewerNote, ReviewerNoteRevision
+from app.models.tag import MessageTag, Tag
 from app.models.user import User
 from app.models.user_settings import UserSettings
 
@@ -31,13 +33,17 @@ __all__ = [
     "Base",
     "ConversationSession",
     "Message",
+    "MessageTag",
     "ModelVersion",
     "PasswordResetToken",
     "Person",
     "Prediction",
     "PredictionToken",
     "RefreshToken",
+    "ReviewerNote",
+    "ReviewerNoteRevision",
     "SoftDeleteMixin",
+    "Tag",
     "TimestampMixin",
     "UUIDPkMixin",
     "User",

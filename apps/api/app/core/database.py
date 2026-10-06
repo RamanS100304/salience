@@ -14,8 +14,10 @@ dependency on the model layer and can be imported by anything.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from functools import lru_cache
+from typing import Final
 
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import (
@@ -27,10 +29,14 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.sql import text
 
 from app.core.config import get_settings
+from app.core.db_events import install_idle_ping, install_type_warmup
 from app.core.exceptions import DatabaseUnavailableError
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+#: How long startup waits for the first connection before giving up on it.
+FIRST_CONNECTION_TIMEOUT_SECONDS: Final[float] = 10.0
 
 
 @lru_cache(maxsize=1)
@@ -41,21 +47,29 @@ def get_engine() -> AsyncEngine:
     imports the application — schema export, unit tests with fake repositories —
     never opens a socket.
 
-    ``pool_pre_ping`` matters more here than on a self-hosted database: Neon
+    A liveness probe matters more here than on a self-hosted database: Neon
     suspends idle compute, so a connection that has been sitting in the pool may
-    be dead. Pre-ping converts that into a transparent reconnect instead of an
+    be dead. The probe converts that into a transparent reconnect instead of an
     intermittent 500 that only appears after a quiet period.
+
+    Since M5a the probe runs only on a connection idle for longer than
+    ``DB_PING_IDLE_SECONDS``, not on every checkout as ``pool_pre_ping`` did, and
+    a new connection introspects the schema's custom types in one batch. Both
+    are in ``core/db_events.py``, with the measurements behind them (ADR-042).
     """
     settings = get_settings()
-    return create_async_engine(
+    engine = create_async_engine(
         settings.DATABASE_URL,
         echo=settings.DB_ECHO,
         pool_size=settings.DB_POOL_SIZE,
         max_overflow=settings.DB_MAX_OVERFLOW,
-        pool_pre_ping=True,
+        pool_pre_ping=False,
         pool_recycle=settings.DB_POOL_RECYCLE_SECONDS,
         connect_args=settings.engine_connect_args,
     )
+    install_idle_ping(engine, idle_seconds=settings.DB_PING_IDLE_SECONDS)
+    install_type_warmup(engine)
+    return engine
 
 
 @lru_cache(maxsize=1)
@@ -103,6 +117,29 @@ async def check_connection() -> None:
     except SQLAlchemyError as exc:
         logger.error("database_unreachable", error=str(exc))
         raise DatabaseUnavailableError("Could not reach the database") from exc
+
+
+async def open_first_connection() -> bool:
+    """Open one pooled connection at startup, and report whether it worked.
+
+    On Neon a new connection costs about 2.4 s before its first statement — the
+    TCP and TLS handshakes, authentication, and the type warm-up in
+    ``core/db_events.py``. Paying that in the lifespan means the first request
+    after a restart does not (M5a measured 6.4 s for a cold first analysis
+    against 3.9 s for a warm one). Never fatal: an unreachable database is what
+    ``/health/ready`` reports, not a reason to refuse to start — and bounded by
+    ``FIRST_CONNECTION_TIMEOUT_SECONDS``, so a network that swallows packets
+    delays startup by that long at most.
+    """
+    try:
+        async with asyncio.timeout(FIRST_CONNECTION_TIMEOUT_SECONDS):
+            await check_connection()
+    except Exception as exc:
+        # Deliberately broad, like the readiness probe: a refused socket
+        # surfaces as a bare OSError from the driver, not a SQLAlchemy error.
+        logger.warning("database_first_connection_failed", error=type(exc).__name__)
+        return False
+    return True
 
 
 async def dispose_engine() -> None:

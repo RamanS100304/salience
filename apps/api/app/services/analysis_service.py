@@ -32,6 +32,20 @@ timeout rather than blocking the message forever.
 
 **Only SUBJECT turns are analysed.** A counsellor's words run through a distress
 model would be attributed to the person being assessed.
+
+**Round trips (M5a, ADR-042).** On a database 195 ms away, waiting is the cost,
+not computing. One analysis now makes seven statements where it made fifteen:
+the turn, its conversation and its subject arrive in one statement; the PENDING
+insert is tried *first*, and the live prediction is read only when it conflicts;
+and every transition answers from what it wrote rather than reading it back.
+Nothing about *when* things commit changed — PENDING is still committed before
+the model runs, and the races are still decided by the same index and the same
+conditional updates.
+
+**Conversation batches are bounded by time as well as count (ADR-043).** A turn
+is started only while the turns so far suggest it will finish inside
+``ANALYSIS_BATCH_BUDGET_MS``, so one request stays inside the web app's timeout
+however far away the database is or however slow the model.
 """
 
 from __future__ import annotations
@@ -53,7 +67,7 @@ from app.ai.pipeline import (
 )
 from app.core.context import RequestContext
 from app.core.enums import ModelKind, PredictionStatus, Speaker
-from app.core.exceptions import AIProviderError, ConflictError, NotFoundError, ValidationFailedError
+from app.core.exceptions import AIProviderError, ConflictError, ValidationFailedError
 from app.core.pagination import Page, PageParams
 from app.models.audit_log import AuditAction
 from app.models.message import Message
@@ -63,9 +77,9 @@ from app.models.user import User
 from app.repositories.protocols import (
     MessageRepositoryProtocol,
     ModelIdentity,
-    ModelVersionIds,
     ModelVersionRepositoryProtocol,
     PredictionRepositoryProtocol,
+    ResolvedModels,
 )
 from app.repositories.unit_of_work import UnitOfWork
 from app.schemas.analysis import (
@@ -79,6 +93,7 @@ from app.schemas.analysis import (
 from app.services.access_policy import ConversationAccessPolicy
 from app.services.audit_service import AuditService
 from app.services.session_service import SessionService
+from app.services.turns import readable_turn
 
 #: How long a PENDING prediction may run before another request may declare it
 #: abandoned. Generous: it must exceed the slowest honest inference, and the
@@ -90,9 +105,15 @@ PENDING_TIMEOUT: Final[timedelta] = timedelta(minutes=5)
 INFERENCE_FAILED: Final[str] = "INFERENCE_FAILED"
 ANALYSIS_ABANDONED: Final[str] = "ANALYSIS_ABANDONED"
 
-#: Bounds on one conversation re-analysis request (``limit``).
-DEFAULT_SESSION_BATCH: Final[int] = 25
+#: Bounds on one conversation re-analysis request (``limit``). The count is a
+#: ceiling; the time budget (``ANALYSIS_BATCH_BUDGET_MS``) is what keeps a
+#: request inside the web app's timeout. 25 turns at the 6 s each M4 measured on
+#: Neon would have taken two and a half minutes (ADR-043).
+DEFAULT_SESSION_BATCH: Final[int] = 10
 MAX_SESSION_BATCH: Final[int] = 100
+
+#: The budget when none is configured — the default of ``ANALYSIS_BATCH_BUDGET_MS``.
+DEFAULT_BATCH_BUDGET: Final[timedelta] = timedelta(seconds=8)
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +147,8 @@ class AnalysisService:
         audit: AuditService,
         uow: UnitOfWork,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        batch_budget: timedelta = DEFAULT_BATCH_BUDGET,
+        timer: Callable[[], float] = time.monotonic,
     ) -> None:
         self._messages = messages
         self._session_service = session_service
@@ -135,6 +158,8 @@ class AnalysisService:
         self._audit = audit
         self._uow = uow
         self._clock = clock
+        self._batch_budget = batch_budget.total_seconds()
+        self._timer = timer
 
     # -------------------------------------------------------------- writes --
     async def analyse_message(
@@ -176,10 +201,16 @@ class AnalysisService:
     ) -> SessionAnalysisResult:
         """Analyse up to ``limit`` turns the current models have not, in reading order.
 
-        Bounded on purpose. Inference runs inside the request (ADR-003), so an
-        unbounded re-analysis would make the request as long as the transcript.
-        A caller loops while ``progress.awaiting`` is above zero; turns already
-        done are skipped, so every call is safe to repeat.
+        Bounded on purpose, by count and by time. Inference runs inside the
+        request (ADR-003), so an unbounded re-analysis would make the request as
+        long as the transcript. A caller loops while ``progress.awaiting`` is
+        above zero; turns already done are skipped, so every call is safe to
+        repeat.
+
+        **The time budget (ADR-043).** The first turn always runs, so every call
+        makes progress. Each later turn starts only if the time spent so far plus
+        the slowest turn so far still fits in the budget — so the request ends
+        within roughly one turn of it, wherever the database is.
 
         A provider failure on one turn is recorded and reported in ``outcomes``;
         it does not stop the batch. The batch is the unit of progress, not of
@@ -187,6 +218,7 @@ class AnalysisService:
         """
         if not 1 <= limit <= MAX_SESSION_BATCH:
             raise ValidationFailedError(f"limit must be between 1 and {MAX_SESSION_BATCH}")
+        started = self._timer()
 
         session = await self._session_service.get_entity(session_id, actor)
         ConversationAccessPolicy.assert_writable(session.person, actor)
@@ -194,10 +226,15 @@ class AnalysisService:
         models = await self._resolve_models()
 
         batch = await self._predictions.awaiting_analysis(
-            session.id, models, stale_before=self._stale_before(), limit=limit
+            session.id, models.ids, stale_before=self._stale_before(), limit=limit
         )
         outcomes: list[MessageAnalysisOutcome] = []
-        for message in batch:
+        slowest = 0.0
+        for index, message in enumerate(batch):
+            elapsed = self._timer() - started
+            if index > 0 and elapsed + slowest > self._batch_budget:
+                break
+            turn_started = self._timer()
             try:
                 attempt = await self._attempt(message, models, actor, context)
             except ConflictError:
@@ -206,6 +243,8 @@ class AnalysisService:
                 # ``progress`` below says where it stands.
                 await self._uow.rollback()
                 continue
+            finally:
+                slowest = max(slowest, self._timer() - turn_started)
             if not attempt.created:
                 continue
             outcomes.append(
@@ -218,6 +257,11 @@ class AnalysisService:
                 )
             )
 
+        # Progress first, then the batch's audit entry, so both share one
+        # transaction rather than paying for a second.
+        progress = await self._predictions.session_progress(
+            session.id, models.ids, stale_before=self._stale_before()
+        )
         completed = sum(1 for item in outcomes if item.status is PredictionStatus.COMPLETED)
         failed = len(outcomes) - completed
         if outcomes:
@@ -236,9 +280,6 @@ class AnalysisService:
             )
             await self._uow.commit()
 
-        progress = await self._predictions.session_progress(
-            session.id, models, stale_before=self._stale_before()
-        )
         return SessionAnalysisResult(
             session_id=session.id,
             attempted=len(outcomes),
@@ -253,10 +294,7 @@ class AnalysisService:
         self, message_id: uuid.UUID, actor: User, params: PageParams
     ) -> Page[PredictionRead]:
         """Every analysis of one turn, newest first, across every model version."""
-        message = await self._messages.get(message_id)
-        if message is None:
-            raise NotFoundError.for_entity("Message", message_id)
-        await self._session_service.get_entity(message.session_id, actor)
+        message = await self._readable_message(message_id, actor)
 
         rows, total = await self._predictions.history(message.id, params)
         return Page[PredictionRead].build(
@@ -294,6 +332,10 @@ class AnalysisService:
         )
 
     # ----------------------------------------------------------- internals --
+    async def _readable_message(self, message_id: uuid.UUID, actor: User) -> Message:
+        """A turn the caller may read, loaded with its conversation in one statement."""
+        return await readable_turn(self._messages, self._session_service, message_id, actor)
+
     async def _writable_message(self, message_id: uuid.UUID, actor: User) -> Message:
         """A turn the caller may read *and* write beneath, or 404/403.
 
@@ -303,14 +345,11 @@ class AnalysisService:
         does not change the transcript, and re-running an old conversation
         under a new model is exactly what Semester 2 needs to do.
         """
-        message = await self._messages.get(message_id)
-        if message is None:
-            raise NotFoundError.for_entity("Message", message_id)
-        session = await self._session_service.get_entity(message.session_id, actor)
-        ConversationAccessPolicy.assert_writable(session.person, actor)
+        message = await self._readable_message(message_id, actor)
+        ConversationAccessPolicy.assert_writable(message.session.person, actor)
         return message
 
-    async def _resolve_models(self) -> ModelVersionIds:
+    async def _resolve_models(self) -> ResolvedModels:
         """The ``model_versions`` rows of the running pipeline, registering them if new.
 
         One SELECT in the steady state. The INSERT and the activation happen
@@ -338,36 +377,47 @@ class AnalysisService:
         if registered:
             await self._uow.commit()
 
-        return ModelVersionIds(
-            distress=by_kind[ModelKind.DISTRESS].id,
-            emotion=by_kind[ModelKind.EMOTION].id,
-            explainability=by_kind[ModelKind.EXPLAINABILITY].id,
+        return ResolvedModels(
+            distress=by_kind[ModelKind.DISTRESS],
+            emotion=by_kind[ModelKind.EMOTION],
+            explainability=by_kind[ModelKind.EXPLAINABILITY],
         )
 
     async def _attempt(
         self,
         message: Message,
-        models: ModelVersionIds,
+        models: ResolvedModels,
         actor: User,
         context: RequestContext,
     ) -> _Attempt:
-        """One analysis of one message: PENDING → inference → COMPLETED or FAILED."""
-        live = await self._predictions.get_live(message.id, models)
-        if live is not None:
-            if live.status is PredictionStatus.COMPLETED:
-                return _Attempt(prediction=live, created=False)
-            if live.created_at > self._stale_before():
-                raise _in_progress()
-            await self._reap(live, actor, context)
+        """One analysis of one message: PENDING → inference → COMPLETED or FAILED.
 
+        The PENDING insert is tried first. Only when it conflicts — the turn
+        already has a live prediction under these models — is that prediction
+        read, to decide between returning it (COMPLETED), refusing (a fresh
+        PENDING), or reaping it and trying again (a stale PENDING). The common
+        case, a turn these models have not seen, is one statement rather than
+        two (ADR-042); the outcomes are exactly those of reading first.
+        """
         pending = await self._predictions.try_add_pending(message.id, models)
         if pending is None:
-            # Lost the race to a concurrent analysis of the same message.
-            await self._uow.commit()
-            winner = await self._predictions.get_live(message.id, models)
-            if winner is not None and winner.status is PredictionStatus.COMPLETED:
-                return _Attempt(prediction=winner, created=False)
-            raise _in_progress()
+            live = await self._predictions.get_live(message.id, models.ids)
+            if live is not None:
+                if live.status is PredictionStatus.COMPLETED:
+                    return _Attempt(prediction=live, created=False)
+                if live.created_at > self._stale_before():
+                    raise _in_progress()
+                await self._reap(live, actor, context)
+            # Either the live row was just reaped, or it failed between the
+            # insert and the read; in both cases the turn is free again.
+            pending = await self._predictions.try_add_pending(message.id, models)
+            if pending is None:
+                # Lost the race to a concurrent analysis of the same message.
+                await self._uow.commit()
+                winner = await self._predictions.get_live(message.id, models.ids)
+                if winner is not None and winner.status is PredictionStatus.COMPLETED:
+                    return _Attempt(prediction=winner, created=False)
+                raise _in_progress()
         # Visible from here on: a reader sees PENDING, never nothing (ADR-003).
         await self._uow.commit()
 
@@ -379,7 +429,7 @@ class AnalysisService:
         except InferenceError as exc:
             elapsed_ms = math.ceil((time.perf_counter() - started) * 1000)
             failed = await self._predictions.fail(
-                pending.id, code=INFERENCE_FAILED, message=str(exc), latency_ms=elapsed_ms
+                pending, code=INFERENCE_FAILED, message=str(exc), latency_ms=elapsed_ms
             )
             if failed is None:
                 await self._uow.commit()
@@ -389,7 +439,7 @@ class AnalysisService:
             return _Attempt(prediction=failed, created=True)
 
         completed = await self._predictions.complete(
-            pending.id,
+            pending,
             result=output.result,
             latency_ms=output.latency_ms,
             raw_output=output.diagnostics,
@@ -404,7 +454,7 @@ class AnalysisService:
     async def _reap(self, stale: Prediction, actor: User, context: RequestContext) -> None:
         """Fail an attempt that has been PENDING longer than ``PENDING_TIMEOUT``."""
         reaped = await self._predictions.fail(
-            stale.id,
+            stale,
             code=ANALYSIS_ABANDONED,
             message=(
                 f"Still PENDING after {int(PENDING_TIMEOUT.total_seconds())} seconds; the "

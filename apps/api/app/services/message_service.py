@@ -23,6 +23,10 @@ duplicate check that races the insert it is protecting is not a check.
 through ``PredictionReaderProtocol`` — one extra query per slice, not one per
 message. And ``bulk_append`` accepts an ``Idempotency-Key``, closing the gap
 M3b found: an import chunk whose response was lost can now be retried.
+
+**M5a additions.** Each transcript turn also carries its tags and its live note
+count, read through ``AnnotationReaderProtocol`` in one more statement per
+slice — so the analysis workspace needs no request per turn to draw them.
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ from app.models.audit_log import AuditAction
 from app.models.message import Message
 from app.models.user import User
 from app.repositories.protocols import (
+    AnnotationReaderProtocol,
     ConversationSessionRepositoryProtocol,
     MessageRepositoryProtocol,
     PredictionReaderProtocol,
@@ -53,6 +58,7 @@ from app.schemas.message import (
 )
 from app.services.audit_service import AuditService
 from app.services.session_service import SessionService
+from app.services.tag_service import applied_tags
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +96,7 @@ class MessageService:
         uow: UnitOfWork,
         *,
         predictions: PredictionReaderProtocol,
+        annotations: AnnotationReaderProtocol,
     ) -> None:
         self._messages = messages
         self._sessions = sessions
@@ -97,6 +104,7 @@ class MessageService:
         self._audit = audit
         self._uow = uow
         self._predictions = predictions
+        self._annotations = annotations
 
     # --------------------------------------------------------------- reads --
     async def list_transcript(
@@ -109,21 +117,27 @@ class MessageService:
         check would be the same decision fifty times and would force a join to
         ``persons`` onto the hottest read in the product.
 
-        The analyses are fetched for the whole slice in one query (M4). A turn's
-        analysis is visible to exactly whoever may read the turn, because it is
-        authorized by the same check.
+        The analyses are fetched for the whole slice in one query (M4), and the
+        tags and note counts in one more (M5a). A turn's analysis and its
+        annotations are visible to exactly whoever may read the turn, because
+        they are authorized by the same check.
         """
         await self._session_service.get_entity(session_id, actor)
         rows, next_cursor = await self._messages.page_transcript(
             session_id=session_id, params=params
         )
-        latest = await self._predictions.latest_for_messages([row.id for row in rows])
+        ids = [row.id for row in rows]
+        latest = await self._predictions.latest_for_messages(ids)
+        annotations = await self._annotations.summaries(ids)
         items = []
         for row in rows:
             prediction = latest.get(row.id)
+            summary = annotations.get(row.id)
             item = TranscriptMessage.model_validate(row)
             if prediction is not None:
                 item.analysis = PredictionRead.from_entity(prediction)
+            item.tags = applied_tags(summary)
+            item.note_count = 0 if summary is None else summary.note_count
             items.append(item)
         return CursorPage[TranscriptMessage].build(
             items=items, limit=params.limit, next_cursor=next_cursor

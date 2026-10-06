@@ -23,6 +23,12 @@ from app.services.audit_service import AuditService
 from app.services.message_service import MessageService
 from app.services.session_service import SessionService
 from tests.factories.analysis_fakes import FakePredictionRepository
+from tests.factories.annotation_fakes import (
+    Directory,
+    FakeAnnotationReader,
+    FakeNoteRepository,
+    FakeTagRepository,
+)
 from tests.factories.conversation_builders import SYSTEM, make_person, make_session, make_user
 from tests.factories.conversation_fakes import (
     FakeConversationSessionRepository,
@@ -42,6 +48,7 @@ def build(
     uow = FakeUnitOfWork()
     audit = AuditService(audit_repo)
     session_service = SessionService(session_repo, person_repo, audit, uow)
+    directory = Directory()
     service = MessageService(
         message_repo,
         session_repo,
@@ -49,6 +56,9 @@ def build(
         audit,
         uow,
         predictions=FakePredictionRepository(message_repo),
+        annotations=FakeAnnotationReader(
+            FakeNoteRepository(message_repo, directory), FakeTagRepository(), directory
+        ),
     )
     return service, {
         "persons": person_repo,

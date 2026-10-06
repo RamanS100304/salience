@@ -41,6 +41,7 @@ class Permission(StrEnum):
 
     # Annotation
     NOTE_WRITE = "note:write"
+    NOTE_MODERATE = "note:moderate"
     TAG_WRITE = "tag:write"
 
     # Outputs
@@ -87,7 +88,8 @@ _RESEARCHER: Final[frozenset[Permission]] = _BASELINE | {
 }
 
 #: An Admin holds every capability, including PERSON_WRITE_ALL — the one that
-#: permits modifying a subject someone else owns.
+#: permits modifying a subject someone else owns — and NOTE_MODERATE (M5a), the
+#: one that permits editing or deleting a note someone else wrote.
 _ADMIN: Final[frozenset[Permission]] = frozenset(Permission)
 
 #: The single source of truth for §6.3 of the architecture document.

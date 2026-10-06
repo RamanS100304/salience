@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.ai.contracts import AnalysisResult
 from app.core.enums import ModelKind, PredictionStatus
 from app.models.prediction import Prediction
+from app.schemas.annotation import AppliedTag
 from app.schemas.message import MessageRead
 
 
@@ -111,7 +112,12 @@ class PredictionRead(BaseModel):
 
 
 class TranscriptMessage(MessageRead):
-    """A turn as the transcript returns it: the message and its latest analysis."""
+    """A turn as the transcript returns it: the message, its latest analysis, and
+    since M5a its tags and note count.
+
+    Every addition is optional with a default, so a plain ``Message`` is still
+    assignable to an item and code written against an earlier shape compiles.
+    """
 
     analysis: PredictionRead | None = Field(
         default=None,
@@ -122,6 +128,23 @@ class TranscriptMessage(MessageRead):
             "for COUNSELOR and SYSTEM turns. Earlier analyses are at "
             "GET /messages/{id}/predictions."
         ),
+    )
+    tags: list[AppliedTag] = Field(
+        default_factory=list,
+        description=(
+            "Every tag on this turn, by everyone, oldest first, each with who "
+            "applied it. Change your own with PUT /messages/{id}/tags."
+        ),
+    )
+    # ``default_factory`` rather than ``default=0`` on purpose: a literal default
+    # is published in the schema, and openapi-typescript then makes the field
+    # *required* in TypeScript, so an M3b ``Message`` would stop being
+    # assignable to a transcript item. A factory publishes no default, and the
+    # field stays optional on the wire contract, as ``tags`` and ``analysis`` are.
+    note_count: int = Field(
+        default_factory=int,
+        ge=0,
+        description="Live reviewer notes on this turn; the thread is GET /messages/{id}/notes.",
     )
 
 

@@ -9,6 +9,7 @@ The real-database versions of the concurrency rules are in
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -28,6 +29,8 @@ from app.models.audit_log import AuditAction
 from app.models.message import Message
 from app.services.analysis_service import (
     ANALYSIS_ABANDONED,
+    DEFAULT_BATCH_BUDGET,
+    DEFAULT_SESSION_BATCH,
     INFERENCE_FAILED,
     PENDING_TIMEOUT,
     AnalysisService,
@@ -89,7 +92,7 @@ class World:
             [self.session],  # type: ignore[list-item]
             persons=self.person_repo,  # type: ignore[arg-type]
         )
-        self.message_repo = FakeMessageRepository(self.messages)
+        self.message_repo = FakeMessageRepository(self.messages, sessions=self.session_repo)
         self.model_repo = FakeModelVersionRepository()
         self.prediction_repo = FakePredictionRepository(
             self.message_repo, self.model_repo, clock=self.clock
@@ -98,8 +101,16 @@ class World:
         self.uow = FakeUnitOfWork()
         self.service = self.build(self.provider)
 
-    def build(self, provider: ScriptedProvider, name: str = "scripted") -> AnalysisService:
+    def build(
+        self,
+        provider: ScriptedProvider,
+        name: str = "scripted",
+        *,
+        budget: timedelta = DEFAULT_BATCH_BUDGET,
+        timer: Callable[[], float] | None = None,
+    ) -> AnalysisService:
         audit = AuditService(self.audit_repo)
+        extra: dict[str, Any] = {} if timer is None else {"timer": timer}
         return AnalysisService(
             messages=self.message_repo,
             session_service=SessionService(self.session_repo, self.person_repo, audit, self.uow),  # type: ignore[arg-type]
@@ -109,6 +120,8 @@ class World:
             audit=audit,
             uow=self.uow,
             clock=self.clock,
+            batch_budget=budget,
+            **extra,
         )
 
     @property
@@ -407,6 +420,51 @@ class TestConversationReanalysis:
             await world.service.analyse_session(world.session.id, world.owner, SYSTEM, limit=limit)
 
 
+class TestTheTimeBudget:
+    """ADR-043: a batch starts a turn only while the turns so far say it will fit."""
+
+    def world(self, *, budget_seconds: float, turn_seconds: float) -> tuple[World, AnalysisService]:
+        world = World(turns=[(Speaker.SUBJECT, f"turn {n}") for n in range(1, 7)])
+        clock = [0.0]
+
+        def one_turn() -> None:
+            clock[0] += turn_seconds
+
+        world.provider.during_inference = one_turn
+        service = world.build(
+            world.provider, budget=timedelta(seconds=budget_seconds), timer=lambda: clock[0]
+        )
+        return world, service
+
+    async def test_turns_stop_starting_once_the_next_would_overrun(self) -> None:
+        world, service = self.world(budget_seconds=8, turn_seconds=3)
+
+        result = await service.analyse_session(world.session.id, world.owner, SYSTEM, limit=6)
+
+        # 3 s, then 6 s; a third would end at 9 s, past the 8 s budget.
+        assert result.attempted == 2
+        assert result.progress.awaiting == 4
+
+    async def test_the_first_turn_always_runs_so_every_call_progresses(self) -> None:
+        world, service = self.world(budget_seconds=1, turn_seconds=5)
+
+        result = await service.analyse_session(world.session.id, world.owner, SYSTEM, limit=6)
+
+        assert result.attempted == 1
+
+    async def test_a_fast_model_is_bounded_by_the_count_alone(self) -> None:
+        world, service = self.world(budget_seconds=8, turn_seconds=0.01)
+
+        result = await service.analyse_session(world.session.id, world.owner, SYSTEM, limit=4)
+
+        assert result.attempted == 4
+
+    def test_the_default_count_is_a_ceiling_not_a_promise(self) -> None:
+        """25 turns at the 6 s M4 measured on Neon was two and a half minutes."""
+        assert DEFAULT_SESSION_BATCH == 10
+        assert DEFAULT_BATCH_BUDGET.total_seconds() == 8
+
+
 # ------------------------------------------------------------------- reads --
 class TestHistory:
     async def test_history_is_newest_first_across_versions(self) -> None:
@@ -427,10 +485,14 @@ class TestHistory:
 class TestWhoMayAnalyse:
     async def test_a_researcher_cannot_reach_another_researchers_subject(self) -> None:
         world = World()
-        with pytest.raises(NotFoundError):
+        with pytest.raises(NotFoundError) as analysing:
             await world.service.analyse_message(world.turn.id, make_user(), SYSTEM)
-        with pytest.raises(NotFoundError):
+        with pytest.raises(NotFoundError) as reading:
             await world.service.history(world.turn.id, make_user(), PageParams())
+
+        # The turn's own code, exactly as for a turn that does not exist — not
+        # the conversation's, which would confirm the turn is real (M5a).
+        assert analysing.value.code == reading.value.code == "MESSAGE_NOT_FOUND"
 
     async def test_a_reviewer_reads_but_cannot_analyse_even_past_the_route_guard(self) -> None:
         """The route refuses a Reviewer first (no ANALYSIS_RUN). This is the

@@ -21,6 +21,10 @@ from app.main import create_app
 
 #: Order matters — children before parents, so foreign keys never block the wipe.
 TABLES = (
+    "message_tags",
+    "tags",
+    "reviewer_note_revisions",
+    "reviewer_notes",
     "explanation_tokens",
     "predictions",
     "model_versions",

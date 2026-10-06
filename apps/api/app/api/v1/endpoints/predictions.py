@@ -120,7 +120,11 @@ async def list_predictions(
         "in reading order, and reports progress. Call again while "
         "`progress.awaiting` is above zero. Turns already analysed are skipped, "
         "so a repeated call is always safe. A provider failure on one turn is "
-        "recorded and reported in `outcomes` without stopping the batch."
+        "recorded and reported in `outcomes` without stopping the batch. "
+        "The batch is also bounded by time: after the first turn, a turn starts "
+        "only while the turns so far suggest it will finish inside the server's "
+        "batch budget (8 s by default), so `attempted` may be smaller than "
+        "`limit` even when turns are still awaiting."
     ),
 )
 async def analyse_session(

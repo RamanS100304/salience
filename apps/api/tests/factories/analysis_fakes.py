@@ -37,7 +37,12 @@ from app.core.pagination import PageParams
 from app.models.message import Message
 from app.models.model_version import ModelVersion
 from app.models.prediction import Prediction, PredictionToken
-from app.repositories.protocols import ModelIdentity, ModelVersionIds, SessionAnalysisProgress
+from app.repositories.protocols import (
+    ModelIdentity,
+    ModelVersionIds,
+    ResolvedModels,
+    SessionAnalysisProgress,
+)
 from tests.factories.conversation_fakes import FakeMessageRepository
 
 
@@ -80,9 +85,6 @@ class FakeModelVersionRepository:
         assert sum(1 for r in self.rows if r.kind is entity.kind and r.is_active) == 1
         return entity
 
-    def by_id(self, model_version_id: uuid.UUID) -> ModelVersion:
-        return next(r for r in self.rows if r.id == model_version_id)
-
     def active(self, kind: ModelKind) -> ModelVersion | None:
         return next((r for r in self.rows if r.kind is kind and r.is_active), None)
 
@@ -102,7 +104,8 @@ class FakePredictionRepository:
         self.clock = clock
 
     # ------------------------------------------------------------- reads --
-    async def get_detailed(self, prediction_id: uuid.UUID) -> Prediction | None:
+    def stored(self, prediction_id: uuid.UUID) -> Prediction | None:
+        """The row as the fake database holds it."""
         return next((p for p in self.rows if p.id == prediction_id), None)
 
     async def get_live(self, message_id: uuid.UUID, models: ModelVersionIds) -> Prediction | None:
@@ -174,16 +177,17 @@ class FakePredictionRepository:
 
     # ------------------------------------------------------------ writes --
     async def try_add_pending(
-        self, message_id: uuid.UUID, models: ModelVersionIds
+        self, message_id: uuid.UUID, models: ResolvedModels
     ) -> Prediction | None:
-        if await self.get_live(message_id, models) is not None:
+        ids = models.ids
+        if await self.get_live(message_id, ids) is not None:
             return None
         prediction = Prediction(
             id=uuid7(),
             message_id=message_id,
-            distress_model_version_id=models.distress,
-            emotion_model_version_id=models.emotion,
-            explainability_model_version_id=models.explainability,
+            distress_model_version_id=ids.distress,
+            emotion_model_version_id=ids.emotion,
+            explainability_model_version_id=ids.explainability,
             status=PredictionStatus.PENDING,
             created_at=self.clock(),
             completed_at=None,
@@ -197,19 +201,21 @@ class FakePredictionRepository:
             raw_output=None,
         )
         prediction.tokens = []
-        self._attach_models(prediction)
+        prediction.distress_model = models.distress
+        prediction.emotion_model = models.emotion
+        prediction.explainability_model = models.explainability
         self.rows.append(prediction)
         return prediction
 
     async def complete(
         self,
-        prediction_id: uuid.UUID,
+        pending: Prediction,
         *,
         result: AnalysisResult,
         latency_ms: int,
         raw_output: dict[str, Any],
     ) -> Prediction | None:
-        row = await self.get_detailed(prediction_id)
+        row = self.stored(pending.id)
         if row is None or row.status is not PredictionStatus.PENDING:
             return None
         row.tokens = [
@@ -235,13 +241,13 @@ class FakePredictionRepository:
 
     async def fail(
         self,
-        prediction_id: uuid.UUID,
+        prediction: Prediction,
         *,
         code: str,
         message: str,
         latency_ms: int | None,
     ) -> Prediction | None:
-        row = await self.get_detailed(prediction_id)
+        row = self.stored(prediction.id)
         if row is None or row.status is not PredictionStatus.PENDING:
             return None
         row.status = PredictionStatus.FAILED
@@ -281,13 +287,6 @@ class FakePredictionRepository:
             and p.status is PredictionStatus.PENDING
             and p.created_at >= stale_before
             for p in self.rows
-        )
-
-    def _attach_models(self, prediction: Prediction) -> None:
-        prediction.distress_model = self.model_versions.by_id(prediction.distress_model_version_id)
-        prediction.emotion_model = self.model_versions.by_id(prediction.emotion_model_version_id)
-        prediction.explainability_model = self.model_versions.by_id(
-            prediction.explainability_model_version_id
         )
 
 

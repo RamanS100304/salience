@@ -123,3 +123,24 @@ class PredictionStatus(StrEnum):
     PENDING = "PENDING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
+
+
+class TagColor(StrEnum):
+    """The hues a tag may carry — names, never colour values (ADR-045).
+
+    A tag stores which of eight palette slots it uses, not a hex string, for
+    the same reason the emotion palette is keyed by label (ADR-015): frontend
+    invariant 5 says no component hard-codes a colour, so the design system maps
+    each slot to a token, and a slot it forgot is a TypeScript error rather than
+    an arbitrary colour a user typed. None is named for risk — red is left out
+    on purpose — and a tag's meaning is always its name, never its colour.
+    """
+
+    SLATE = "SLATE"
+    BLUE = "BLUE"
+    TEAL = "TEAL"
+    GREEN = "GREEN"
+    AMBER = "AMBER"
+    ORANGE = "ORANGE"
+    PINK = "PINK"
+    PURPLE = "PURPLE"

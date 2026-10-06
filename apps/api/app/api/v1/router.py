@@ -16,8 +16,10 @@ from app.api.v1.endpoints import (
     messages,
     meta,
     models_info,
+    notes,
     persons,
     predictions,
+    tags,
     users,
 )
 
@@ -52,7 +54,16 @@ api_router.include_router(predictions.session_router)
 api_router.include_router(predictions.message_router)
 api_router.include_router(models_info.router)
 
-# M5  notes, tags
+# M5a — Annotation
+#
+# ``/messages/{id}/notes`` and ``/messages/{id}/tags`` share the M3 prefix but
+# are one segment deeper than ``/messages/{message_id}``, so no M3 route can
+# match them; ``/notes`` and ``/tags`` are new prefixes.
+api_router.include_router(notes.message_router)
+api_router.include_router(notes.router)
+api_router.include_router(tags.router)
+api_router.include_router(tags.message_router)
+
 # M6  analytics
 # M7  reports
 # M8  search

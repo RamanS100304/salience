@@ -137,3 +137,35 @@ export type TranscriptMessage = Schemas['TranscriptMessage'];
 export type SessionAnalysisResult = Schemas['SessionAnalysisResult'];
 export type SessionAnalysisProgress = Schemas['SessionAnalysisProgressRead'];
 export type MessageAnalysisOutcome = Schemas['MessageAnalysisOutcome'];
+
+// ------------------------------------------------------ M5a: annotation
+//
+// Notes and tags — what people thought about a turn. Every role may annotate a
+// turn it can read (ADR-044). Each user tags with their own vocabulary, and
+// `PUT /messages/{id}/tags` replaces only the caller's own tags (ADR-045).
+//
+// The transcript already carries what the workspace draws per turn:
+// `TranscriptMessage.tags` and `TranscriptMessage.note_count`, both optional, so
+// a `Message` is still assignable to a transcript item.
+
+/** Who wrote a note or applied a tag: a name and a role, never an address. */
+export type Annotator = Schemas['Annotator'];
+
+export type ReviewerNote = Schemas['ReviewerNoteRead'];
+export type ReviewerNoteCreate = Schemas['ReviewerNoteCreate'];
+/** An edit. `revision` is the one the editor last read; a stale one answers 409. */
+export type ReviewerNoteUpdate = Schemas['ReviewerNoteUpdate'];
+export type ReviewerNoteRevision = Schemas['ReviewerNoteRevisionRead'];
+export type ReviewerNotePage = Schemas['Page_ReviewerNoteRead_'];
+export type ReviewerNoteRevisionPage = Schemas['Page_ReviewerNoteRevisionRead_'];
+
+/** A palette slot, never a colour value — map each one to a design token. */
+export type TagColor = Schemas['TagColor'];
+export type Tag = Schemas['TagRead'];
+export type TagCreate = Schemas['TagCreate'];
+export type TagPage = Schemas['Page_TagRead_'];
+
+/** A tag as it sits on a turn, with who applied it and when. */
+export type AppliedTag = Schemas['AppliedTag'];
+export type MessageTags = Schemas['MessageTags'];
+export type MessageTagsUpdate = Schemas['MessageTagsUpdate'];

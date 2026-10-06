@@ -59,6 +59,16 @@ class AuditAction:
     MESSAGE_ANALYZED: Final = "message.analyze"
     SESSION_ANALYZED: Final = "session.analyze"
 
+    # --- M5a: annotation -----------------------------------------------------
+    # Ids, positions and counts only — never a note's text or a tag's name. An
+    # annotation is a judgement about a person, and the audit trail records
+    # that one was made and by whom, not what it said.
+    NOTE_CREATED: Final = "note.create"
+    NOTE_UPDATED: Final = "note.update"
+    NOTE_DELETED: Final = "note.delete"
+    TAG_CREATED: Final = "tag.create"
+    MESSAGE_TAGGED: Final = "message.tag"
+
 
 class AuditLog(UUIDPkMixin, Base):
     __tablename__ = "audit_logs"

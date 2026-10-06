@@ -9,6 +9,7 @@ configuration change (ADR-005).
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Depends, Query, Request
@@ -37,6 +38,7 @@ from app.core.security import AccessTokenClaims, decode_access_token
 from app.mail.contracts import Mailer
 from app.mail.registry import get_mailer
 from app.models.user import User
+from app.repositories.annotation_repository import AnnotationRepository
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.auth_token_repository import (
     PasswordResetTokenRepository,
@@ -44,17 +46,21 @@ from app.repositories.auth_token_repository import (
 )
 from app.repositories.message_repository import MessageRepository
 from app.repositories.model_version_repository import ModelVersionRepository
+from app.repositories.note_repository import ReviewerNoteRepository
 from app.repositories.person_repository import PersonRepository
 from app.repositories.prediction_repository import PredictionRepository
 from app.repositories.session_repository import ConversationSessionRepository
+from app.repositories.tag_repository import TagRepository
 from app.repositories.unit_of_work import SqlAlchemyUnitOfWork, UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.services.analysis_service import AnalysisService
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
 from app.services.message_service import MessageService
+from app.services.note_service import NoteService
 from app.services.person_service import PersonService
 from app.services.session_service import SessionService
+from app.services.tag_service import TagService
 from app.services.user_service import UserService
 
 # --------------------------------------------------------------------- core --
@@ -148,6 +154,18 @@ def get_model_version_repository(session: DbSession) -> ModelVersionRepository:
     return ModelVersionRepository(session)
 
 
+def get_note_repository(session: DbSession) -> ReviewerNoteRepository:
+    return ReviewerNoteRepository(session)
+
+
+def get_tag_repository(session: DbSession) -> TagRepository:
+    return TagRepository(session)
+
+
+def get_annotation_repository(session: DbSession) -> AnnotationRepository:
+    return AnnotationRepository(session)
+
+
 def get_audit_service(session: DbSession) -> AuditService:
     return AuditService(AuditRepository(session))
 
@@ -231,6 +249,7 @@ def get_message_service(  # noqa: PLR0917 - FastAPI resolves these by name, neve
     audit: Annotated[AuditService, Depends(get_audit_service)],
     uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
     predictions: Annotated[PredictionRepository, Depends(get_prediction_repository)],
+    annotations: Annotated[AnnotationRepository, Depends(get_annotation_repository)],
 ) -> MessageService:
     return MessageService(
         messages=messages,
@@ -239,6 +258,7 @@ def get_message_service(  # noqa: PLR0917 - FastAPI resolves these by name, neve
         audit=audit,
         uow=uow,
         predictions=predictions,
+        annotations=annotations,
     )
 
 
@@ -250,6 +270,7 @@ def get_analysis_service(  # noqa: PLR0917 - FastAPI resolves these by name, nev
     pipeline: AnalysisPipelineDep,
     audit: Annotated[AuditService, Depends(get_audit_service)],
     uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+    settings: AppSettings,
 ) -> AnalysisService:
     return AnalysisService(
         messages=messages,
@@ -257,6 +278,41 @@ def get_analysis_service(  # noqa: PLR0917 - FastAPI resolves these by name, nev
         predictions=predictions,
         model_versions=model_versions,
         pipeline=pipeline,
+        audit=audit,
+        uow=uow,
+        batch_budget=timedelta(milliseconds=settings.ANALYSIS_BATCH_BUDGET_MS),
+    )
+
+
+def get_note_service(
+    notes: Annotated[ReviewerNoteRepository, Depends(get_note_repository)],
+    messages: Annotated[MessageRepository, Depends(get_message_repository)],
+    session_service: Annotated[SessionService, Depends(get_session_service)],
+    audit: Annotated[AuditService, Depends(get_audit_service)],
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+) -> NoteService:
+    return NoteService(
+        notes=notes,
+        messages=messages,
+        session_service=session_service,
+        audit=audit,
+        uow=uow,
+    )
+
+
+def get_tag_service(  # noqa: PLR0917 - FastAPI resolves these by name, never positionally
+    tags: Annotated[TagRepository, Depends(get_tag_repository)],
+    messages: Annotated[MessageRepository, Depends(get_message_repository)],
+    annotations: Annotated[AnnotationRepository, Depends(get_annotation_repository)],
+    session_service: Annotated[SessionService, Depends(get_session_service)],
+    audit: Annotated[AuditService, Depends(get_audit_service)],
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+) -> TagService:
+    return TagService(
+        tags=tags,
+        messages=messages,
+        annotations=annotations,
+        session_service=session_service,
         audit=audit,
         uow=uow,
     )
@@ -269,6 +325,8 @@ PersonServiceDep = Annotated[PersonService, Depends(get_person_service)]
 SessionServiceDep = Annotated[SessionService, Depends(get_session_service)]
 MessageServiceDep = Annotated[MessageService, Depends(get_message_service)]
 AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
+NoteServiceDep = Annotated[NoteService, Depends(get_note_service)]
+TagServiceDep = Annotated[TagService, Depends(get_tag_service)]
 
 
 # --------------------------------------------------------------------- auth --

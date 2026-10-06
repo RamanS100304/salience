@@ -86,6 +86,11 @@ class Settings(BaseSettings):
     DB_MAX_OVERFLOW: int = 5
     DB_POOL_RECYCLE_SECONDS: int = 300
     DB_ECHO: bool = False
+    #: A pooled connection idle for longer than this is probed before use
+    #: (``core/db_events.py``, ADR-042). Well under Neon's five-minute
+    #: auto-suspend: a connection used more recently than that cannot have been
+    #: dropped by it. 0 probes on every checkout, as ``pool_pre_ping`` did.
+    DB_PING_IDLE_SECONDS: float = Field(default=30.0, ge=0.0, le=3600.0)
 
     REDIS_URL: str | None = None
 
@@ -106,6 +111,11 @@ class Settings(BaseSettings):
     AI_PROVIDER: str = Field(default="mock", pattern=AI_PROVIDER_PATTERN)
     AI_MOCK_LATENCY_MS: int = Field(default=350, ge=0, le=10_000)
     AI_MOCK_FAILURE_RATE: float = Field(default=0.0, ge=0.0, le=1.0)
+    #: How long one ``POST /sessions/{id}:analyze`` may spend starting turns.
+    #: A turn starts only while the turns so far suggest it will finish inside
+    #: this budget, so a batch stays inside the web app's 15-second timeout
+    #: whatever the database's distance or the model's speed (ADR-043).
+    ANALYSIS_BATCH_BUDGET_MS: int = Field(default=8_000, ge=500, le=60_000)
 
     # ---------------------------------------------------------------- storage
     STORAGE_BACKEND: StorageBackendName = "local"

@@ -28,7 +28,7 @@ from app.core.constants import (
     DECISION_SUPPORT_DISCLAIMER,
     REQUEST_ID_HEADER,
 )
-from app.core.database import dispose_engine
+from app.core.database import dispose_engine, open_first_connection
 from app.core.logging import configure_logging, get_logger
 from app.schemas.common import ProblemDetail
 
@@ -50,6 +50,11 @@ OPENAPI_TAGS = [
         "name": "analysis",
         "description": "Running the AI models over SUBJECT turns, and reading what they said. "
         "Every prediction is immutable and bound to the model versions that made it.",
+    },
+    {
+        "name": "annotation",
+        "description": "Reviewer notes and tags — what people thought about a turn. Any role "
+        "may annotate any turn it may read; notes keep their edit history.",
     },
 ]
 
@@ -89,6 +94,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         },
         storage_backend=settings.STORAGE_BACKEND,
     )
+
+    # Pay for the first connection here rather than in the first request
+    # (M5a, ADR-042). Logged, never fatal: readiness reports a missing database.
+    if not await open_first_connection():
+        logger.warning("database_unreachable_at_startup")
     try:
         yield
     finally:

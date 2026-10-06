@@ -1,0 +1,160 @@
+"""How many statements each M5a-touched endpoint makes — pinned (ADR-042).
+
+On Neon every statement costs two round trips, about 0.4 s (M5a's measurement,
+``architecture/07-m5a-analysis-backend.md`` §3). So a statement count is a
+latency budget, and these tests hold it: a change that adds a query to one of
+these paths fails here, where it is cheap to notice, instead of as a slower
+page on Raman's machine.
+
+Statements are counted with SQLAlchemy's cursor events on the application's own
+engine. BEGIN and COMMIT are not statements in that sense and are not counted.
+Every test makes its request with a warm pool, as an interactive session does.
+
+The batch time budget (ADR-043) is verified here too, by changing it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import event
+
+from app.core.config import get_settings
+from app.core.database import get_engine
+from app.main import create_app
+from tests.integration import requires_database
+from tests.integration.test_analysis_flow import RISKY, conversation
+from tests.integration.test_conversation_flow import actor
+
+pytestmark = [pytest.mark.integration, requires_database]
+
+
+@contextmanager
+def statements() -> Iterator[list[str]]:
+    seen: list[str] = []
+
+    def record(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        seen.append(" ".join(statement.split())[:60])
+
+    engine = get_engine().sync_engine
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+
+class TestStatementBudgets:
+    async def test_analysing_a_turn_is_seven_statements(self, api: AsyncClient) -> None:
+        """Fifteen before M5a: user, settings, message, session, models, live
+        check, insert, two read-backs — then lock, tokens, update, two read-backs,
+        audit. Now: user with settings, turn with conversation, models, insert,
+        tokens under lock, update, audit."""
+        headers = await actor(api, "budget-analyse@salience.example.com")
+        _, turns = await conversation(api, headers, [("SUBJECT", RISKY), ("SUBJECT", RISKY + " ")])
+        await api.post(f"/messages/{turns[0]['id']}:analyze", headers=headers)
+
+        with statements() as seen:
+            response = await api.post(f"/messages/{turns[1]['id']}:analyze", headers=headers)
+
+        assert response.status_code == 201
+        assert len(seen) == 7, seen
+
+    async def test_the_transcript_is_six_statements_with_its_annotations(
+        self, api: AsyncClient
+    ) -> None:
+        headers = await actor(api, "budget-transcript@salience.example.com")
+        session, turns = await conversation(api, headers, [("SUBJECT", RISKY)])
+        await api.post(f"/messages/{turns[0]['id']}:analyze", headers=headers)
+
+        with statements() as seen:
+            response = await api.get(f"/sessions/{session['id']}/messages", headers=headers)
+
+        assert response.status_code == 200
+        # user + settings, session + subject, the slice, predictions, their
+        # tokens, and the annotations (tags and note counts together).
+        assert len(seen) == 6, seen
+
+    async def test_adding_a_note_is_four_statements(self, api: AsyncClient) -> None:
+        headers = await actor(api, "budget-note@salience.example.com")
+        _, turns = await conversation(api, headers, [("SUBJECT", RISKY)])
+
+        with statements() as seen:
+            response = await api.post(
+                f"/messages/{turns[0]['id']}/notes", json={"body": "A note."}, headers=headers
+            )
+
+        assert response.status_code == 201
+        assert len(seen) == 4, seen
+
+    async def test_setting_tags_is_five_statements(self, api: AsyncClient) -> None:
+        headers = await actor(api, "budget-tags@salience.example.com")
+        _, turns = await conversation(api, headers, [("SUBJECT", RISKY)])
+        tag = (await api.post("/tags", json={"name": "Escalation"}, headers=headers)).json()
+
+        with statements() as seen:
+            response = await api.put(
+                f"/messages/{turns[0]['id']}/tags", json={"tag_ids": [tag["id"]]}, headers=headers
+            )
+
+        assert response.status_code == 200
+        # user + settings, the turn locked with its conversation, the
+        # replacement, the resulting tags, the audit entry.
+        assert len(seen) == 5, seen
+
+    async def test_a_warm_request_is_not_preceded_by_a_liveness_probe(
+        self, api: AsyncClient
+    ) -> None:
+        headers = await actor(api, "budget-ping@salience.example.com")
+        engine = get_engine().sync_engine
+        probes: list[object] = []
+        original = engine.dialect.do_ping
+
+        def counting(connection: Any) -> bool:
+            probes.append(connection)
+            return original(connection)
+
+        engine.dialect.do_ping = counting  # type: ignore[method-assign]
+        try:
+            for _ in range(3):
+                assert (await api.get("/auth/me", headers=headers)).status_code == 200
+        finally:
+            engine.dialect.do_ping = original  # type: ignore[method-assign]
+
+        assert probes == []
+
+
+class TestTheBatchBudget:
+    """``ANALYSIS_BATCH_BUDGET_MS`` verified by changing it (START-HERE §6)."""
+
+    async def _batch(self, budget_ms: int) -> dict[str, Any]:
+        settings = get_settings().model_copy(
+            update={"ANALYSIS_BATCH_BUDGET_MS": budget_ms, "AI_MOCK_LATENCY_MS": 300}
+        )
+        app = create_app(settings)
+        app.dependency_overrides[get_settings] = lambda: settings
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver/api/v1") as api:
+            headers = await actor(api, f"budget-{budget_ms}@salience.example.com")
+            session, _ = await conversation(
+                api, headers, [("SUBJECT", f"{RISKY} {n}") for n in range(4)]
+            )
+            response = await api.post(
+                f"/sessions/{session['id']}:analyze", params={"limit": 4}, headers=headers
+            )
+        assert response.status_code == 200, response.text
+        return dict(response.json())
+
+    async def test_a_tight_budget_stops_after_the_first_turn(self) -> None:
+        body = await self._batch(500)
+        assert body["attempted"] == 1
+        assert body["progress"]["awaiting"] == 3
+
+    async def test_a_generous_budget_lets_the_count_decide(self) -> None:
+        body = await self._batch(60_000)
+        assert body["attempted"] == 4
+        assert body["progress"]["awaiting"] == 0

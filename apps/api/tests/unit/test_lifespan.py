@@ -6,17 +6,22 @@ only happens during startup — a logging misconfiguration, a bad storage path �
 passes the whole suite and then dies on the first ``uvicorn`` run.
 
 ``TestClient`` used as a context manager runs the real lifespan, so these tests
-cover exactly that gap. They touch no database: the lifespan deliberately does
-not connect (readiness does that, per request).
+cover exactly that gap. Since M5a the lifespan opens the first pooled
+connection, best effort (ADR-042); these tests need no database, because an
+unreachable one must never stop the process starting — which the last test here
+asserts.
 """
 
 from __future__ import annotations
+
+from unittest.mock import patch
 
 import structlog
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.core.constants import API_V1_PREFIX
+from app.core.database import get_engine, get_sessionmaker
 from app.core.logging import configure_logging, get_logger, inject_request_id, request_id_var
 from app.main import create_app
 
@@ -66,3 +71,23 @@ def test_request_id_processor_injects_the_current_value() -> None:
 
 def test_request_id_processor_is_a_no_op_outside_a_request() -> None:
     assert "request_id" not in inject_request_id(None, "info", {})
+
+
+def test_an_unreachable_database_does_not_stop_startup(settings: Settings) -> None:
+    """The first connection is opened at startup to spare the first request its
+    cost (M5a). A database that is down must still leave a running process whose
+    readiness endpoint can say so — never a process that refuses to start."""
+    unreachable = settings.model_copy(
+        update={"DATABASE_URL": "postgresql+asyncpg://u:p@127.0.0.1:1/none"}
+    )
+    get_engine.cache_clear()
+    get_sessionmaker.cache_clear()
+    try:
+        with (
+            patch("app.core.database.get_settings", return_value=unreachable),
+            TestClient(create_app(unreachable)) as client,
+        ):
+            assert client.get(f"{API_V1_PREFIX}/health").status_code == 200
+    finally:
+        get_engine.cache_clear()
+        get_sessionmaker.cache_clear()

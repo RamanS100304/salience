@@ -25,8 +25,10 @@ from app.core.enums import (
     SessionSort,
     SessionStatus,
     SortDirection,
+    TagColor,
 )
 from app.core.pagination import CursorParams, PageParams
+from app.core.permissions import Role
 from app.models.audit_log import AuditLog
 from app.models.auth_token import PasswordResetToken, RefreshToken
 from app.models.conversation_session import ConversationSession
@@ -34,6 +36,8 @@ from app.models.message import Message
 from app.models.model_version import ModelVersion
 from app.models.person import Person
 from app.models.prediction import Prediction
+from app.models.reviewer_note import ReviewerNote, ReviewerNoteRevision
+from app.models.tag import Tag
 from app.models.user import User
 from app.repositories.person_repository import PersonWithCounts
 
@@ -162,6 +166,10 @@ class MessageRepositoryProtocol(Protocol):
 
     async def soft_delete(self, entity: Message) -> Message: ...
 
+    async def get_with_session(
+        self, message_id: uuid.UUID, *, lock: bool = False
+    ) -> Message | None: ...
+
     async def max_sequence_no(self, session_id: uuid.UUID) -> int: ...
 
     async def count_live(self, session_id: uuid.UUID) -> int: ...
@@ -206,6 +214,28 @@ class ModelVersionIds:
 
 
 @dataclass(frozen=True, slots=True)
+class ResolvedModels:
+    """The three ``model_versions`` rows of the running pipeline, as loaded.
+
+    A prediction is bound by the ids; the rows themselves travel with them so a
+    transition can answer with the full prediction without reading it back
+    (ADR-042).
+    """
+
+    distress: ModelVersion
+    emotion: ModelVersion
+    explainability: ModelVersion
+
+    @property
+    def ids(self) -> ModelVersionIds:
+        return ModelVersionIds(
+            distress=self.distress.id,
+            emotion=self.emotion.id,
+            explainability=self.explainability.id,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class SessionAnalysisProgress:
     """How much of one conversation the current models have analysed."""
 
@@ -225,8 +255,6 @@ class ModelVersionRepositoryProtocol(Protocol):
 
 
 class PredictionRepositoryProtocol(Protocol):
-    async def get_detailed(self, prediction_id: uuid.UUID) -> Prediction | None: ...
-
     async def get_live(
         self, message_id: uuid.UUID, models: ModelVersionIds
     ) -> Prediction | None: ...
@@ -253,12 +281,12 @@ class PredictionRepositoryProtocol(Protocol):
     ) -> SessionAnalysisProgress: ...
 
     async def try_add_pending(
-        self, message_id: uuid.UUID, models: ModelVersionIds
+        self, message_id: uuid.UUID, models: ResolvedModels
     ) -> Prediction | None: ...
 
     async def complete(
         self,
-        prediction_id: uuid.UUID,
+        pending: Prediction,
         *,
         result: AnalysisResult,
         latency_ms: int,
@@ -267,7 +295,7 @@ class PredictionRepositoryProtocol(Protocol):
 
     async def fail(
         self,
-        prediction_id: uuid.UUID,
+        prediction: Prediction,
         *,
         code: str,
         message: str,
@@ -281,3 +309,91 @@ class PredictionReaderProtocol(Protocol):
     async def latest_for_messages(
         self, message_ids: Sequence[uuid.UUID]
     ) -> dict[uuid.UUID, Prediction]: ...
+
+
+# --------------------------------------------------------------- M5a annotation
+
+
+@dataclass(frozen=True, slots=True)
+class AppliedTagRow:
+    """One tag on one turn, with who applied it — a row of the annotation read."""
+
+    tag_id: uuid.UUID
+    name: str
+    color: TagColor
+    tagged_at: datetime
+    tagger_id: uuid.UUID
+    tagger_name: str
+    tagger_role: Role
+
+
+@dataclass(frozen=True, slots=True)
+class AnnotationSummary:
+    """What the transcript carries for one turn: its live note count and its tags."""
+
+    note_count: int
+    tags: tuple[AppliedTagRow, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class NoteEditStamp:
+    """What the database generated when a note was edited."""
+
+    revision: int
+    edited_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class TagReplacement:
+    """The outcome of replacing one person's tags on a turn.
+
+    ``owned`` is which of the requested tags belong to that person; a request
+    naming any other is refused, and the replacement rolled back.
+    """
+
+    owned: frozenset[uuid.UUID]
+    removed: tuple[uuid.UUID, ...]
+    added: tuple[uuid.UUID, ...]
+
+
+class ReviewerNoteRepositoryProtocol(Protocol):
+    async def add(self, entity: ReviewerNote) -> ReviewerNote: ...
+
+    async def get_in_context(
+        self, note_id: uuid.UUID, *, lock: bool = False
+    ) -> ReviewerNote | None: ...
+
+    async def page_for_message(
+        self, message_id: uuid.UUID, params: PageParams
+    ) -> tuple[list[ReviewerNote], int]: ...
+
+    async def page_revisions(
+        self, note_id: uuid.UUID, params: PageParams
+    ) -> tuple[list[ReviewerNoteRevision], int]: ...
+
+    async def apply_edit(
+        self, note: ReviewerNote, *, body: str, editor_id: uuid.UUID
+    ) -> NoteEditStamp: ...
+
+    async def mark_deleted(self, note_id: uuid.UUID) -> None: ...
+
+
+class TagRepositoryProtocol(Protocol):
+    async def page_for_owner(
+        self, owner_id: uuid.UUID, params: PageParams, *, search: str | None = None
+    ) -> tuple[list[Tag], int]: ...
+
+    async def try_add(self, *, owner_id: uuid.UUID, name: str, color: TagColor) -> Tag | None: ...
+
+    async def replace_on_message(
+        self, *, message_id: uuid.UUID, owner_id: uuid.UUID, tag_ids: Sequence[uuid.UUID]
+    ) -> TagReplacement: ...
+
+
+class AnnotationReaderProtocol(Protocol):
+    """The one annotation read, shared by the transcript and the tag endpoint."""
+
+    async def summaries(
+        self, message_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, AnnotationSummary]: ...

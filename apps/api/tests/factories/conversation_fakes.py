@@ -230,14 +230,40 @@ class FakeConversationSessionRepository:
 
 
 class FakeMessageRepository:
-    def __init__(self, messages: list[Message] | None = None) -> None:
+    def __init__(
+        self,
+        messages: list[Message] | None = None,
+        *,
+        sessions: FakeConversationSessionRepository | None = None,
+    ) -> None:
         self.messages: list[Message] = [_persist(m) for m in (messages or [])]
+        #: Needed only by ``get_with_session``, which joins to the conversation
+        #: as the real query does.
+        self.sessions = sessions
+        #: Every turn locked through ``get_with_session(lock=True)``, in order.
+        self.locks: list[uuid.UUID] = []
 
     async def get(self, entity_id: uuid.UUID, *, include_deleted: bool = False) -> Message | None:
         pool = (
             self.messages if include_deleted else [m for m in self.messages if m.deleted_at is None]
         )
         return next((m for m in pool if m.id == entity_id), None)
+
+    async def get_with_session(
+        self, message_id: uuid.UUID, *, lock: bool = False
+    ) -> Message | None:
+        # A live turn in a live conversation, as the real join filters it.
+        assert self.sessions is not None, "wire a session fake to use get_with_session"
+        if lock:
+            self.locks.append(message_id)
+        message = await self.get(message_id)
+        if message is None:
+            return None
+        session = await self.sessions.get(message.session_id)
+        if session is None:
+            return None
+        message.session = session
+        return message
 
     async def add(self, entity: Message) -> Message:
         self.messages.append(_persist(entity))

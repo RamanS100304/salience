@@ -6,15 +6,48 @@ import uuid
 from collections.abc import Sequence
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import contains_eager
 
 from app.core.exceptions import ValidationFailedError
 from app.core.pagination import CursorParams
+from app.models.conversation_session import ConversationSession
 from app.models.message import Message
 from app.repositories.base import BaseRepository
 
 
 class MessageRepository(BaseRepository[Message]):
     model = Message
+
+    async def get_with_session(
+        self, message_id: uuid.UUID, *, lock: bool = False
+    ) -> Message | None:
+        """A live turn with its live conversation and subject, in one statement.
+
+        Every request addressed to a turn — analysing it, annotating it — has
+        to authorize through its conversation's subject. Reading the message and
+        then the session was two round trips; this is one (M5a). The session's
+        ``person`` is joined by its own relationship default, so the subject
+        arrives with it. A turn in a deleted conversation is ``None``, exactly as
+        if the turn itself were gone.
+
+        With ``lock``, the turn's row is locked ``FOR NO KEY UPDATE`` — the
+        serialisation point for replacing tags on it. That lock mode conflicts
+        with itself but not with the key-share locks that foreign-key checks
+        take, so it never makes an analysis or a note on the same turn wait.
+        """
+        query = (
+            select(Message)
+            .join(Message.session)
+            .where(
+                Message.id == message_id,
+                Message.deleted_at.is_(None),
+                ConversationSession.deleted_at.is_(None),
+            )
+            .options(contains_eager(Message.session))
+        )
+        if lock:
+            query = query.with_for_update(of=Message, key_share=True)
+        return (await self.session.execute(query)).unique().scalar_one_or_none()
 
     async def max_sequence_no(self, session_id: uuid.UUID) -> int:
         """The highest sequence number ever used in this session, or 0.

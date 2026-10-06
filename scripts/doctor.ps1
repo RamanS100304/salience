@@ -196,7 +196,7 @@ async def main() -> None:
         started = time.perf_counter()
         async with engine.connect() as connection:
             connect_ms = (time.perf_counter() - started) * 1000
-            print(f"open connection  : {connect_ms:9.1f} ms   TCP + TLS + auth")
+            print(f"open connection  : {connect_ms:9.1f} ms   TCP + TLS + auth + type warm-up")
 
             samples = []
             for _ in range(10):
@@ -219,7 +219,7 @@ async def main() -> None:
             pooled.append((time.perf_counter() - at) * 1000)
         print(
             f"pooled checkout  : {statistics.median(pooled):9.1f} ms median"
-            "   one statement, including pool_pre_ping"
+            "   one statement; a recently used connection is not probed (ADR-042)"
         )
 
         print()

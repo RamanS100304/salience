@@ -272,6 +272,30 @@ export interface paths {
         patch: operations["update_message_api_v1_messages__message_id__patch"];
         trace?: never;
     };
+    "/api/v1/messages/{message_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a turn's notes
+         * @description The reviewer notes on one turn, oldest first. Deleted notes are not listed.
+         */
+        get: operations["list_notes_api_v1_messages__message_id__notes_get"];
+        put?: never;
+        /**
+         * Add a note to a turn
+         * @description Any role may annotate any turn it may read — a Reviewer included. Allowed on a closed conversation: a note records a judgement beside the transcript and changes nothing in it.
+         */
+        post: operations["create_note_api_v1_messages__message_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/messages/{message_id}/predictions": {
         parameters: {
             query?: never;
@@ -285,6 +309,26 @@ export interface paths {
          */
         get: operations["list_predictions_api_v1_messages__message_id__predictions_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/messages/{message_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set your tags on a turn
+         * @description Replaces the caller's own tags on this turn with exactly `tag_ids` — send an empty list to remove them all. Tags other people applied are left as they are. Answers with every tag on the turn, so a client can replace its copy. Allowed on a closed conversation.
+         */
+        put: operations["replace_message_tags_api_v1_messages__message_id__tags_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -344,6 +388,50 @@ export interface paths {
          * @description The three components the running configuration analyses with, by provider, name and version. Compare a prediction's `models` against these to tell whether it was made by the models running now.
          */
         get: operations["active_models_api_v1_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a note
+         * @description Soft delete: the note leaves every thread and count, and its revisions are kept. Only the author, or an Admin, may delete.
+         */
+        delete: operations["delete_note_api_v1_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a note
+         * @description Replaces the body. Send the `revision` you last read: if the note has been edited since, the edit is refused with 409 rather than written over the other one. The replaced body is kept, and listed at GET /notes/{id}/revisions. Only the author, or an Admin, may edit.
+         */
+        patch: operations["update_note_api_v1_notes__note_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/notes/{note_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A note's earlier versions
+         * @description Every body the note had before its current one, oldest first, with who wrote each and when it was replaced. Readable by whoever may read the note.
+         */
+        get: operations["list_note_revisions_api_v1_notes__note_id__revisions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -528,9 +616,30 @@ export interface paths {
         put?: never;
         /**
          * Re-analyse a conversation
-         * @description Analyses up to `limit` SUBJECT turns that the current models have not, in reading order, and reports progress. Call again while `progress.awaiting` is above zero. Turns already analysed are skipped, so a repeated call is always safe. A provider failure on one turn is recorded and reported in `outcomes` without stopping the batch.
+         * @description Analyses up to `limit` SUBJECT turns that the current models have not, in reading order, and reports progress. Call again while `progress.awaiting` is above zero. Turns already analysed are skipped, so a repeated call is always safe. A provider failure on one turn is recorded and reported in `outcomes` without stopping the batch. The batch is also bounded by time: after the first turn, a turn starts only while the turns so far suggest it will finish inside the server's batch budget (8 s by default), so `attempted` may be smaller than `limit` even when turns are still awaiting.
          */
         post: operations["analyse_session_api_v1_sessions__session_id__analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your tag vocabulary
+         * @description The caller's own tags, alphabetically, optionally narrowed by name.
+         */
+        get: operations["list_tags_api_v1_tags_get"];
+        put?: never;
+        /** Add a tag to your vocabulary */
+        post: operations["create_tag_api_v1_tags_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -637,6 +746,48 @@ export interface components {
              * @enum {string}
              */
             risk_level: "High" | "Medium" | "Low";
+        };
+        /**
+         * Annotator
+         * @description Who wrote a note or applied a tag.
+         *
+         *     A name and a role, never an email address: every role can read every
+         *     annotation on a turn it can read, and an address is not needed to know
+         *     whose judgement a note records.
+         */
+        Annotator: {
+            /** Full Name */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            role: components["schemas"]["Role"];
+        };
+        /**
+         * AppliedTag
+         * @description A tag as it sits on a turn: the tag, and who applied it when.
+         *
+         *     ``tagged_by`` is always the tag's owner (ADR-045), so it is also whose
+         *     vocabulary the tag comes from.
+         */
+        AppliedTag: {
+            color: components["schemas"]["TagColor"];
+            /**
+             * Id
+             * Format: uuid
+             * @description The tag's id
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Tagged At
+             * Format: date-time
+             */
+            tagged_at: string;
+            tagged_by: components["schemas"]["Annotator"];
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -1036,6 +1187,30 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * MessageTags
+         * @description Every tag on one turn, by everyone, after a change.
+         */
+        MessageTags: {
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            /** Tags */
+            tags: components["schemas"]["AppliedTag"][];
+        };
+        /**
+         * MessageTagsUpdate
+         * @description The complete set of the caller's own tags this turn should carry.
+         *
+         *     Replaces the caller's tags only. Tags other people applied are theirs, and
+         *     are left exactly as they were.
+         */
+        MessageTagsUpdate: {
+            /** Tag Ids */
+            tag_ids: string[];
+        };
         /** MessageUpdate */
         MessageUpdate: {
             /** Content */
@@ -1159,6 +1334,24 @@ export interface components {
             items: components["schemas"]["PredictionRead"][];
             meta: components["schemas"]["PageMeta"];
         };
+        /** Page[ReviewerNoteRead] */
+        Page_ReviewerNoteRead_: {
+            /** Items */
+            items: components["schemas"]["ReviewerNoteRead"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        /** Page[ReviewerNoteRevisionRead] */
+        Page_ReviewerNoteRevisionRead_: {
+            /** Items */
+            items: components["schemas"]["ReviewerNoteRevisionRead"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        /** Page[TagRead] */
+        Page_TagRead_: {
+            /** Items */
+            items: components["schemas"]["TagRead"][];
+            meta: components["schemas"]["PageMeta"];
+        };
         /** Page[UserPublic] */
         Page_UserPublic_: {
             /** Items */
@@ -1170,7 +1363,7 @@ export interface components {
          * @description A single capability. Endpoints and UI gates are expressed in these.
          * @enum {string}
          */
-        Permission: "person:read_all" | "person:read_own" | "person:write" | "person:write_all" | "person:delete" | "session:write" | "message:write" | "analysis:run" | "model:read" | "note:write" | "tag:write" | "report:generate" | "user:manage" | "audit:read";
+        Permission: "person:read_all" | "person:read_own" | "person:write" | "person:write_all" | "person:delete" | "session:write" | "message:write" | "analysis:run" | "model:read" | "note:write" | "note:moderate" | "tag:write" | "report:generate" | "user:manage" | "audit:read";
         /**
          * PersonCreate
          * @description Everything needed to create a subject. The owner is the caller.
@@ -1455,6 +1648,91 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** ReviewerNoteCreate */
+        ReviewerNoteCreate: {
+            /**
+             * Body
+             * @example Language escalates from turn 3; worth a second reviewer.
+             */
+            body: string;
+        };
+        /**
+         * ReviewerNoteRead
+         * @description One note in a turn's thread.
+         */
+        ReviewerNoteRead: {
+            author: components["schemas"]["Annotator"];
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at: string | null;
+            /** @description Who wrote the current body, when it is not the original */
+            edited_by: components["schemas"]["Annotator"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            /**
+             * Revision
+             * @description 1 as written; one more for every edit
+             */
+            revision: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * ReviewerNoteRevisionRead
+         * @description A body a note used to have, kept when an edit replaced it.
+         */
+        ReviewerNoteRevisionRead: {
+            /** Body */
+            body: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Superseded At
+             * Format: date-time
+             * @description When an edit replaced it
+             */
+            superseded_at: string;
+            /**
+             * Written At
+             * Format: date-time
+             * @description When this body was written
+             */
+            written_at: string;
+            written_by: components["schemas"]["Annotator"];
+        };
+        /**
+         * ReviewerNoteUpdate
+         * @description An edit, and the revision it was made against.
+         *
+         *     ``revision`` is required. It is what turns two people editing one note at
+         *     once into a 409 for the second, instead of a silent overwrite of the first.
+         */
+        ReviewerNoteUpdate: {
+            /** Body */
+            body: string;
+            /**
+             * Revision
+             * @description The note's `revision` as the editor last read it
+             */
+            revision: number;
+        };
         /**
          * Role
          * @description A user's assigned role. Stored on ``users.role``.
@@ -1590,6 +1868,48 @@ export interface components {
          */
         Speaker: "SUBJECT" | "COUNSELOR" | "SYSTEM";
         /**
+         * TagColor
+         * @description The hues a tag may carry — names, never colour values (ADR-045).
+         *
+         *     A tag stores which of eight palette slots it uses, not a hex string, for
+         *     the same reason the emotion palette is keyed by label (ADR-015): frontend
+         *     invariant 5 says no component hard-codes a colour, so the design system maps
+         *     each slot to a token, and a slot it forgot is a TypeScript error rather than
+         *     an arbitrary colour a user typed. None is named for risk — red is left out
+         *     on purpose — and a tag's meaning is always its name, never its colour.
+         * @enum {string}
+         */
+        TagColor: "SLATE" | "BLUE" | "TEAL" | "GREEN" | "AMBER" | "ORANGE" | "PINK" | "PURPLE";
+        /** TagCreate */
+        TagCreate: {
+            /** @default SLATE */
+            color: components["schemas"]["TagColor"];
+            /**
+             * Name
+             * @example Escalation
+             */
+            name: string;
+        };
+        /**
+         * TagRead
+         * @description A tag in the caller's own vocabulary.
+         */
+        TagRead: {
+            color: components["schemas"]["TagColor"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * TokenPair
          * @description Issued on login and on every refresh.
          */
@@ -1611,7 +1931,11 @@ export interface components {
         };
         /**
          * TranscriptMessage
-         * @description A turn as the transcript returns it: the message and its latest analysis.
+         * @description A turn as the transcript returns it: the message, its latest analysis, and
+         *     since M5a its tags and note count.
+         *
+         *     Every addition is optional with a default, so a plain ``Message`` is still
+         *     assignable to an item and code written against an earlier shape compiles.
          */
         TranscriptMessage: {
             /** @description The most recent analysis of this turn, whatever its status — so a failed retry is shown as failed rather than hidden behind an older success. Null if it has never been analysed, which is always the case for COUNSELOR and SYSTEM turns. Earlier analyses are at GET /messages/{id}/predictions. */
@@ -1629,6 +1953,11 @@ export interface components {
              */
             id: string;
             /**
+             * Note Count
+             * @description Live reviewer notes on this turn; the thread is GET /messages/{id}/notes.
+             */
+            note_count?: number;
+            /**
              * Sent At
              * Format: date-time
              */
@@ -1644,6 +1973,11 @@ export interface components {
              */
             session_id: string;
             speaker: components["schemas"]["Speaker"];
+            /**
+             * Tags
+             * @description Every tag on this turn, by everyone, oldest first, each with who applied it. Change your own with PUT /messages/{id}/tags.
+             */
+            tags?: components["schemas"]["AppliedTag"][];
             /**
              * Updated At
              * Format: date-time
@@ -1736,6 +2070,8 @@ export type SchemaAcceptedResponse = components['schemas']['AcceptedResponse'];
 export type SchemaActiveModels = components['schemas']['ActiveModels'];
 export type SchemaAgeBand = components['schemas']['AgeBand'];
 export type SchemaAnalysisResult = components['schemas']['AnalysisResult'];
+export type SchemaAnnotator = components['schemas']['Annotator'];
+export type SchemaAppliedTag = components['schemas']['AppliedTag'];
 export type SchemaChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type SchemaConversationSessionCreate = components['schemas']['ConversationSessionCreate'];
 export type SchemaConversationSessionRead = components['schemas']['ConversationSessionRead'];
@@ -1755,6 +2091,8 @@ export type SchemaMessageBulkCreate = components['schemas']['MessageBulkCreate']
 export type SchemaMessageBulkResult = components['schemas']['MessageBulkResult'];
 export type SchemaMessageCreate = components['schemas']['MessageCreate'];
 export type SchemaMessageRead = components['schemas']['MessageRead'];
+export type SchemaMessageTags = components['schemas']['MessageTags'];
+export type SchemaMessageTagsUpdate = components['schemas']['MessageTagsUpdate'];
 export type SchemaMessageUpdate = components['schemas']['MessageUpdate'];
 export type SchemaModelComponent = components['schemas']['ModelComponent'];
 export type SchemaModelKind = components['schemas']['ModelKind'];
@@ -1763,6 +2101,9 @@ export type SchemaPageMeta = components['schemas']['PageMeta'];
 export type SchemaPageConversationSessionRead = components['schemas']['Page_ConversationSessionRead_'];
 export type SchemaPagePersonRead = components['schemas']['Page_PersonRead_'];
 export type SchemaPagePredictionRead = components['schemas']['Page_PredictionRead_'];
+export type SchemaPageReviewerNoteRead = components['schemas']['Page_ReviewerNoteRead_'];
+export type SchemaPageReviewerNoteRevisionRead = components['schemas']['Page_ReviewerNoteRevisionRead_'];
+export type SchemaPageTagRead = components['schemas']['Page_TagRead_'];
 export type SchemaPageUserPublic = components['schemas']['Page_UserPublic_'];
 export type SchemaPermission = components['schemas']['Permission'];
 export type SchemaPersonCreate = components['schemas']['PersonCreate'];
@@ -1779,6 +2120,10 @@ export type SchemaReadinessResponse = components['schemas']['ReadinessResponse']
 export type SchemaRefreshRequest = components['schemas']['RefreshRequest'];
 export type SchemaRegisterRequest = components['schemas']['RegisterRequest'];
 export type SchemaResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
+export type SchemaReviewerNoteCreate = components['schemas']['ReviewerNoteCreate'];
+export type SchemaReviewerNoteRead = components['schemas']['ReviewerNoteRead'];
+export type SchemaReviewerNoteRevisionRead = components['schemas']['ReviewerNoteRevisionRead'];
+export type SchemaReviewerNoteUpdate = components['schemas']['ReviewerNoteUpdate'];
 export type SchemaRole = components['schemas']['Role'];
 export type SchemaSessionAnalysisProgressRead = components['schemas']['SessionAnalysisProgressRead'];
 export type SchemaSessionAnalysisResult = components['schemas']['SessionAnalysisResult'];
@@ -1788,6 +2133,9 @@ export type SchemaSessionStatus = components['schemas']['SessionStatus'];
 export type SchemaSessionSummary = components['schemas']['SessionSummary'];
 export type SchemaSortDirection = components['schemas']['SortDirection'];
 export type SchemaSpeaker = components['schemas']['Speaker'];
+export type SchemaTagColor = components['schemas']['TagColor'];
+export type SchemaTagCreate = components['schemas']['TagCreate'];
+export type SchemaTagRead = components['schemas']['TagRead'];
 export type SchemaTokenPair = components['schemas']['TokenPair'];
 export type SchemaTranscriptMessage = components['schemas']['TranscriptMessage'];
 export type SchemaUserPublic = components['schemas']['UserPublic'];
@@ -2530,6 +2878,131 @@ export interface operations {
             };
         };
     };
+    list_notes_api_v1_messages__message_id__notes_get: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number */
+                page?: number;
+                /** @description Items per page */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ReviewerNoteRead_"];
+                };
+            };
+            /** @description No such turn or note, or not yours to read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    create_note_api_v1_messages__message_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewerNoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerNoteRead"];
+                };
+            };
+            /** @description No such turn or note, or not yours to read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     list_predictions_api_v1_messages__message_id__predictions_get: {
         parameters: {
             query?: {
@@ -2565,6 +3038,68 @@ export interface operations {
                 };
             };
             /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    replace_message_tags_api_v1_messages__message_id__tags_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTagsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTags"];
+                };
+            };
+            /** @description No such turn, or not yours to read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description UNKNOWN_TAGS — an id that is not one of your own tags */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2750,6 +3285,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActiveModels"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    delete_note_api_v1_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_NOTE_AUTHOR — the note is someone else's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such turn or note, or not yours to read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    update_note_api_v1_notes__note_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewerNoteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerNoteRead"];
+                };
+            };
+            /** @description NOT_NOTE_AUTHOR — the note is someone else's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such turn or note, or not yours to read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description NOTE_REVISION_CONFLICT — edited by someone else since `revision` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_note_revisions_api_v1_notes__note_id__revisions_get: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number */
+                page?: number;
+                /** @description Items per page */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ReviewerNoteRevisionRead_"];
+                };
+            };
+            /** @description No such turn or note, or not yours to read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Validation failed */
@@ -3615,6 +4358,120 @@ export interface operations {
             };
             /** @description AI_PROVIDER_ERROR — the attempt is recorded as a FAILED prediction */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_tags_api_v1_tags_get: {
+        parameters: {
+            query?: {
+                /** @description Part of a tag name, any case */
+                q?: string | null;
+                /** @description 1-based page number */
+                page?: number;
+                /** @description Items per page */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_TagRead_"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    create_tag_api_v1_tags_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagRead"];
+                };
+            };
+            /** @description TAG_NAME_TAKEN — names ignore case */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

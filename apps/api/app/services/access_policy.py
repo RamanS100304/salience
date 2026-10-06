@@ -23,6 +23,13 @@ Researcher              subjects they own          subjects they own
 Reviewer                every subject              nothing
 ======================  =========================  ===========================
 
+**Annotation (M5a, ADR-044).** Notes and tags are not writes to a subject's
+data: they are judgements *about* it, recorded beside it. So annotating a turn
+needs only *read* reach over its subject — which is what lets a Reviewer, who
+writes nothing, do the work the role exists for. Changing a note needs one
+thing more: being its author, or holding ``NOTE_MODERATE``. Tagging uses the
+caller's own vocabulary (ADR-045), decided by ``vocabulary_owner``.
+
 Expressed in capabilities rather than role names throughout, so splitting or
 renaming a role changes ``permissions.py`` and nothing here.
 """
@@ -103,3 +110,39 @@ class ConversationAccessPolicy:
                 "This subject belongs to another researcher.",
                 code="NOT_RESOURCE_OWNER",
             )
+
+    # ------------------------------------------------------------ annotation --
+    @staticmethod
+    def can_manage_note(author_id: uuid.UUID, user: User) -> bool:
+        """Whether ``user`` may edit or delete a note ``author_id`` wrote.
+
+        Assumes the caller has already established read reach over the note's
+        turn; a note on a subject you cannot see is a 404 before this is asked.
+        """
+        if has_permission(user.role, Permission.NOTE_MODERATE):
+            return True
+        return author_id == user.id
+
+    @classmethod
+    def assert_note_manageable(cls, author_id: uuid.UUID, user: User) -> None:
+        """Raise unless ``user`` wrote the note or may moderate notes.
+
+        403, not 404: the caller can read the note — it is in the thread they
+        are looking at — so hiding it would tell them nothing; what they need to
+        hear is that the note is someone else's.
+        """
+        if not cls.can_manage_note(author_id, user):
+            raise AuthorizationError(
+                "Only the note's author or an administrator may change it.",
+                code="NOT_NOTE_AUTHOR",
+            )
+
+    @staticmethod
+    def vocabulary_owner(user: User) -> uuid.UUID:
+        """Whose tags ``user`` creates, lists and applies: their own (ADR-045).
+
+        Every user, a Reviewer included, owns a vocabulary — tags are not
+        subject data, so owning one needs no subject. A shared, organisation-wide
+        vocabulary would be a new ADR, and a change to this method alone.
+        """
+        return user.id

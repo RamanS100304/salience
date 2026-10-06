@@ -59,6 +59,16 @@ class SessionService:
         session = await self._sessions.get(session_id)
         if session is None:
             raise NotFoundError.for_entity("Session", session_id)
+        return self.check_readable(session, actor)
+
+    @staticmethod
+    def check_readable(session: ConversationSession, actor: User) -> ConversationSession:
+        """Authorize a session that is already loaded, or raise 404.
+
+        Split out of ``get_entity`` in M5a so a caller that loaded the session
+        together with something else — a turn, in one statement — authorizes it
+        by exactly the same rule rather than by a copy of it.
+        """
         # ``person`` is eagerly joined on the relationship, so this costs no
         # extra query — and a session whose subject is soft-deleted is treated
         # as gone, which is what makes deleting a person hide everything below.
