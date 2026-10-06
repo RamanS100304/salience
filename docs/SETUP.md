@@ -212,8 +212,9 @@ The scheme is `postgresql://` or `postgresql+psycopg://`. It must be
 the direct one.
 
 **The first request after a break takes several seconds**
-Neon suspends idle compute on the free plan. `pool_pre_ping` reconnects
-transparently; the delay is the cold start, not a bug.
+Neon suspends idle compute on the free plan. A pooled connection idle for longer
+than `DB_PING_IDLE_SECONDS` (30 s) is probed before use and replaced
+transparently if it has died (ADR-042); the delay is the cold start, not a bug.
 
 **`/health/ready` returns 503 with `no migrations applied`**
 Run `make migrate`. The probe is telling you the schema is behind the code, and

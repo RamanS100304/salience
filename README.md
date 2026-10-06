@@ -142,9 +142,9 @@ containers
 | M0      | Foundation                                  | ✅         |
 | M1      | Authentication & RBAC                       | ✅         |
 | M2      | App shell & navigation                      | ✅         |
-| M3      | Conversation manager                        |            |
-| M4      | AI service layer                            | 🟡         |
-| M5      | Conversation analysis UI                    |            |
+| M3      | Conversation manager                        | ✅         |
+| M4      | AI service layer                            | ✅         |
+| M5      | Conversation analysis (M5a backend, M5b UI) | 🟡         |
 | M6      | Analytics & dashboard                       |            |
 | M7      | Reports                                     |            |
 | M8      | Search & filters                            |            |
