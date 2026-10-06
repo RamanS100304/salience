@@ -20,6 +20,10 @@ os.environ.setdefault(
 )
 os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret-value-not-used-in-any-real-environment")
 os.environ.setdefault("CORS_ORIGINS", "http://localhost:3000")
+# The mock's simulated latency is for watching loading states in a browser. In
+# the suite it would only add a third of a second to every analysis; the tests
+# that verify the setting set it explicitly and measure it.
+os.environ.setdefault("AI_MOCK_LATENCY_MS", "0")
 
 import pytest
 from fastapi import FastAPI

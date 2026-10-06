@@ -13,9 +13,13 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from typing import Protocol
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Protocol
 
+from app.ai.contracts import AnalysisResult
 from app.core.enums import (
+    ModelKind,
     PersonSort,
     SessionChannel,
     SessionSort,
@@ -27,7 +31,9 @@ from app.models.audit_log import AuditLog
 from app.models.auth_token import PasswordResetToken, RefreshToken
 from app.models.conversation_session import ConversationSession
 from app.models.message import Message
+from app.models.model_version import ModelVersion
 from app.models.person import Person
+from app.models.prediction import Prediction
 from app.models.user import User
 from app.repositories.person_repository import PersonWithCounts
 
@@ -164,6 +170,114 @@ class MessageRepositoryProtocol(Protocol):
         self, *, session_id: uuid.UUID, key: str
     ) -> Message | None: ...
 
+    async def get_range(
+        self, *, session_id: uuid.UUID, first_sequence_no: int, count: int
+    ) -> list[Message]: ...
+
     async def page_transcript(
         self, *, session_id: uuid.UUID, params: CursorParams
     ) -> tuple[list[Message], str | None]: ...
+
+
+# --------------------------------------------------------------- M4 analysis
+#
+# The value types below are what the analysis repositories and the analysis
+# service exchange. They live beside the protocols, not in the repository
+# modules, so a service can name them without importing an implementation.
+
+
+@dataclass(frozen=True, slots=True)
+class ModelIdentity:
+    """The natural key of a ``model_versions`` row."""
+
+    kind: ModelKind
+    provider: str
+    name: str
+    version: str
+
+
+@dataclass(frozen=True, slots=True)
+class ModelVersionIds:
+    """The three ``model_versions`` rows one prediction is bound to."""
+
+    distress: uuid.UUID
+    emotion: uuid.UUID
+    explainability: uuid.UUID
+
+
+@dataclass(frozen=True, slots=True)
+class SessionAnalysisProgress:
+    """How much of one conversation the current models have analysed."""
+
+    subject_messages: int
+    up_to_date: int
+    in_progress: int
+    awaiting: int
+    other_speakers: int
+
+
+class ModelVersionRepositoryProtocol(Protocol):
+    async def find(self, identities: Sequence[ModelIdentity]) -> list[ModelVersion]: ...
+
+    async def insert_missing(self, identities: Sequence[ModelIdentity]) -> None: ...
+
+    async def activate(self, entity: ModelVersion) -> ModelVersion: ...
+
+
+class PredictionRepositoryProtocol(Protocol):
+    async def get_detailed(self, prediction_id: uuid.UUID) -> Prediction | None: ...
+
+    async def get_live(
+        self, message_id: uuid.UUID, models: ModelVersionIds
+    ) -> Prediction | None: ...
+
+    async def history(
+        self, message_id: uuid.UUID, params: PageParams
+    ) -> tuple[list[Prediction], int]: ...
+
+    async def latest_for_messages(
+        self, message_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, Prediction]: ...
+
+    async def awaiting_analysis(
+        self,
+        session_id: uuid.UUID,
+        models: ModelVersionIds,
+        *,
+        stale_before: datetime,
+        limit: int,
+    ) -> list[Message]: ...
+
+    async def session_progress(
+        self, session_id: uuid.UUID, models: ModelVersionIds, *, stale_before: datetime
+    ) -> SessionAnalysisProgress: ...
+
+    async def try_add_pending(
+        self, message_id: uuid.UUID, models: ModelVersionIds
+    ) -> Prediction | None: ...
+
+    async def complete(
+        self,
+        prediction_id: uuid.UUID,
+        *,
+        result: AnalysisResult,
+        latency_ms: int,
+        raw_output: dict[str, Any],
+    ) -> Prediction | None: ...
+
+    async def fail(
+        self,
+        prediction_id: uuid.UUID,
+        *,
+        code: str,
+        message: str,
+        latency_ms: int | None,
+    ) -> Prediction | None: ...
+
+
+class PredictionReaderProtocol(Protocol):
+    """The one read the transcript needs, and nothing that writes."""
+
+    async def latest_for_messages(
+        self, message_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, Prediction]: ...

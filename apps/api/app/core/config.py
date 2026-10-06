@@ -39,7 +39,13 @@ def is_loopback(url: str) -> bool:
 
 
 Environment = Literal["local", "preview", "production"]
-AiProvider = Literal["mock", "mentalbert"]
+
+#: What an ``AI_PROVIDER`` value must look like. Deliberately a *shape*, not a
+#: list: which providers exist is decided by ``app/ai/registry.py``, and the
+#: application refuses to start if the configured one is not registered there.
+#: Enumerating them here as well would mean adding a provider touched a file
+#: outside ``app/ai/`` — the one thing the swap seam must never require (M4).
+AI_PROVIDER_PATTERN: Final[str] = r"^[a-z][a-z0-9_-]{0,31}$"
 StorageBackendName = Literal["local", "s3"]
 
 #: Shortest secret that makes a HS256 signature worth trusting.
@@ -97,7 +103,7 @@ class Settings(BaseSettings):
     LOGIN_LOCKOUT_MINUTES: int = Field(default=15, ge=1, le=1440)
 
     # --------------------------------------------------------------------- ai
-    AI_PROVIDER: AiProvider = "mock"
+    AI_PROVIDER: str = Field(default="mock", pattern=AI_PROVIDER_PATTERN)
     AI_MOCK_LATENCY_MS: int = Field(default=350, ge=0, le=10_000)
     AI_MOCK_FAILURE_RATE: float = Field(default=0.0, ge=0.0, le=1.0)
 

@@ -94,3 +94,32 @@ class PersonSort(StrEnum):
 class SortDirection(StrEnum):
     ASC = "asc"
     DESC = "desc"
+
+
+class ModelKind(StrEnum):
+    """Which of the three AI components a ``model_versions`` row describes.
+
+    A prediction is made by all three, and is bound to one row of each kind —
+    which is what lets a report say not only *that* a message was rated High,
+    but which classifier said so and which explainer chose the highlighted
+    words (ADR-009).
+    """
+
+    DISTRESS = "DISTRESS"
+    EMOTION = "EMOTION"
+    EXPLAINABILITY = "EXPLAINABILITY"
+
+
+class PredictionStatus(StrEnum):
+    """A prediction's lifecycle (ADR-003).
+
+    ``PENDING`` exists from the first commit, while inference is instant, so
+    that moving inference to a worker queue later changes no client. A
+    prediction moves out of ``PENDING`` exactly once, to one of the two terminal
+    states, and is never modified again (ADR-009) — the database enforces that
+    with a trigger, not only this comment.
+    """
+
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"

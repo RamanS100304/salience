@@ -55,6 +55,10 @@ class AuditAction:
     MESSAGE_UPDATED: Final = "message.update"
     MESSAGE_DELETED: Final = "message.delete"
 
+    # --- M4: analysis --------------------------------------------------------
+    MESSAGE_ANALYZED: Final = "message.analyze"
+    SESSION_ANALYZED: Final = "session.analyze"
+
 
 class AuditLog(UUIDPkMixin, Base):
     __tablename__ = "audit_logs"

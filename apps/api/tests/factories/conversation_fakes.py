@@ -244,7 +244,11 @@ class FakeMessageRepository:
         return entity
 
     async def add_all(self, messages: Sequence[Message]) -> list[Message]:
+        # One instant for the whole batch, as PostgreSQL gives every row of one
+        # transaction the same ``now()`` — the import replay check relies on it.
+        now = datetime.now(UTC)
         for message in messages:
+            message.created_at = message.created_at or now
             self.messages.append(_persist(message))
         return list(messages)
 
@@ -275,6 +279,20 @@ class FakeMessageRepository:
         return next(
             (m for m in self.messages if m.session_id == session_id and m.idempotency_key == key),
             None,
+        )
+
+    async def get_range(
+        self, *, session_id: uuid.UUID, first_sequence_no: int, count: int
+    ) -> list[Message]:
+        # Deleted rows included, like the real query.
+        return sorted(
+            (
+                m
+                for m in self.messages
+                if m.session_id == session_id
+                and first_sequence_no <= m.sequence_no < first_sequence_no + count
+            ),
+            key=lambda m: m.sequence_no,
         )
 
     async def page_transcript(

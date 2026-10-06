@@ -15,7 +15,9 @@ from app.api.v1.endpoints import (
     health,
     messages,
     meta,
+    models_info,
     persons,
+    predictions,
     users,
 )
 
@@ -39,9 +41,19 @@ api_router.include_router(persons.router)
 api_router.include_router(messages.transcript_router)
 api_router.include_router(conversation_sessions.router)
 api_router.include_router(messages.router)
-# M4  predictions
+
+# M4 — AI service layer
+#
+# ``…:analyze`` paths share their prefixes with the M3 routers above. A POST to
+# ``/sessions/{id}:analyze`` only partially matches the M3 ``/{session_id}``
+# routes (wrong method), so Starlette keeps looking and the precedence below is
+# not load-bearing — but it is stated rather than left to chance.
+api_router.include_router(predictions.session_router)
+api_router.include_router(predictions.message_router)
+api_router.include_router(models_info.router)
+
 # M5  notes, tags
 # M6  analytics
 # M7  reports
 # M8  search
-# M9  settings, models_info, audit
+# M9  settings, audit (and the model information page, on M4's /models)

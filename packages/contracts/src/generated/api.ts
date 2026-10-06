@@ -272,6 +272,46 @@ export interface paths {
         patch: operations["update_message_api_v1_messages__message_id__patch"];
         trace?: never;
     };
+    "/api/v1/messages/{message_id}/predictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prediction history
+         * @description Every analysis of one turn, newest first, across every model version — completed and failed alike. Predictions are never rewritten, so this is the full record of what each model said.
+         */
+        get: operations["list_predictions_api_v1_messages__message_id__predictions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/messages/{message_id}:analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyse a message
+         * @description Runs distress, emotion and explainability over one SUBJECT turn and records the result as an immutable prediction bound to the three model versions that produced it. If those models have already analysed the turn, the existing prediction is returned with 200 and nothing runs; a failed earlier attempt is retried. Allowed on a closed conversation — analysing does not change the transcript.
+         */
+        post: operations["analyse_message_api_v1_messages__message_id__analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta/vocabulary": {
         parameters: {
             query?: never;
@@ -284,6 +324,26 @@ export interface paths {
          * @description The complete, frozen set of risk levels, emotions, and explainability token types the platform can produce, with the ordinal risk encoding used by analytics and the valence grouping used by the design system.
          */
         get: operations["vocabulary_api_v1_meta_vocabulary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active models
+         * @description The three components the running configuration analyses with, by provider, name and version. Compare a prediction's `models` against these to tell whether it was made by the models running now.
+         */
+        get: operations["active_models_api_v1_models_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -422,7 +482,7 @@ export interface paths {
         };
         /**
          * Read a transcript
-         * @description Cursor-paginated in reading order. Cursors rather than page numbers because a conversation is append-only: offset pagination over a feed that grows while it is being read silently repeats or skips turns.
+         * @description Cursor-paginated in reading order, each turn with its most recent analysis. Cursors rather than page numbers because a conversation is append-only: offset pagination over a feed that grows while it is being read silently repeats or skips turns.
          */
         get: operations["list_messages_api_v1_sessions__session_id__messages_get"];
         put?: never;
@@ -448,9 +508,29 @@ export interface paths {
         put?: never;
         /**
          * Import a transcript
-         * @description Writes a whole conversation in one transaction — all of it or none of it. Parsing CSV, JSON or pasted text into this shape is the client's job; the API takes one well-defined structure rather than three.
+         * @description Writes a whole conversation in one transaction — all of it or none of it. Parsing CSV, JSON or pasted text into this shape is the client's job; the API takes one well-defined structure rather than three. Accepts an Idempotency-Key, so a chunk whose response was lost can be retried safely.
          */
         post: operations["import_messages_api_v1_sessions__session_id__messages_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}:analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-analyse a conversation
+         * @description Analyses up to `limit` SUBJECT turns that the current models have not, in reading order, and reports progress. Call again while `progress.awaiting` is above zero. Turns already analysed are skipped, so a repeated call is always safe. A provider failure on one turn is recorded and reported in `outcomes` without stopping the batch.
+         */
+        post: operations["analyse_session_api_v1_sessions__session_id__analyze_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -493,6 +573,23 @@ export interface components {
             detail: string;
         };
         /**
+         * ActiveModels
+         * @description What ``AI_PROVIDER`` currently serves.
+         *
+         *     Compare a prediction's ``models`` against this by name and version to tell
+         *     whether it was made by the models running now.
+         */
+        ActiveModels: {
+            distress: components["schemas"]["ModelComponent"];
+            emotion: components["schemas"]["ModelComponent"];
+            explainability: components["schemas"]["ModelComponent"];
+            /**
+             * Provider
+             * @example mock
+             */
+            provider: string;
+        };
+        /**
          * AgeBand
          * @description Coarse age grouping for a subject.
          *
@@ -504,6 +601,43 @@ export interface components {
          * @enum {string}
          */
         AgeBand: "UNDER_18" | "AGE_18_24" | "AGE_25_34" | "AGE_35_44" | "AGE_45_54" | "AGE_55_64" | "AGE_65_PLUS";
+        /**
+         * AnalysisResult
+         * @description The exact wire schema the frontend is built against.
+         *
+         *     ``explainability`` is in **reading order**: the first entry is the earliest
+         *     word in the message, and a word that occurs twice and matters twice appears
+         *     twice. That makes highlighting a single left-to-right scan — the *k*-th
+         *     entry for a word is the *k*-th whole-word occurrence of it in the text — and
+         *     it is enforced by the pipeline, so no provider can return an explanation the
+         *     interface cannot place.
+         */
+        AnalysisResult: {
+            /**
+             * Emotion Confidence
+             * @example 0.88
+             */
+            emotion_confidence: number;
+            /** Explainability */
+            explainability: components["schemas"]["ExplanationToken"][];
+            /**
+             * Primary Emotion
+             * @example Despair
+             * @enum {string}
+             */
+            primary_emotion: "Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy";
+            /**
+             * Risk Confidence
+             * @example 0.95
+             */
+            risk_confidence: number;
+            /**
+             * Risk Level
+             * @example High
+             * @enum {string}
+             */
+            risk_level: "High" | "Medium" | "Low";
+        };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Current Password */
@@ -665,10 +799,10 @@ export interface components {
              */
             next_cursor?: string | null;
         };
-        /** CursorPage[MessageRead] */
-        CursorPage_MessageRead_: {
+        /** CursorPage[TranscriptMessage] */
+        CursorPage_TranscriptMessage_: {
             /** Items */
-            items: components["schemas"]["MessageRead"][];
+            items: components["schemas"]["TranscriptMessage"][];
             meta: components["schemas"]["CursorMeta"];
         };
         /**
@@ -688,6 +822,36 @@ export interface components {
              * @description Machine-readable validation rule name
              */
             type?: string | null;
+        };
+        /**
+         * ExplanationToken
+         * @description One word and how much it pushed the prediction.
+         *
+         *     **Sign convention.** ``weight`` is an attribution towards *risk*, in
+         *     ``[-1, 1]``: a ``risk_driver`` is positive, a ``protective`` factor is
+         *     negative (it pulled the risk down), and an ``emotion_driver`` is positive
+         *     support for the predicted emotion. This is the sign Captum's integrated
+         *     gradients already produce for a target class, so the Semester-2 explainer
+         *     needs no re-interpretation. The interface maps ``|weight|`` to highlight
+         *     strength and ``type`` to hue.
+         */
+        ExplanationToken: {
+            /**
+             * Type
+             * @example risk_driver
+             * @enum {string}
+             */
+            type: "risk_driver" | "protective" | "emotion_driver";
+            /**
+             * Weight
+             * @example 0.85
+             */
+            weight: number;
+            /**
+             * Word
+             * @example trapped
+             */
+            word: string;
         };
         /** ForgotPasswordRequest */
         ForgotPasswordRequest: {
@@ -766,6 +930,27 @@ export interface components {
             all_sessions: boolean;
             /** Refresh Token */
             refresh_token?: string | null;
+        };
+        /**
+         * MessageAnalysisOutcome
+         * @description What happened to one turn during a conversation re-analysis.
+         */
+        MessageAnalysisOutcome: {
+            /** Error Code */
+            error_code?: string | null;
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            /**
+             * Prediction Id
+             * Format: uuid
+             */
+            prediction_id: string;
+            /** Sequence No */
+            sequence_no: number;
+            status: components["schemas"]["PredictionStatus"];
         };
         /**
          * MessageBulkCreate
@@ -860,6 +1045,73 @@ export interface components {
             speaker?: components["schemas"]["Speaker"] | null;
         };
         /**
+         * ModelComponent
+         * @description One component of the running pipeline.
+         */
+        ModelComponent: {
+            kind: components["schemas"]["ModelKind"];
+            /**
+             * Model Version Id
+             * @description Its model_versions row, or null if it has not analysed anything yet
+             */
+            model_version_id: string | null;
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * ModelKind
+         * @description Which of the three AI components a ``model_versions`` row describes.
+         *
+         *     A prediction is made by all three, and is bound to one row of each kind —
+         *     which is what lets a report say not only *that* a message was rated High,
+         *     but which classifier said so and which explainer chose the highlighted
+         *     words (ADR-009).
+         * @enum {string}
+         */
+        ModelKind: "DISTRESS" | "EMOTION" | "EXPLAINABILITY";
+        /**
+         * ModelVersionRead
+         * @description One component that produced a prediction (ADR-009).
+         */
+        ModelVersionRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Is Active
+             * @description Whether the running configuration serves it
+             */
+            is_active: boolean;
+            kind: components["schemas"]["ModelKind"];
+            /**
+             * Metrics
+             * @description Evaluation results; empty until there are any
+             */
+            metrics: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /**
+             * Provider
+             * @description The AI_PROVIDER it was registered under
+             */
+            provider: string;
+            /** Version */
+            version: string;
+        };
+        /**
          * PageMeta
          * @description Offset pagination response metadata.
          */
@@ -899,6 +1151,12 @@ export interface components {
         Page_PersonRead_: {
             /** Items */
             items: components["schemas"]["PersonRead"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        /** Page[PredictionRead] */
+        Page_PredictionRead_: {
+            /** Items */
+            items: components["schemas"]["PredictionRead"][];
             meta: components["schemas"]["PageMeta"];
         };
         /** Page[UserPublic] */
@@ -1009,6 +1267,77 @@ export interface components {
             /** Description */
             description?: string | null;
         };
+        /**
+         * PredictionError
+         * @description Why an analysis failed. Present only on a FAILED prediction.
+         */
+        PredictionError: {
+            /**
+             * Code
+             * @example INFERENCE_FAILED
+             */
+            code: string;
+            /**
+             * Message
+             * @example emotion stage failed: RuntimeError: CUDA out of memory
+             */
+            message: string;
+        };
+        /**
+         * PredictionModels
+         * @description The three components behind one prediction.
+         */
+        PredictionModels: {
+            distress: components["schemas"]["ModelVersionRead"];
+            emotion: components["schemas"]["ModelVersionRead"];
+            explainability: components["schemas"]["ModelVersionRead"];
+        };
+        /**
+         * PredictionRead
+         * @description One analysis of one message — immutable once it leaves PENDING.
+         */
+        PredictionRead: {
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** @description Present exactly when status is FAILED. */
+            error: components["schemas"]["PredictionError"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Latency Ms
+             * @description Inference time; null while PENDING
+             */
+            latency_ms: number | null;
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            models: components["schemas"]["PredictionModels"];
+            /** @description The frozen AI contract. Present exactly when status is COMPLETED. */
+            result: components["schemas"]["AnalysisResult"] | null;
+            status: components["schemas"]["PredictionStatus"];
+        };
+        /**
+         * PredictionStatus
+         * @description A prediction's lifecycle (ADR-003).
+         *
+         *     ``PENDING`` exists from the first commit, while inference is instant, so
+         *     that moving inference to a worker queue later changes no client. A
+         *     prediction moves out of ``PENDING`` exactly once, to one of the two terminal
+         *     states, and is never modified again (ADR-009) — the database enforces that
+         *     with a trigger, not only this comment.
+         * @enum {string}
+         */
+        PredictionStatus: "PENDING" | "COMPLETED" | "FAILED";
         /**
          * ProblemDetail
          * @description RFC 9457 Problem Details — the only error shape this API returns.
@@ -1133,6 +1462,62 @@ export interface components {
          */
         Role: "ADMIN" | "RESEARCHER" | "REVIEWER";
         /**
+         * SessionAnalysisProgressRead
+         * @description Where a conversation stands against the current models.
+         */
+        SessionAnalysisProgressRead: {
+            /**
+             * Awaiting
+             * @description Turns still to analyse, including failed ones
+             */
+            awaiting: number;
+            /**
+             * In Progress
+             * @description Turns another request is analysing right now
+             */
+            in_progress: number;
+            /**
+             * Other Speakers
+             * @description COUNSELOR and SYSTEM turns, never analysed
+             */
+            other_speakers: number;
+            /**
+             * Subject Messages
+             * @description Live SUBJECT turns — the analysable ones
+             */
+            subject_messages: number;
+            /**
+             * Up To Date
+             * @description Turns with a completed prediction from these models
+             */
+            up_to_date: number;
+        };
+        /**
+         * SessionAnalysisResult
+         * @description One bounded batch of a conversation re-analysis.
+         *
+         *     Call again while ``progress.awaiting`` is above zero. Each call analyses at
+         *     most ``limit`` turns, so no single request grows with the length of the
+         *     transcript; turns already analysed by the current models are skipped, so
+         *     repeating a call is always safe.
+         */
+        SessionAnalysisResult: {
+            /** Attempted */
+            attempted: number;
+            /** Completed */
+            completed: number;
+            /** Failed */
+            failed: number;
+            /** Outcomes */
+            outcomes: components["schemas"]["MessageAnalysisOutcome"][];
+            progress: components["schemas"]["SessionAnalysisProgressRead"];
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+        };
+        /**
          * SessionChannel
          * @description How a conversation reached the platform.
          * @enum {string}
@@ -1225,6 +1610,47 @@ export interface components {
             token_type: string;
         };
         /**
+         * TranscriptMessage
+         * @description A turn as the transcript returns it: the message and its latest analysis.
+         */
+        TranscriptMessage: {
+            /** @description The most recent analysis of this turn, whatever its status — so a failed retry is shown as failed rather than hidden behind an older success. Null if it has never been analysed, which is always the case for COUNSELOR and SYSTEM turns. Earlier analyses are at GET /messages/{id}/predictions. */
+            analysis?: components["schemas"]["PredictionRead"] | null;
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /**
+             * Sequence No
+             * @description 1-based position in the transcript
+             */
+            sequence_no: number;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            speaker: components["schemas"]["Speaker"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
          * UserPublic
          * @description A user as seen by anyone permitted to see them.
          */
@@ -1307,34 +1733,46 @@ export interface components {
     pathItems: never;
 }
 export type SchemaAcceptedResponse = components['schemas']['AcceptedResponse'];
+export type SchemaActiveModels = components['schemas']['ActiveModels'];
 export type SchemaAgeBand = components['schemas']['AgeBand'];
+export type SchemaAnalysisResult = components['schemas']['AnalysisResult'];
 export type SchemaChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type SchemaConversationSessionCreate = components['schemas']['ConversationSessionCreate'];
 export type SchemaConversationSessionRead = components['schemas']['ConversationSessionRead'];
 export type SchemaConversationSessionUpdate = components['schemas']['ConversationSessionUpdate'];
 export type SchemaCurrentUser = components['schemas']['CurrentUser'];
 export type SchemaCursorMeta = components['schemas']['CursorMeta'];
-export type SchemaCursorPageMessageRead = components['schemas']['CursorPage_MessageRead_'];
+export type SchemaCursorPageTranscriptMessage = components['schemas']['CursorPage_TranscriptMessage_'];
 export type SchemaErrorDetail = components['schemas']['ErrorDetail'];
+export type SchemaExplanationToken = components['schemas']['ExplanationToken'];
 export type SchemaForgotPasswordRequest = components['schemas']['ForgotPasswordRequest'];
 export type SchemaHealthResponse = components['schemas']['HealthResponse'];
 export type SchemaLoginRequest = components['schemas']['LoginRequest'];
 export type SchemaLoginResponse = components['schemas']['LoginResponse'];
 export type SchemaLogoutRequest = components['schemas']['LogoutRequest'];
+export type SchemaMessageAnalysisOutcome = components['schemas']['MessageAnalysisOutcome'];
 export type SchemaMessageBulkCreate = components['schemas']['MessageBulkCreate'];
 export type SchemaMessageBulkResult = components['schemas']['MessageBulkResult'];
 export type SchemaMessageCreate = components['schemas']['MessageCreate'];
 export type SchemaMessageRead = components['schemas']['MessageRead'];
 export type SchemaMessageUpdate = components['schemas']['MessageUpdate'];
+export type SchemaModelComponent = components['schemas']['ModelComponent'];
+export type SchemaModelKind = components['schemas']['ModelKind'];
+export type SchemaModelVersionRead = components['schemas']['ModelVersionRead'];
 export type SchemaPageMeta = components['schemas']['PageMeta'];
 export type SchemaPageConversationSessionRead = components['schemas']['Page_ConversationSessionRead_'];
 export type SchemaPagePersonRead = components['schemas']['Page_PersonRead_'];
+export type SchemaPagePredictionRead = components['schemas']['Page_PredictionRead_'];
 export type SchemaPageUserPublic = components['schemas']['Page_UserPublic_'];
 export type SchemaPermission = components['schemas']['Permission'];
 export type SchemaPersonCreate = components['schemas']['PersonCreate'];
 export type SchemaPersonRead = components['schemas']['PersonRead'];
 export type SchemaPersonSort = components['schemas']['PersonSort'];
 export type SchemaPersonUpdate = components['schemas']['PersonUpdate'];
+export type SchemaPredictionError = components['schemas']['PredictionError'];
+export type SchemaPredictionModels = components['schemas']['PredictionModels'];
+export type SchemaPredictionRead = components['schemas']['PredictionRead'];
+export type SchemaPredictionStatus = components['schemas']['PredictionStatus'];
 export type SchemaProblemDetail = components['schemas']['ProblemDetail'];
 export type SchemaReadinessCheck = components['schemas']['ReadinessCheck'];
 export type SchemaReadinessResponse = components['schemas']['ReadinessResponse'];
@@ -1342,6 +1780,8 @@ export type SchemaRefreshRequest = components['schemas']['RefreshRequest'];
 export type SchemaRegisterRequest = components['schemas']['RegisterRequest'];
 export type SchemaResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
 export type SchemaRole = components['schemas']['Role'];
+export type SchemaSessionAnalysisProgressRead = components['schemas']['SessionAnalysisProgressRead'];
+export type SchemaSessionAnalysisResult = components['schemas']['SessionAnalysisResult'];
 export type SchemaSessionChannel = components['schemas']['SessionChannel'];
 export type SchemaSessionSort = components['schemas']['SessionSort'];
 export type SchemaSessionStatus = components['schemas']['SessionStatus'];
@@ -1349,6 +1789,7 @@ export type SchemaSessionSummary = components['schemas']['SessionSummary'];
 export type SchemaSortDirection = components['schemas']['SortDirection'];
 export type SchemaSpeaker = components['schemas']['Speaker'];
 export type SchemaTokenPair = components['schemas']['TokenPair'];
+export type SchemaTranscriptMessage = components['schemas']['TranscriptMessage'];
 export type SchemaUserPublic = components['schemas']['UserPublic'];
 export type SchemaUserSettingsRead = components['schemas']['UserSettingsRead'];
 export type SchemaVocabularyResponse = components['schemas']['VocabularyResponse'];
@@ -2089,6 +2530,163 @@ export interface operations {
             };
         };
     };
+    list_predictions_api_v1_messages__message_id__predictions_get: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number */
+                page?: number;
+                /** @description Items per page */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PredictionRead_"];
+                };
+            };
+            /** @description No such message, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    analyse_message_api_v1_messages__message_id__analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current models had already analysed this turn; nothing was run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionRead"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionRead"];
+                };
+            };
+            /** @description NOT_RESOURCE_OWNER or PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such message, or not yours to read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description ANALYSIS_IN_PROGRESS or ANALYSIS_ABANDONED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description MESSAGE_NOT_ANALYSABLE — not a SUBJECT turn */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description AI_PROVIDER_ERROR — the attempt is recorded as a FAILED prediction */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     vocabulary_api_v1_meta_vocabulary_get: {
         parameters: {
             query?: never;
@@ -2105,6 +2703,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VocabularyResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    active_models_api_v1_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveModels"];
                 };
             };
             /** @description Validation failed */
@@ -2729,7 +3374,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CursorPage_MessageRead_"];
+                    "application/json": components["schemas"]["CursorPage_TranscriptMessage_"];
                 };
             };
             /** @description Validation failed */
@@ -2829,7 +3474,10 @@ export interface operations {
     import_messages_api_v1_sessions__session_id__messages_bulk_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional retry token for this import, unique within the conversation. Repeating the same import with the same key returns the range the first request created, with status 200 instead of 201, rather than importing it twice. Reusing a key for a different import is refused with 409 IDEMPOTENCY_KEY_REUSED. Mint one per chunk, once, before the first attempt. */
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 session_id: string;
             };
@@ -2841,6 +3489,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The key was replayed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBulkResult"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {
@@ -2848,6 +3505,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageBulkResult"];
+                };
+            };
+            /** @description SESSION_CLOSED, or IDEMPOTENCY_KEY_REUSED for a different import */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Validation failed */
@@ -2861,6 +3527,94 @@ export interface operations {
             };
             /** @description Internal server error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    analyse_session_api_v1_sessions__session_id__analyze_post: {
+        parameters: {
+            query?: {
+                /** @description Most turns to analyse in this request */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionAnalysisResult"];
+                };
+            };
+            /** @description NOT_RESOURCE_OWNER or PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No such message, or not yours to read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description ANALYSIS_IN_PROGRESS or ANALYSIS_ABANDONED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description AI_PROVIDER_ERROR — the attempt is recorded as a FAILED prediction */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

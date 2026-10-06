@@ -18,6 +18,11 @@ sessions never contend.
 
 ``Idempotency-Key`` is checked *inside* that lock for the same reason — a
 duplicate check that races the insert it is protecting is not a check.
+
+**M4 additions.** The transcript now carries each turn's latest analysis, read
+through ``PredictionReaderProtocol`` — one extra query per slice, not one per
+message. And ``bulk_append`` accepts an ``Idempotency-Key``, closing the gap
+M3b found: an import chunk whose response was lost can now be retried.
 """
 
 from __future__ import annotations
@@ -27,7 +32,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from app.core.context import RequestContext
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
 from app.core.pagination import CursorPage, CursorParams
 from app.models.audit_log import AuditAction
 from app.models.message import Message
@@ -35,8 +40,10 @@ from app.models.user import User
 from app.repositories.protocols import (
     ConversationSessionRepositoryProtocol,
     MessageRepositoryProtocol,
+    PredictionReaderProtocol,
 )
 from app.repositories.unit_of_work import UnitOfWork
+from app.schemas.analysis import PredictionRead, TranscriptMessage
 from app.schemas.message import (
     MessageBulkCreate,
     MessageBulkResult,
@@ -61,6 +68,18 @@ class AppendResult:
     replayed: bool
 
 
+@dataclass(frozen=True, slots=True)
+class BulkAppendResult:
+    """An import — or the replay of one.
+
+    ``replayed`` lets the endpoint answer 200 rather than 201 when the
+    ``Idempotency-Key`` had already been spent on this exact import.
+    """
+
+    result: MessageBulkResult
+    replayed: bool
+
+
 class MessageService:
     def __init__(
         self,
@@ -69,32 +88,45 @@ class MessageService:
         session_service: SessionService,
         audit: AuditService,
         uow: UnitOfWork,
+        *,
+        predictions: PredictionReaderProtocol,
     ) -> None:
         self._messages = messages
         self._sessions = sessions
         self._session_service = session_service
         self._audit = audit
         self._uow = uow
+        self._predictions = predictions
 
     # --------------------------------------------------------------- reads --
     async def list_transcript(
         self, session_id: uuid.UUID, actor: User, params: CursorParams
-    ) -> CursorPage[MessageRead]:
-        """The transcript in reading order, cursor-paginated.
+    ) -> CursorPage[TranscriptMessage]:
+        """The transcript in reading order, cursor-paginated, with each turn's analysis.
 
         Authorization happens once, on the parent session, rather than per row.
         Every message in a session shares that session's subject, so a per-row
         check would be the same decision fifty times and would force a join to
         ``persons`` onto the hottest read in the product.
+
+        The analyses are fetched for the whole slice in one query (M4). A turn's
+        analysis is visible to exactly whoever may read the turn, because it is
+        authorized by the same check.
         """
         await self._session_service.get_entity(session_id, actor)
         rows, next_cursor = await self._messages.page_transcript(
             session_id=session_id, params=params
         )
-        return CursorPage[MessageRead].build(
-            items=[MessageRead.model_validate(row) for row in rows],
-            limit=params.limit,
-            next_cursor=next_cursor,
+        latest = await self._predictions.latest_for_messages([row.id for row in rows])
+        items = []
+        for row in rows:
+            prediction = latest.get(row.id)
+            item = TranscriptMessage.model_validate(row)
+            if prediction is not None:
+                item.analysis = PredictionRead.from_entity(prediction)
+            items.append(item)
+        return CursorPage[TranscriptMessage].build(
+            items=items, limit=params.limit, next_cursor=next_cursor
         )
 
     async def get(self, message_id: uuid.UUID, actor: User) -> MessageRead:
@@ -155,18 +187,39 @@ class MessageService:
         data: MessageBulkCreate,
         actor: User,
         context: RequestContext,
-    ) -> MessageBulkResult:
+        *,
+        idempotency_key: str | None = None,
+    ) -> BulkAppendResult:
         """Import a whole transcript under one lock, in one transaction.
 
         All or nothing. A partially imported conversation is worse than a failed
         import: it looks complete, and nothing in the interface distinguishes a
         transcript that ends at message 40 because it was 40 turns long from one
         that ends there because the import died.
+
+        **Idempotency (ADR-027, extended to imports by ADR-040).** The key is
+        stored on the batch's first message, under the same partial unique index
+        as a single append's, and checked inside the lock. A replay is verified
+        against the turns the key created — same count, same speakers, same
+        text, same timestamps where the request gave them — and answered with
+        the original range. A key reused for a *different* import is refused
+        with 409 rather than answered with someone else's result, because a
+        client that reuses a key by mistake must find out, not be told its new
+        transcript was saved when it was not.
         """
         session = await self._session_service.get_entity(session_id, actor)
         await self._session_service.assert_appendable(session, actor)
 
         await self._sessions.lock(session.id)
+
+        if idempotency_key is not None:
+            first = await self._messages.get_by_idempotency_key(
+                session_id=session.id, key=idempotency_key
+            )
+            if first is not None:
+                return BulkAppendResult(
+                    result=await self._replay_import(first, data), replayed=True
+                )
 
         start = await self._messages.max_sequence_no(session.id) + 1
         now = datetime.now(UTC)
@@ -177,6 +230,7 @@ class MessageService:
                 speaker=item.speaker,
                 content=item.content,
                 sent_at=item.sent_at or now,
+                idempotency_key=idempotency_key if offset == 0 else None,
             )
             for offset, item in enumerate(data.messages)
         ]
@@ -194,11 +248,14 @@ class MessageService:
         await self._uow.commit()
 
         live = await self._messages.count_live(session.id)
-        return MessageBulkResult(
-            created=len(rows),
-            first_sequence_no=start,
-            last_sequence_no=start + len(rows) - 1,
-            message_count=live,
+        return BulkAppendResult(
+            result=MessageBulkResult(
+                created=len(rows),
+                first_sequence_no=start,
+                last_sequence_no=start + len(rows) - 1,
+                message_count=live,
+            ),
+            replayed=False,
         )
 
     async def update(
@@ -264,6 +321,39 @@ class MessageService:
         await self._uow.commit()
 
     # ----------------------------------------------------------- internals --
+    async def _replay_import(self, first: Message, data: MessageBulkCreate) -> MessageBulkResult:
+        """Answer a replayed import with the range the original request created.
+
+        The original import's extent is recovered from ``created_at``: every row
+        one import writes shares it, because the column defaults to ``now()``
+        and PostgreSQL's ``now()`` is the start time of the *transaction*, not of
+        the statement. One row beyond the request's length is read, so a replay
+        that is a prefix of a longer import is caught as well as one that runs
+        past the end of a shorter one.
+
+        ``message_count`` is the conversation's count *now*, not at the time of
+        the original request — it is the number a client refreshing its header
+        wants, and the original is not recoverable without storing responses.
+        """
+        following = await self._messages.get_range(
+            session_id=first.session_id,
+            first_sequence_no=first.sequence_no,
+            count=len(data.messages) + 1,
+        )
+        stored = [row for row in following if row.created_at == first.created_at]
+        if not _is_same_import(stored, data):
+            raise ConflictError(
+                "This Idempotency-Key was already used for a different import in this "
+                "conversation. Use a new key for a new import.",
+                code="IDEMPOTENCY_KEY_REUSED",
+            )
+        return MessageBulkResult(
+            created=len(stored),
+            first_sequence_no=first.sequence_no,
+            last_sequence_no=first.sequence_no + len(stored) - 1,
+            message_count=await self._messages.count_live(first.session_id),
+        )
+
     async def _get_entity(self, message_id: uuid.UUID, actor: User) -> Message:
         """Resolve a message the caller may read.
 
@@ -277,3 +367,19 @@ class MessageService:
             raise NotFoundError.for_entity("Message", message_id)
         await self._session_service.get_entity(message.session_id, actor)
         return message
+
+
+def _is_same_import(stored: list[Message], requested: MessageBulkCreate) -> bool:
+    """Whether ``stored`` is what ``requested`` would have created.
+
+    A ``sent_at`` the request left out was filled with the time of the original
+    import, so only timestamps the request actually carries are compared.
+    """
+    if len(stored) != len(requested.messages):
+        return False
+    for row, item in zip(stored, requested.messages, strict=True):
+        if row.speaker != item.speaker or row.content != item.content:
+            return False
+        if item.sent_at is not None and row.sent_at != item.sent_at:
+            return False
+    return True

@@ -102,5 +102,38 @@ export type PersonPage = Schemas['Page_PersonRead_'];
 export type ConversationSessionPage = Schemas['Page_ConversationSessionRead_'];
 export type UserPage = Schemas['Page_UserPublic_'];
 
-/** A transcript slice. Cursor-paginated, because a conversation is append-only. */
-export type TranscriptPage = Schemas['CursorPage_MessageRead_'];
+/**
+ * A transcript slice. Cursor-paginated, because a conversation is append-only.
+ *
+ * Since M4 each item is a `TranscriptMessage` — a `Message` plus its latest
+ * `analysis` — so a `Message` is still assignable to an item, and code written
+ * against M3b's shape compiles unchanged.
+ */
+export type TranscriptPage = Schemas['CursorPage_TranscriptMessage_'];
+
+// -------------------------------------------------------- M4: the AI contract
+//
+// `AnalysisResult` is the frozen JSON from the project brief — the shape every
+// provider, mock or MentalBERT, returns. It arrives nested under
+// `Prediction.result`, with the prediction's lifecycle beside it rather than
+// inside it, so the contract reaches the interface exactly as specified.
+
+export type AnalysisResult = Schemas['AnalysisResult'];
+export type ExplanationToken = Schemas['ExplanationToken'];
+
+export type PredictionStatus = Schemas['PredictionStatus'];
+export type Prediction = Schemas['PredictionRead'];
+export type PredictionError = Schemas['PredictionError'];
+export type PredictionModels = Schemas['PredictionModels'];
+export type PredictionPage = Schemas['Page_PredictionRead_'];
+
+export type ModelKind = Schemas['ModelKind'];
+export type ModelVersion = Schemas['ModelVersionRead'];
+export type ModelComponent = Schemas['ModelComponent'];
+export type ActiveModels = Schemas['ActiveModels'];
+
+export type TranscriptMessage = Schemas['TranscriptMessage'];
+
+export type SessionAnalysisResult = Schemas['SessionAnalysisResult'];
+export type SessionAnalysisProgress = Schemas['SessionAnalysisProgressRead'];
+export type MessageAnalysisOutcome = Schemas['MessageAnalysisOutcome'];

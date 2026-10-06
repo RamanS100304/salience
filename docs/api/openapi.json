@@ -15,6 +15,35 @@
         "title": "AcceptedResponse",
         "type": "object"
       },
+      "ActiveModels": {
+        "description": "What ``AI_PROVIDER`` currently serves.\n\nCompare a prediction's ``models`` against this by name and version to tell\nwhether it was made by the models running now.",
+        "properties": {
+          "distress": {
+            "$ref": "#/components/schemas/ModelComponent"
+          },
+          "emotion": {
+            "$ref": "#/components/schemas/ModelComponent"
+          },
+          "explainability": {
+            "$ref": "#/components/schemas/ModelComponent"
+          },
+          "provider": {
+            "examples": [
+              "mock"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "distress",
+          "emotion",
+          "explainability"
+        ],
+        "title": "ActiveModels",
+        "type": "object"
+      },
       "AgeBand": {
         "description": "Coarse age grouping for a subject.\n\nDeliberately banded rather than a date of birth. ADR-008 makes subjects\npseudonymous by schema, and an exact age is re-identifying in a small\ncohort while a band is not. Nullable on the model: absent means \"not\nrecorded\", so there is no separate ``UNKNOWN`` member competing with NULL to\nmean the same thing.",
         "enum": [
@@ -28,6 +57,76 @@
         ],
         "title": "AgeBand",
         "type": "string"
+      },
+      "AnalysisResult": {
+        "additionalProperties": false,
+        "description": "The exact wire schema the frontend is built against.\n\n``explainability`` is in **reading order**: the first entry is the earliest\nword in the message, and a word that occurs twice and matters twice appears\ntwice. That makes highlighting a single left-to-right scan \u2014 the *k*-th\nentry for a word is the *k*-th whole-word occurrence of it in the text \u2014 and\nit is enforced by the pipeline, so no provider can return an explanation the\ninterface cannot place.",
+        "properties": {
+          "emotion_confidence": {
+            "examples": [
+              0.88
+            ],
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Emotion Confidence",
+            "type": "number"
+          },
+          "explainability": {
+            "items": {
+              "$ref": "#/components/schemas/ExplanationToken"
+            },
+            "maxItems": 512,
+            "title": "Explainability",
+            "type": "array"
+          },
+          "primary_emotion": {
+            "enum": [
+              "Despair",
+              "Anxiety",
+              "Anger",
+              "Sadness",
+              "Fear",
+              "Hope",
+              "Neutral",
+              "Joy"
+            ],
+            "examples": [
+              "Despair"
+            ],
+            "title": "Primary Emotion",
+            "type": "string"
+          },
+          "risk_confidence": {
+            "examples": [
+              0.95
+            ],
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Risk Confidence",
+            "type": "number"
+          },
+          "risk_level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "examples": [
+              "High"
+            ],
+            "title": "Risk Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "risk_level",
+          "risk_confidence",
+          "primary_emotion",
+          "emotion_confidence",
+          "explainability"
+        ],
+        "title": "AnalysisResult",
+        "type": "object"
       },
       "ChangePasswordRequest": {
         "properties": {
@@ -404,11 +503,11 @@
         "title": "CursorMeta",
         "type": "object"
       },
-      "CursorPage_MessageRead_": {
+      "CursorPage_TranscriptMessage_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/MessageRead"
+              "$ref": "#/components/schemas/TranscriptMessage"
             },
             "title": "Items",
             "type": "array"
@@ -421,7 +520,7 @@
           "items",
           "meta"
         ],
-        "title": "CursorPage[MessageRead]",
+        "title": "CursorPage[TranscriptMessage]",
         "type": "object"
       },
       "ErrorDetail": {
@@ -454,6 +553,49 @@
           "message"
         ],
         "title": "ErrorDetail",
+        "type": "object"
+      },
+      "ExplanationToken": {
+        "additionalProperties": false,
+        "description": "One word and how much it pushed the prediction.\n\n**Sign convention.** ``weight`` is an attribution towards *risk*, in\n``[-1, 1]``: a ``risk_driver`` is positive, a ``protective`` factor is\nnegative (it pulled the risk down), and an ``emotion_driver`` is positive\nsupport for the predicted emotion. This is the sign Captum's integrated\ngradients already produce for a target class, so the Semester-2 explainer\nneeds no re-interpretation. The interface maps ``|weight|`` to highlight\nstrength and ``type`` to hue.",
+        "properties": {
+          "type": {
+            "enum": [
+              "risk_driver",
+              "protective",
+              "emotion_driver"
+            ],
+            "examples": [
+              "risk_driver"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "weight": {
+            "examples": [
+              0.85
+            ],
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Weight",
+            "type": "number"
+          },
+          "word": {
+            "examples": [
+              "trapped"
+            ],
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "weight",
+          "type"
+        ],
+        "title": "ExplanationToken",
         "type": "object"
       },
       "ForgotPasswordRequest": {
@@ -580,6 +722,48 @@
           }
         },
         "title": "LogoutRequest",
+        "type": "object"
+      },
+      "MessageAnalysisOutcome": {
+        "description": "What happened to one turn during a conversation re-analysis.",
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "prediction_id": {
+            "format": "uuid",
+            "title": "Prediction Id",
+            "type": "string"
+          },
+          "sequence_no": {
+            "minimum": 1.0,
+            "title": "Sequence No",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PredictionStatus"
+          }
+        },
+        "required": [
+          "message_id",
+          "sequence_no",
+          "prediction_id",
+          "status"
+        ],
+        "title": "MessageAnalysisOutcome",
         "type": "object"
       },
       "MessageBulkCreate": {
@@ -767,6 +951,112 @@
         "title": "MessageUpdate",
         "type": "object"
       },
+      "ModelComponent": {
+        "description": "One component of the running pipeline.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ModelKind"
+          },
+          "model_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its model_versions row, or null if it has not analysed anything yet",
+            "title": "Model Version Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "provider",
+          "name",
+          "version",
+          "model_version_id"
+        ],
+        "title": "ModelComponent",
+        "type": "object"
+      },
+      "ModelKind": {
+        "description": "Which of the three AI components a ``model_versions`` row describes.\n\nA prediction is made by all three, and is bound to one row of each kind \u2014\nwhich is what lets a report say not only *that* a message was rated High,\nbut which classifier said so and which explainer chose the highlighted\nwords (ADR-009).",
+        "enum": [
+          "DISTRESS",
+          "EMOTION",
+          "EXPLAINABILITY"
+        ],
+        "title": "ModelKind",
+        "type": "string"
+      },
+      "ModelVersionRead": {
+        "description": "One component that produced a prediction (ADR-009).",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "description": "Whether the running configuration serves it",
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ModelKind"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "description": "Evaluation results; empty until there are any",
+            "title": "Metrics",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "provider": {
+            "description": "The AI_PROVIDER it was registered under",
+            "title": "Provider",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "provider",
+          "name",
+          "version",
+          "is_active",
+          "metrics",
+          "created_at"
+        ],
+        "title": "ModelVersionRead",
+        "type": "object"
+      },
       "PageMeta": {
         "description": "Offset pagination response metadata.",
         "properties": {
@@ -852,6 +1142,26 @@
           "meta"
         ],
         "title": "Page[PersonRead]",
+        "type": "object"
+      },
+      "Page_PredictionRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PredictionRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
+        ],
+        "title": "Page[PredictionRead]",
         "type": "object"
       },
       "Page_UserPublic_": {
@@ -1089,6 +1399,147 @@
         "title": "PersonUpdate",
         "type": "object"
       },
+      "PredictionError": {
+        "description": "Why an analysis failed. Present only on a FAILED prediction.",
+        "properties": {
+          "code": {
+            "examples": [
+              "INFERENCE_FAILED"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "examples": [
+              "emotion stage failed: RuntimeError: CUDA out of memory"
+            ],
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "PredictionError",
+        "type": "object"
+      },
+      "PredictionModels": {
+        "description": "The three components behind one prediction.",
+        "properties": {
+          "distress": {
+            "$ref": "#/components/schemas/ModelVersionRead"
+          },
+          "emotion": {
+            "$ref": "#/components/schemas/ModelVersionRead"
+          },
+          "explainability": {
+            "$ref": "#/components/schemas/ModelVersionRead"
+          }
+        },
+        "required": [
+          "distress",
+          "emotion",
+          "explainability"
+        ],
+        "title": "PredictionModels",
+        "type": "object"
+      },
+      "PredictionRead": {
+        "description": "One analysis of one message \u2014 immutable once it leaves PENDING.",
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PredictionError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present exactly when status is FAILED."
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inference time; null while PENDING",
+            "title": "Latency Ms"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "models": {
+            "$ref": "#/components/schemas/PredictionModels"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The frozen AI contract. Present exactly when status is COMPLETED."
+          },
+          "status": {
+            "$ref": "#/components/schemas/PredictionStatus"
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "status",
+          "result",
+          "error",
+          "models",
+          "latency_ms",
+          "created_at",
+          "completed_at"
+        ],
+        "title": "PredictionRead",
+        "type": "object"
+      },
+      "PredictionStatus": {
+        "description": "A prediction's lifecycle (ADR-003).\n\n``PENDING`` exists from the first commit, while inference is instant, so\nthat moving inference to a worker queue later changes no client. A\nprediction moves out of ``PENDING`` exactly once, to one of the two terminal\nstates, and is never modified again (ADR-009) \u2014 the database enforces that\nwith a trigger, not only this comment.",
+        "enum": [
+          "PENDING",
+          "COMPLETED",
+          "FAILED"
+        ],
+        "title": "PredictionStatus",
+        "type": "string"
+      },
       "ProblemDetail": {
         "description": "RFC 9457 Problem Details \u2014 the only error shape this API returns.",
         "example": {
@@ -1309,6 +1760,95 @@
         "title": "Role",
         "type": "string"
       },
+      "SessionAnalysisProgressRead": {
+        "description": "Where a conversation stands against the current models.",
+        "properties": {
+          "awaiting": {
+            "description": "Turns still to analyse, including failed ones",
+            "minimum": 0.0,
+            "title": "Awaiting",
+            "type": "integer"
+          },
+          "in_progress": {
+            "description": "Turns another request is analysing right now",
+            "minimum": 0.0,
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "other_speakers": {
+            "description": "COUNSELOR and SYSTEM turns, never analysed",
+            "minimum": 0.0,
+            "title": "Other Speakers",
+            "type": "integer"
+          },
+          "subject_messages": {
+            "description": "Live SUBJECT turns \u2014 the analysable ones",
+            "minimum": 0.0,
+            "title": "Subject Messages",
+            "type": "integer"
+          },
+          "up_to_date": {
+            "description": "Turns with a completed prediction from these models",
+            "minimum": 0.0,
+            "title": "Up To Date",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "subject_messages",
+          "up_to_date",
+          "in_progress",
+          "awaiting",
+          "other_speakers"
+        ],
+        "title": "SessionAnalysisProgressRead",
+        "type": "object"
+      },
+      "SessionAnalysisResult": {
+        "description": "One bounded batch of a conversation re-analysis.\n\nCall again while ``progress.awaiting`` is above zero. Each call analyses at\nmost ``limit`` turns, so no single request grows with the length of the\ntranscript; turns already analysed by the current models are skipped, so\nrepeating a call is always safe.",
+        "properties": {
+          "attempted": {
+            "minimum": 0.0,
+            "title": "Attempted",
+            "type": "integer"
+          },
+          "completed": {
+            "minimum": 0.0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "failed": {
+            "minimum": 0.0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/MessageAnalysisOutcome"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/SessionAnalysisProgressRead"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "attempted",
+          "completed",
+          "failed",
+          "outcomes",
+          "progress"
+        ],
+        "title": "SessionAnalysisResult",
+        "type": "object"
+      },
       "SessionChannel": {
         "description": "How a conversation reached the platform.",
         "enum": [
@@ -1455,6 +1995,72 @@
           "expires_in"
         ],
         "title": "TokenPair",
+        "type": "object"
+      },
+      "TranscriptMessage": {
+        "description": "A turn as the transcript returns it: the message and its latest analysis.",
+        "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PredictionRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most recent analysis of this turn, whatever its status \u2014 so a failed retry is shown as failed rather than hidden behind an older success. Null if it has never been analysed, which is always the case for COUNSELOR and SYSTEM turns. Earlier analyses are at GET /messages/{id}/predictions."
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "sequence_no": {
+            "description": "1-based position in the transcript",
+            "minimum": 1.0,
+            "title": "Sequence No",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "speaker": {
+            "$ref": "#/components/schemas/Speaker"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "sequence_no",
+          "speaker",
+          "content",
+          "sent_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TranscriptMessage",
         "type": "object"
       },
       "UserPublic": {
@@ -2544,6 +3150,231 @@
         ]
       }
     },
+    "/api/v1/messages/{message_id}/predictions": {
+      "get": {
+        "description": "Every analysis of one turn, newest first, across every model version \u2014 completed and failed alike. Predictions are never rewritten, so this is the full record of what each model said.",
+        "operationId": "list_predictions_api_v1_messages__message_id__predictions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PredictionRead_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such message, or not yours"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Prediction history",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/messages/{message_id}:analyze": {
+      "post": {
+        "description": "Runs distress, emotion and explainability over one SUBJECT turn and records the result as an immutable prediction bound to the three model versions that produced it. If those models have already analysed the turn, the existing prediction is returned with 200 and nothing runs; a failed earlier attempt is retried. Allowed on a closed conversation \u2014 analysing does not change the transcript.",
+        "operationId": "analyse_message_api_v1_messages__message_id__analyze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionRead"
+                }
+              }
+            },
+            "description": "The current models had already analysed this turn; nothing was run"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "NOT_RESOURCE_OWNER or PERMISSION_DENIED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such message, or not yours to read"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "ANALYSIS_IN_PROGRESS or ANALYSIS_ABANDONED"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "MESSAGE_NOT_ANALYSABLE \u2014 not a SUBJECT turn"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "AI_PROVIDER_ERROR \u2014 the attempt is recorded as a FAILED prediction"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Analyse a message",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
     "/api/v1/meta/vocabulary": {
       "get": {
         "description": "The complete, frozen set of risk levels, emotions, and explainability token types the platform can produce, with the ordinal risk encoding used by analytics and the valence grouping used by the design system.",
@@ -2593,6 +3424,63 @@
         "summary": "Prediction vocabularies",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/api/v1/models": {
+      "get": {
+        "description": "The three components the running configuration analyses with, by provider, name and version. Compare a prediction's `models` against these to tell whether it was made by the models running now.",
+        "operationId": "active_models_api_v1_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveModels"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Active models",
+        "tags": [
+          "analysis"
         ]
       }
     },
@@ -3563,7 +4451,7 @@
     },
     "/api/v1/sessions/{session_id}/messages": {
       "get": {
-        "description": "Cursor-paginated in reading order. Cursors rather than page numbers because a conversation is append-only: offset pagination over a feed that grows while it is being read silently repeats or skips turns.",
+        "description": "Cursor-paginated in reading order, each turn with its most recent analysis. Cursors rather than page numbers because a conversation is append-only: offset pagination over a feed that grows while it is being read silently repeats or skips turns.",
         "operationId": "list_messages_api_v1_sessions__session_id__messages_get",
         "parameters": [
           {
@@ -3614,7 +4502,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CursorPage_MessageRead_"
+                  "$ref": "#/components/schemas/CursorPage_TranscriptMessage_"
                 }
               }
             },
@@ -3770,7 +4658,7 @@
     },
     "/api/v1/sessions/{session_id}/messages:bulk": {
       "post": {
-        "description": "Writes a whole conversation in one transaction \u2014 all of it or none of it. Parsing CSV, JSON or pasted text into this shape is the client's job; the API takes one well-defined structure rather than three.",
+        "description": "Writes a whole conversation in one transaction \u2014 all of it or none of it. Parsing CSV, JSON or pasted text into this shape is the client's job; the API takes one well-defined structure rather than three. Accepts an Idempotency-Key, so a chunk whose response was lost can be retried safely.",
         "operationId": "import_messages_api_v1_sessions__session_id__messages_bulk_post",
         "parameters": [
           {
@@ -3781,6 +4669,25 @@
               "format": "uuid",
               "title": "Session Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "Optional retry token for this import, unique within the conversation. Repeating the same import with the same key returns the range the first request created, with status 200 instead of 201, rather than importing it twice. Reusing a key for a different import is refused with 409 IDEMPOTENCY_KEY_REUSED. Mint one per chunk, once, before the first attempt.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional retry token for this import, unique within the conversation. Repeating the same import with the same key returns the range the first request created, with status 200 instead of 201, rather than importing it twice. Reusing a key for a different import is refused with 409 IDEMPOTENCY_KEY_REUSED. Mint one per chunk, once, before the first attempt.",
+              "title": "Idempotency-Key"
             }
           }
         ],
@@ -3795,6 +4702,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBulkResult"
+                }
+              }
+            },
+            "description": "The key was replayed"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -3804,6 +4721,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "SESSION_CLOSED, or IDEMPOTENCY_KEY_REUSED for a different import"
           },
           "422": {
             "content": {
@@ -3844,6 +4771,129 @@
         "summary": "Import a transcript",
         "tags": [
           "messages"
+        ]
+      }
+    },
+    "/api/v1/sessions/{session_id}:analyze": {
+      "post": {
+        "description": "Analyses up to `limit` SUBJECT turns that the current models have not, in reading order, and reports progress. Call again while `progress.awaiting` is above zero. Turns already analysed are skipped, so a repeated call is always safe. A provider failure on one turn is recorded and reported in `outcomes` without stopping the batch.",
+        "operationId": "analyse_session_api_v1_sessions__session_id__analyze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Most turns to analyse in this request",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Most turns to analyse in this request",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnalysisResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "NOT_RESOURCE_OWNER or PERMISSION_DENIED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such message, or not yours to read"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "ANALYSIS_IN_PROGRESS or ANALYSIS_ABANDONED"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "AI_PROVIDER_ERROR \u2014 the attempt is recorded as a FAILED prediction"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Re-analyse a conversation",
+        "tags": [
+          "analysis"
         ]
       }
     },
@@ -3942,6 +4992,10 @@
     {
       "description": "Platform metadata and frozen prediction vocabularies.",
       "name": "meta"
+    },
+    {
+      "description": "Running the AI models over SUBJECT turns, and reading what they said. Every prediction is immutable and bound to the model versions that made it.",
+      "name": "analysis"
     }
   ]
 }

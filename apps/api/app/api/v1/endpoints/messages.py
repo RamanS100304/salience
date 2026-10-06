@@ -23,6 +23,8 @@ from app.api.deps import (
 from app.core.pagination import CursorPage
 from app.core.permissions import Permission
 from app.models.user import User
+from app.schemas.analysis import TranscriptMessage
+from app.schemas.common import ProblemDetail
 from app.schemas.message import (
     MessageBulkCreate,
     MessageBulkResult,
@@ -54,14 +56,31 @@ IdempotencyKey = Annotated[
 ]
 
 
+BulkIdempotencyKey = Annotated[
+    str | None,
+    Header(
+        alias="Idempotency-Key",
+        max_length=128,
+        description=(
+            "Optional retry token for this import, unique within the conversation. "
+            "Repeating the same import with the same key returns the range the first "
+            "request created, with status 200 instead of 201, rather than importing it "
+            "twice. Reusing a key for a different import is refused with 409 "
+            "IDEMPOTENCY_KEY_REUSED. Mint one per chunk, once, before the first attempt."
+        ),
+    ),
+]
+
+
 @transcript_router.get(
     "/{session_id}/messages",
-    response_model=CursorPage[MessageRead],
+    response_model=CursorPage[TranscriptMessage],
     summary="Read a transcript",
     description=(
-        "Cursor-paginated in reading order. Cursors rather than page numbers "
-        "because a conversation is append-only: offset pagination over a feed "
-        "that grows while it is being read silently repeats or skips turns."
+        "Cursor-paginated in reading order, each turn with its most recent "
+        "analysis. Cursors rather than page numbers because a conversation is "
+        "append-only: offset pagination over a feed that grows while it is being "
+        "read silently repeats or skips turns."
     ),
 )
 async def list_messages(
@@ -69,7 +88,7 @@ async def list_messages(
     service: MessageServiceDep,
     params: CursorPagination,
     actor: CurrentUserDep,
-) -> CursorPage[MessageRead]:
+) -> CursorPage[TranscriptMessage]:
     return await service.list_transcript(session_id, actor, params)
 
 
@@ -105,11 +124,20 @@ async def append_message(
     "/{session_id}/messages:bulk",
     response_model=MessageBulkResult,
     status_code=status.HTTP_201_CREATED,
+    responses={
+        200: {"model": MessageBulkResult, "description": "The key was replayed"},
+        409: {
+            "model": ProblemDetail,
+            "description": "SESSION_CLOSED, or IDEMPOTENCY_KEY_REUSED for a different import",
+        },
+    },
     summary="Import a transcript",
     description=(
         "Writes a whole conversation in one transaction — all of it or none of "
         "it. Parsing CSV, JSON or pasted text into this shape is the client's "
-        "job; the API takes one well-defined structure rather than three."
+        "job; the API takes one well-defined structure rather than three. "
+        "Accepts an Idempotency-Key, so a chunk whose response was lost can be "
+        "retried safely."
     ),
 )
 async def import_messages(
@@ -117,9 +145,18 @@ async def import_messages(
     data: MessageBulkCreate,
     service: MessageServiceDep,
     context: RequestCtx,
+    response: Response,
     actor: RequireMessageWrite,
+    idempotency_key: BulkIdempotencyKey = None,
 ) -> MessageBulkResult:
-    return await service.bulk_append(session_id, data, actor, context)
+    outcome = await service.bulk_append(
+        session_id, data, actor, context, idempotency_key=idempotency_key
+    )
+    if outcome.replayed:
+        # 200, not 201: this request created nothing. The importer reads the
+        # range from the body either way.
+        response.status_code = status.HTTP_200_OK
+    return outcome.result
 
 
 @router.get(

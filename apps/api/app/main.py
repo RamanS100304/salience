@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.ai.registry import build_pipeline
 from app.api.errors import register_exception_handlers
 from app.api.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
 from app.api.v1.router import api_router
@@ -45,6 +46,11 @@ PROBLEM_RESPONSES: dict[int | str, dict[str, object]] = {
 OPENAPI_TAGS = [
     {"name": "health", "description": "Liveness and readiness probes."},
     {"name": "meta", "description": "Platform metadata and frozen prediction vocabularies."},
+    {
+        "name": "analysis",
+        "description": "Running the AI models over SUBJECT turns, and reading what they said. "
+        "Every prediction is immutable and bound to the model versions that made it.",
+    },
 ]
 
 
@@ -61,12 +67,26 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.STORAGE_BACKEND == "local":
         settings.storage_local_root.mkdir(parents=True, exist_ok=True)
 
+    # Build the AI pipeline now, not on the first request (M4). An AI_PROVIDER
+    # nobody registered, or a model that cannot load, should stop the process
+    # here with its reason — not answer the first analysis with a 503.
+    pipeline = build_pipeline(settings)
+    app.state.analysis_pipeline = pipeline
+
     logger.info(
         "application_started",
         service="salience-api",
         version=APP_VERSION,
         environment=settings.ENVIRONMENT,
         ai_provider=settings.AI_PROVIDER,
+        ai_models={
+            "distress": f"{pipeline.identity.distress.name}@{pipeline.identity.distress.version}",
+            "emotion": f"{pipeline.identity.emotion.name}@{pipeline.identity.emotion.version}",
+            "explainability": (
+                f"{pipeline.identity.explainability.name}"
+                f"@{pipeline.identity.explainability.version}"
+            ),
+        },
         storage_backend=settings.STORAGE_BACKEND,
     )
     try:

@@ -19,7 +19,9 @@ from app.models.auth_token import PasswordResetToken, RefreshToken
 from app.models.base import Base, SoftDeleteMixin, TimestampMixin, UUIDPkMixin
 from app.models.conversation_session import ConversationSession
 from app.models.message import Message
+from app.models.model_version import ModelVersion
 from app.models.person import Person
+from app.models.prediction import Prediction, PredictionToken
 from app.models.user import User
 from app.models.user_settings import UserSettings
 
@@ -29,8 +31,11 @@ __all__ = [
     "Base",
     "ConversationSession",
     "Message",
+    "ModelVersion",
     "PasswordResetToken",
     "Person",
+    "Prediction",
+    "PredictionToken",
     "RefreshToken",
     "SoftDeleteMixin",
     "TimestampMixin",

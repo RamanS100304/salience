@@ -21,6 +21,9 @@ from app.main import create_app
 
 #: Order matters — children before parents, so foreign keys never block the wipe.
 TABLES = (
+    "explanation_tokens",
+    "predictions",
+    "model_versions",
     "messages",
     "conversation_sessions",
     "persons",

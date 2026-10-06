@@ -124,6 +124,11 @@ markers = [
 
 [tool.coverage.run]
 source = ["app"]
+# SQLAlchemy's asyncio layer runs every database call on a greenlet. Without
+# telling coverage, it loses the trace across that switch and reports code the
+# integration suite plainly executes — an endpoint body, a repository write — as
+# never run. Found in M4, where it under-reported the analysis path by a quarter.
+concurrency = ["greenlet", "thread"]
 omit = ["app/db/seed.py", "*/__init__.py"]
 
 [tool.coverage.report]

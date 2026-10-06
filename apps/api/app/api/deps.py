@@ -15,6 +15,8 @@ from fastapi import Depends, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.pipeline import AnalysisPipeline
+from app.ai.registry import UnknownProviderError, build_pipeline
 from app.core.config import Settings, get_settings
 from app.core.constants import (
     DEFAULT_CURSOR_LIMIT,
@@ -24,7 +26,11 @@ from app.core.constants import (
 )
 from app.core.context import RequestContext
 from app.core.database import get_session
-from app.core.exceptions import AuthenticationError, AuthorizationError
+from app.core.exceptions import (
+    AuthenticationError,
+    AuthorizationError,
+    ServiceUnavailableError,
+)
 from app.core.pagination import CursorParams, PageParams
 from app.core.permissions import Permission, Role, has_permission
 from app.core.security import AccessTokenClaims, decode_access_token
@@ -37,10 +43,13 @@ from app.repositories.auth_token_repository import (
     RefreshTokenRepository,
 )
 from app.repositories.message_repository import MessageRepository
+from app.repositories.model_version_repository import ModelVersionRepository
 from app.repositories.person_repository import PersonRepository
+from app.repositories.prediction_repository import PredictionRepository
 from app.repositories.session_repository import ConversationSessionRepository
 from app.repositories.unit_of_work import SqlAlchemyUnitOfWork, UnitOfWork
 from app.repositories.user_repository import UserRepository
+from app.services.analysis_service import AnalysisService
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
 from app.services.message_service import MessageService
@@ -131,8 +140,44 @@ def get_message_repository(session: DbSession) -> MessageRepository:
     return MessageRepository(session)
 
 
+def get_prediction_repository(session: DbSession) -> PredictionRepository:
+    return PredictionRepository(session)
+
+
+def get_model_version_repository(session: DbSession) -> ModelVersionRepository:
+    return ModelVersionRepository(session)
+
+
 def get_audit_service(session: DbSession) -> AuditService:
     return AuditService(AuditRepository(session))
+
+
+# ----------------------------------------------------------------------- ai --
+def get_analysis_pipeline(request: Request) -> AnalysisPipeline:
+    """The pipeline ``AI_PROVIDER`` selects, built once per application.
+
+    Kept on ``app.state`` rather than in a module-level cache, so each
+    application instance — and so each test that builds one with its own
+    settings — gets the provider its own settings name. The lifespan builds it
+    at startup, which is where a misconfigured ``AI_PROVIDER`` or a model that
+    cannot load should fail; this lazy path covers an application driven
+    without its lifespan, as the HTTP tests do.
+
+    This is the whole of the composition root's knowledge of AI: one call to
+    the registry. Which provider that returns is not this module's business.
+    """
+    state = request.app.state
+    pipeline: AnalysisPipeline | None = getattr(state, "analysis_pipeline", None)
+    if pipeline is None:
+        try:
+            pipeline = build_pipeline(state.settings)
+        except UnknownProviderError as exc:
+            raise ServiceUnavailableError(str(exc), code="AI_PROVIDER_UNAVAILABLE") from exc
+        state.analysis_pipeline = pipeline
+    return pipeline
+
+
+AnalysisPipelineDep = Annotated[AnalysisPipeline, Depends(get_analysis_pipeline)]
 
 
 # ------------------------------------------------------------------ services
@@ -179,17 +224,39 @@ def get_session_service(
     return SessionService(sessions=sessions, persons=persons, audit=audit, uow=uow)
 
 
-def get_message_service(
+def get_message_service(  # noqa: PLR0917 - FastAPI resolves these by name, never positionally
     messages: Annotated[MessageRepository, Depends(get_message_repository)],
     sessions: Annotated[ConversationSessionRepository, Depends(get_session_repository)],
     session_service: Annotated[SessionService, Depends(get_session_service)],
     audit: Annotated[AuditService, Depends(get_audit_service)],
     uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+    predictions: Annotated[PredictionRepository, Depends(get_prediction_repository)],
 ) -> MessageService:
     return MessageService(
         messages=messages,
         sessions=sessions,
         session_service=session_service,
+        audit=audit,
+        uow=uow,
+        predictions=predictions,
+    )
+
+
+def get_analysis_service(  # noqa: PLR0917 - FastAPI resolves these by name, never positionally
+    messages: Annotated[MessageRepository, Depends(get_message_repository)],
+    session_service: Annotated[SessionService, Depends(get_session_service)],
+    predictions: Annotated[PredictionRepository, Depends(get_prediction_repository)],
+    model_versions: Annotated[ModelVersionRepository, Depends(get_model_version_repository)],
+    pipeline: AnalysisPipelineDep,
+    audit: Annotated[AuditService, Depends(get_audit_service)],
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+) -> AnalysisService:
+    return AnalysisService(
+        messages=messages,
+        session_service=session_service,
+        predictions=predictions,
+        model_versions=model_versions,
+        pipeline=pipeline,
         audit=audit,
         uow=uow,
     )
@@ -201,6 +268,7 @@ AuditServiceDep = Annotated[AuditService, Depends(get_audit_service)]
 PersonServiceDep = Annotated[PersonService, Depends(get_person_service)]
 SessionServiceDep = Annotated[SessionService, Depends(get_session_service)]
 MessageServiceDep = Annotated[MessageService, Depends(get_message_service)]
+AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
 
 
 # --------------------------------------------------------------------- auth --

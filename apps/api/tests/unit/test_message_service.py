@@ -22,6 +22,7 @@ from app.schemas.message import MessageBulkCreate, MessageCreate, MessageUpdate
 from app.services.audit_service import AuditService
 from app.services.message_service import MessageService
 from app.services.session_service import SessionService
+from tests.factories.analysis_fakes import FakePredictionRepository
 from tests.factories.conversation_builders import SYSTEM, make_person, make_session, make_user
 from tests.factories.conversation_fakes import (
     FakeConversationSessionRepository,
@@ -41,7 +42,14 @@ def build(
     uow = FakeUnitOfWork()
     audit = AuditService(audit_repo)
     session_service = SessionService(session_repo, person_repo, audit, uow)
-    service = MessageService(message_repo, session_repo, session_service, audit, uow)
+    service = MessageService(
+        message_repo,
+        session_repo,
+        session_service,
+        audit,
+        uow,
+        predictions=FakePredictionRepository(message_repo),
+    )
     return service, {
         "persons": person_repo,
         "sessions": session_repo,
@@ -208,7 +216,7 @@ class TestImport:
         service, _, owner, _, session = scenario()
         await service.append(session.id, MessageCreate(content="Existing"), owner, SYSTEM)
 
-        result = await service.bulk_append(
+        outcome = await service.bulk_append(
             session.id,
             MessageBulkCreate(
                 messages=[
@@ -220,7 +228,9 @@ class TestImport:
             owner,
             SYSTEM,
         )
+        result = outcome.result
 
+        assert outcome.replayed is False
         assert result.created == 3
         assert result.first_sequence_no == 2
         assert result.last_sequence_no == 4
@@ -407,3 +417,107 @@ class TestTranscriptPagination:
 
         with pytest.raises(Exception, match="another researcher"):
             await service.append(session.id, MessageCreate(content="One"), reviewer, SYSTEM)
+
+
+# --------------------------------------------------------------- M4 additions --
+class TestImportIdempotency:
+    """The M3b finding, closed: ``messages:bulk`` accepts an ``Idempotency-Key``."""
+
+    def body(self, *texts: str) -> MessageBulkCreate:
+        return MessageBulkCreate(messages=[MessageCreate(content=text) for text in texts])
+
+    async def test_a_replay_returns_the_original_range_and_writes_nothing(self) -> None:
+        service, ctx, owner, _, session = scenario()
+        first = await service.bulk_append(
+            session.id, self.body("A", "B"), owner, SYSTEM, idempotency_key="k1"
+        )
+
+        replay = await service.bulk_append(
+            session.id, self.body("A", "B"), owner, SYSTEM, idempotency_key="k1"
+        )
+
+        assert replay.replayed is True
+        assert replay.result == first.result
+        assert len(ctx["messages"].messages) == 2  # type: ignore[union-attr]
+        assert ctx["audit"].actions() == [AuditAction.MESSAGE_IMPORTED]  # type: ignore[union-attr]
+
+    async def test_the_key_lives_on_the_first_turn_only(self) -> None:
+        service, ctx, owner, _, session = scenario()
+        await service.bulk_append(
+            session.id, self.body("A", "B", "C"), owner, SYSTEM, idempotency_key="k1"
+        )
+
+        keys = [m.idempotency_key for m in ctx["messages"].messages]  # type: ignore[union-attr]
+        assert keys == ["k1", None, None]
+
+    @pytest.mark.parametrize(
+        "other",
+        [("A",), ("A", "B", "C"), ("A", "changed")],
+        ids=["shorter", "longer", "different text"],
+    )
+    async def test_a_key_reused_for_a_different_import_is_refused(
+        self, other: tuple[str, ...]
+    ) -> None:
+        service, _, owner, _, session = scenario()
+        await service.bulk_append(
+            session.id, self.body("A", "B"), owner, SYSTEM, idempotency_key="k1"
+        )
+
+        with pytest.raises(ConflictError) as caught:
+            await service.bulk_append(
+                session.id, self.body(*other), owner, SYSTEM, idempotency_key="k1"
+            )
+        assert caught.value.code == "IDEMPOTENCY_KEY_REUSED"
+
+    async def test_a_different_speaker_is_a_different_import(self) -> None:
+        service, _, owner, _, session = scenario()
+        await service.bulk_append(session.id, self.body("A"), owner, SYSTEM, idempotency_key="k1")
+        counsellor = MessageBulkCreate(
+            messages=[MessageCreate(content="A", speaker=Speaker.COUNSELOR)]
+        )
+
+        with pytest.raises(ConflictError):
+            await service.bulk_append(session.id, counsellor, owner, SYSTEM, idempotency_key="k1")
+
+    async def test_a_key_spent_on_a_single_append_cannot_import(self) -> None:
+        service, _, owner, _, session = scenario()
+        await service.append(
+            session.id, MessageCreate(content="A"), owner, SYSTEM, idempotency_key="k1"
+        )
+
+        with pytest.raises(ConflictError):
+            await service.bulk_append(
+                session.id, self.body("A", "B"), owner, SYSTEM, idempotency_key="k1"
+            )
+
+    async def test_explicit_timestamps_are_part_of_the_comparison(self) -> None:
+        service, _, owner, _, session = scenario()
+        march = datetime(2026, 3, 1, tzinfo=UTC)
+        april = datetime(2026, 4, 1, tzinfo=UTC)
+        original = MessageBulkCreate(messages=[MessageCreate(content="A", sent_at=march)])
+        moved = MessageBulkCreate(messages=[MessageCreate(content="A", sent_at=april)])
+        await service.bulk_append(session.id, original, owner, SYSTEM, idempotency_key="k1")
+
+        assert (
+            await service.bulk_append(session.id, original, owner, SYSTEM, idempotency_key="k1")
+        ).replayed
+        with pytest.raises(ConflictError):
+            await service.bulk_append(session.id, moved, owner, SYSTEM, idempotency_key="k1")
+
+    async def test_a_closed_conversation_still_refuses_before_the_key_is_checked(self) -> None:
+        service, _, owner, _, session = scenario(status=SessionStatus.CLOSED)
+        with pytest.raises(ConflictError) as caught:
+            await service.bulk_append(
+                session.id, self.body("A"), owner, SYSTEM, idempotency_key="k1"
+            )
+        assert caught.value.code == "SESSION_CLOSED"
+
+
+class TestTranscriptAnalysis:
+    async def test_an_unanalysed_transcript_carries_no_analysis(self) -> None:
+        service, _, owner, _, session = scenario()
+        await service.append(session.id, MessageCreate(content="One"), owner, SYSTEM)
+
+        page = await service.list_transcript(session.id, owner, CursorParams())
+
+        assert [item.analysis for item in page.items] == [None]

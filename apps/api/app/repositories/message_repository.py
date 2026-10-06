@@ -52,6 +52,27 @@ class MessageRepository(BaseRepository[Message]):
         )
         return (await self.session.execute(query)).scalar_one_or_none()
 
+    async def get_range(
+        self, *, session_id: uuid.UUID, first_sequence_no: int, count: int
+    ) -> list[Message]:
+        """``count`` consecutive turns from ``first_sequence_no``, deleted ones included.
+
+        Used to check an import replay (ADR-027, extended in M4). Soft-deleted
+        rows are included for the same reason ``get_by_idempotency_key``
+        includes them: the request that spent the key created those rows, and
+        deleting one afterwards does not make the key reusable.
+        """
+        query = (
+            select(Message)
+            .where(
+                Message.session_id == session_id,
+                Message.sequence_no >= first_sequence_no,
+                Message.sequence_no < first_sequence_no + count,
+            )
+            .order_by(Message.sequence_no.asc())
+        )
+        return list((await self.session.execute(query)).scalars().all())
+
     async def page_transcript(
         self, *, session_id: uuid.UUID, params: CursorParams
     ) -> tuple[list[Message], str | None]:
