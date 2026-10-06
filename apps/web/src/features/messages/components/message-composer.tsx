@@ -110,7 +110,13 @@ export function MessageComposer({ session, canWrite, closedAction }: MessageComp
           <Lock className="size-4 shrink-0" aria-hidden />
           This conversation is closed, so its metrics are final. Reopen it to add turns.
         </p>
-        {closedAction}
+        {/* The action gets its own slot rather than sitting beside the notice as
+            a bare sibling. It is a node handed in from a page that knows nothing
+            about this layout, so giving it a container is what keeps it from
+            being stretched or shrunk by the row it lands in — and, incidentally,
+            keeps it out of a reconciled children array, where React asks a
+            foreign element for a key it has no way to carry. */}
+        {closedAction ? <div className="shrink-0">{closedAction}</div> : null}
       </div>
     );
   }

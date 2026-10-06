@@ -279,6 +279,33 @@ function ParsePreview({
         ) : null}
       </div>
 
+      {parsed.normalisedSpeakers.length > 0 ? (
+        /* The importer accepts a synonym rather than refusing the file, so it
+           has to say which synonym it accepted. A mapping the user cannot see
+           is indistinguishable from the importer ignoring them — which is
+           exactly how "Therapist was silently accepted" reads. */
+        <div className="border-border/70 rounded-md border border-dashed px-3 py-2">
+          <p className="text-muted-foreground text-xs font-medium">Speakers recognised</p>
+          <ul className="mt-1.5 space-y-1">
+            {parsed.normalisedSpeakers.map((mapping) => (
+              <li key={`${mapping.from}-${mapping.to}`} className="text-xs">
+                <span className="font-medium">{mapping.from}</span>
+                <span className="text-muted-foreground"> read as </span>
+                <span className="font-medium">{SPEAKER_LABELS[mapping.to]}</span>
+                <span className="text-muted-foreground">
+                  {' '}
+                  · {mapping.rows} {mapping.rows === 1 ? 'row' : 'rows'}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted-foreground/70 mt-1.5 text-[11px]">
+            Only Subject turns are analysed for distress. If a mapping is wrong, correct the file
+            before importing.
+          </p>
+        </div>
+      ) : null}
+
       {preview.length > 0 ? (
         <ol className="space-y-2">
           {preview.map((message, index) => (

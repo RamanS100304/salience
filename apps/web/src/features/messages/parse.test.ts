@@ -176,6 +176,52 @@ describe('parseTranscript — plain text', () => {
   });
 });
 
+describe('parseTranscript — speaker normalisation is reported, not silent', () => {
+  it('names a synonym it accepted, and what it became', () => {
+    // The case that read as a bug in the first acceptance run: "Therapist" is a
+    // speaker this platform recognises, so the row imports — but the preview
+    // has to say so, or an accepted synonym is indistinguishable from an
+    // ignored one.
+    const result = parseTranscript(
+      ['speaker,content', 'Therapist,Since when?', 'Client,Three weeks.'].join('\n'),
+    );
+
+    expect(result.messages).toHaveLength(2);
+    expect(result.normalisedSpeakers).toEqual([
+      { from: 'Therapist', to: 'COUNSELOR', rows: 1 },
+      { from: 'Client', to: 'SUBJECT', rows: 1 },
+    ]);
+  });
+
+  it('counts the rows each synonym covered', () => {
+    const result = parseTranscript(
+      ['speaker,content', 'client,one', 'client,two', 'client,three'].join('\n'),
+    );
+    expect(result.normalisedSpeakers).toEqual([{ from: 'client', to: 'SUBJECT', rows: 3 }]);
+  });
+
+  it('says nothing when the file already used the platform\u2019s own words', () => {
+    const result = parseTranscript(['speaker,content', 'SUBJECT,one', 'counselor,two'].join('\n'));
+    expect(result.messages).toHaveLength(2);
+    expect(result.normalisedSpeakers).toEqual([]);
+  });
+
+  it('reports nothing for a row it refused', () => {
+    const result = parseTranscript(['speaker,content', 'Interpreter,one'].join('\n'));
+    expect(result.messages).toEqual([]);
+    expect(result.normalisedSpeakers).toEqual([]);
+    expect(result.issues[0]?.message).toContain('not a speaker this platform recognises');
+  });
+
+  it('reports the prefix form from a pasted chat log too', () => {
+    const result = parseTranscript('Client: I have not slept.\nCounsellor: Since when?');
+    expect(result.normalisedSpeakers).toEqual([
+      { from: 'Client', to: 'SUBJECT', rows: 1 },
+      { from: 'Counsellor', to: 'COUNSELOR', rows: 1 },
+    ]);
+  });
+});
+
 describe('parseTranscript — validation', () => {
   it('rejects a row whose timestamp cannot be read, rather than dating it today', () => {
     // Silently defaulting would date a March transcript to now, and every

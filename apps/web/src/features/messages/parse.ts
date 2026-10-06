@@ -28,12 +28,30 @@ export interface ParseIssue {
   message: string;
 }
 
+/**
+ * A speaker the file named one way and this platform stores another way.
+ *
+ * Reported so the preview can *show* the mapping. The importer is deliberately
+ * generous — "Therapist" means the counsellor and refusing the file over a
+ * synonym helps nobody — but a mapping the user cannot see is indistinguishable
+ * from the importer ignoring them. Naming it turns a surprise into an
+ * explanation, and lets someone who disagrees fix the file before importing.
+ */
+export interface SpeakerNormalisation {
+  /** Exactly as written in the file, first spelling seen. */
+  from: string;
+  to: Speaker;
+  rows: number;
+}
+
 export interface ParsedTranscript {
   format: TranscriptFormat;
   messages: MessageCreate[];
   issues: ParseIssue[];
   /** Rows the parser saw, whether or not they survived validation. */
   rowsSeen: number;
+  /** Speakers that were accepted under a different name — see above. */
+  normalisedSpeakers: SpeakerNormalisation[];
 }
 
 /**
@@ -227,7 +245,11 @@ interface DraftRow {
  * bucket in M6 reads `sent_at` — so the quiet version of this failure is a
  * chart that is wrong in a way nobody can see.
  */
-function validate(row: DraftRow, issues: ParseIssue[]): MessageCreate | null {
+function validate(
+  row: DraftRow,
+  issues: ParseIssue[],
+  normalised: Map<string, SpeakerNormalisation>,
+): MessageCreate | null {
   const content = typeof row.content === 'string' ? row.content.trim() : '';
 
   if (content === '') {
@@ -250,6 +272,18 @@ function validate(row: DraftRow, issues: ParseIssue[]): MessageCreate | null {
       message: `“${rawSpeaker.trim()}” is not a speaker this platform recognises.`,
     });
     return null;
+  }
+
+  if (speaker !== null && rawSpeaker !== null) {
+    const written = rawSpeaker.trim().replace(/[.:]+$/, '');
+    // Only a genuine rename is worth reporting; "COUNSELOR" and "counselor" are
+    // the same word and saying so would bury the mappings that matter.
+    if (written !== '' && written.toLowerCase() !== speaker.toLowerCase()) {
+      const key = `${written.toLowerCase()}→${speaker}`;
+      const existing = normalised.get(key);
+      if (existing) existing.rows += 1;
+      else normalised.set(key, { from: written, to: speaker, rows: 1 });
+    }
   }
 
   let sentAt: string | null = null;
@@ -396,6 +430,7 @@ export function parseTranscript(
         : parseText(input);
 
   const messages: MessageCreate[] = [];
+  const normalised = new Map<string, SpeakerNormalisation>();
   for (const row of rows) {
     if (messages.length >= MAX_IMPORT_MESSAGES) {
       issues.push({
@@ -404,9 +439,15 @@ export function parseTranscript(
       });
       break;
     }
-    const message = validate(row, issues);
+    const message = validate(row, issues, normalised);
     if (message) messages.push(message);
   }
 
-  return { format: resolved, messages, issues, rowsSeen: rows.length };
+  return {
+    format: resolved,
+    messages,
+    issues,
+    rowsSeen: rows.length,
+    normalisedSpeakers: [...normalised.values()],
+  };
 }
