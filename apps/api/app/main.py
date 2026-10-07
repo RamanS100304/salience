@@ -56,6 +56,11 @@ OPENAPI_TAGS = [
         "description": "Reviewer notes and tags — what people thought about a turn. Any role "
         "may annotate any turn it may read; notes keep their edit history.",
     },
+    {
+        "name": "analytics",
+        "description": "Figures over analysed turns: the dashboard, one subject over time, and "
+        "one conversation. Each read is one statement over the caller's read scope.",
+    },
 ]
 
 

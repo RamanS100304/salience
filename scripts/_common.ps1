@@ -160,7 +160,7 @@ function Assert-EnvFile {
     because the scripts run the virtualenv's own interpreter.
 #>
 function Assert-BackendDependencies {
-    $probe = 'import argon2, jwt, fastapi, sqlalchemy, asyncpg, psycopg, alembic, structlog, pydantic_settings'
+    $probe = 'import argon2, jwt, fastapi, sqlalchemy, asyncpg, psycopg, alembic, structlog, pydantic_settings, tzdata'
 
     if ((Test-NativeExitCode -Command (Get-VenvPython) -Arguments @('-c', $probe)) -eq 0) {
         return

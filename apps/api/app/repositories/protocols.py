@@ -14,11 +14,13 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, Protocol
 
 from app.ai.contracts import AnalysisResult
 from app.core.enums import (
+    Granularity,
     ModelKind,
     PersonSort,
     SessionChannel,
@@ -397,3 +399,184 @@ class AnnotationReaderProtocol(Protocol):
     async def summaries(
         self, message_ids: Sequence[uuid.UUID]
     ) -> dict[uuid.UUID, AnnotationSummary]: ...
+
+
+# ----------------------------------------------------------------- M6 analytics
+
+
+@dataclass(frozen=True, slots=True)
+class AnalyticsWindow:
+    """Which turns an aggregate covers, resolved before the repository is asked.
+
+    ``start`` and ``end`` are instants (``end`` exclusive); ``first_day`` and
+    ``last_day`` are the same range as local calendar dates in ``timezone``,
+    which is where every day, week and month boundary is drawn (ADR-055).
+    """
+
+    owner_id: uuid.UUID | None
+    start: datetime
+    end: datetime
+    first_day: date
+    last_day: date
+    timezone: str
+    granularity: Granularity
+    threshold: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class SpreadRow:
+    """A mean and its sample standard deviation; ``sd`` is null below two values."""
+
+    mean: float | None
+    sd: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class KpiRow:
+    turns: int
+    subject_turns: int
+    analysed: int
+    sessions_active: int
+    people_active: int
+    high_risk: int
+    risk: SpreadRow
+    confidence: SpreadRow
+
+
+@dataclass(frozen=True, slots=True)
+class TurnReferenceRow:
+    """A turn named beside a figure: the highest or lowest risk in a scope."""
+
+    message_id: uuid.UUID
+    session_id: uuid.UUID
+    person_id: uuid.UUID
+    person_code: str
+    session_title: str
+    sequence_no: int
+    sent_at: datetime
+    excerpt: str
+    excerpt_truncated: bool
+    risk_level: str
+    risk_confidence: float
+    primary_emotion: str
+
+
+@dataclass(frozen=True, slots=True)
+class TrendBucketRow:
+    bucket: date
+    turns: int
+    analysed: int
+    high_risk: int
+    risk_mean: float | None
+    risk_moving_average: float | None
+    risk_counts: dict[str, int]
+    confidence: SpreadRow
+    confidence_moving_average: float | None
+    emotion_counts: dict[str, int]
+
+
+@dataclass(frozen=True, slots=True)
+class ActivityDayRow:
+    day: date
+    turns: int
+
+
+@dataclass(frozen=True, slots=True)
+class TransitionRow:
+    from_level: str
+    to_level: str
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
+class SessionStatsRow:
+    """One conversation's figures inside a scope."""
+
+    session_id: uuid.UUID
+    person_id: uuid.UUID
+    person_code: str
+    title: str
+    status: SessionStatus
+    started_at: datetime
+    last_activity_at: datetime
+    turns: int
+    analysed: int
+    high_risk: int
+    risk_mean: float | None
+    peak_score: int | None
+    dominant_emotion: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class AggregateRows:
+    """Every figure the three analytics reads have in common."""
+
+    kpis: KpiRow
+    risk_counts: dict[str, int]
+    emotion_counts: dict[str, int]
+    highest: TurnReferenceRow | None
+    lowest: TurnReferenceRow | None
+    transitions: tuple[TransitionRow, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class OverviewRows:
+    people: int
+    aggregate: AggregateRows
+    trend: tuple[TrendBucketRow, ...]
+    activity: tuple[ActivityDayRow, ...]
+    recent_sessions: tuple[SessionStatsRow, ...]
+    high_risk_sessions: tuple[SessionStatsRow, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PersonRows:
+    person_id: uuid.UUID
+    person_code: str
+    aggregate: AggregateRows
+    trend: tuple[TrendBucketRow, ...]
+    activity: tuple[ActivityDayRow, ...]
+    sessions: tuple[SessionStatsRow, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class TurnPointRow:
+    """One analysed turn of a conversation, in reading order."""
+
+    message_id: uuid.UUID
+    sequence_no: int
+    sent_at: datetime
+    risk_level: str
+    risk_score: int
+    risk_confidence: float
+    primary_emotion: str
+    emotion_confidence: float
+
+
+@dataclass(frozen=True, slots=True)
+class SessionRows:
+    session_id: uuid.UUID
+    person_id: uuid.UUID
+    person_code: str
+    title: str
+    status: SessionStatus
+    channel: SessionChannel
+    started_at: datetime
+    ended_at: datetime | None
+    first_turn_at: datetime | None
+    last_turn_at: datetime | None
+    words_per_turn: SpreadRow
+    aggregate: AggregateRows
+    turns: tuple[TurnPointRow, ...]
+
+
+class AnalyticsRepositoryProtocol(Protocol):
+    """Read-only aggregates over ``v_message_analysis`` — one statement each (ADR-054)."""
+
+    async def overview(self, window: AnalyticsWindow) -> OverviewRows: ...
+
+    async def person(self, person_id: uuid.UUID, window: AnalyticsWindow) -> PersonRows | None: ...
+
+    async def session(
+        self, session_id: uuid.UUID, *, owner_id: uuid.UUID | None, threshold: Decimal
+    ) -> SessionRows | None: ...

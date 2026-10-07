@@ -11,11 +11,17 @@ Two properties make this safe to run repeatedly:
   environment is how demo accounts become an incident, so the script exits
   rather than trusting the operator to remember.
 
-    python -m app.db.seed
+    python -m app.db.seed           # the three accounts
+    python -m app.db.seed --demo    # and the demo dataset (M6, app/db/demo.py)
+
+``--demo`` adds three subjects and twelve conversations over twelve weeks,
+owned by the seeded Researcher and analysed through the configured provider,
+so the dashboard has something to draw. It is idempotent in the same way.
 """
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import os
 import sys
@@ -26,6 +32,7 @@ from app.core.database import dispose_engine, get_sessionmaker
 from app.core.logging import configure_logging, get_logger
 from app.core.permissions import Role
 from app.core.security import hash_password
+from app.db.demo import DEMO_OWNER_EMAIL, DemoState, demo_state, seed_demo
 from app.models.user import User
 from app.models.user_settings import UserSettings
 from app.repositories.user_repository import UserRepository
@@ -54,7 +61,7 @@ DEMO_ACCOUNTS: tuple[DemoAccount, ...] = (
 )
 
 
-async def seed() -> int:
+async def seed(*, demo: bool = False) -> int:
     settings = get_settings()
     configure_logging(settings)
 
@@ -87,14 +94,31 @@ async def seed() -> int:
 
         await session.commit()
 
+        owner = await users.get_by_email(DEMO_OWNER_EMAIL)
+        state = await demo_state(session, owner.id) if demo and owner is not None else None
+
+    demo_analysed = 0
+    if state is DemoState.PARTIAL:
+        print(
+            "The demo dataset is only partly there: a previous run stopped part-way.\n"
+            f"Delete the subjects 'Demo A', 'Demo B' and 'Demo C' ({DEMO_OWNER_EMAIL}) "
+            "in the app, then run this again.",
+            file=sys.stderr,
+        )
+        await dispose_engine()
+        return 1
+    if state is DemoState.ABSENT and owner is not None:
+        print("Writing the demo dataset; every subject turn is analysed, which takes a while.")
+        demo_analysed = await seed_demo(session_factory, owner.id, settings)
+
     await dispose_engine()
 
     print()
     print("Salience demo accounts")
     print("=" * 62)
     for account in DEMO_ACCOUNTS:
-        state = "created" if account.email in created else "already existed"
-        print(f"  {account.role.value:<11} {account.email:<36} {state}")
+        outcome = "created" if account.email in created else "already existed"
+        print(f"  {account.role.value:<11} {account.email:<36} {outcome}")
     print("=" * 62)
     # Printed on every run, not only when something was created. A re-run that
     # skips every account is exactly when someone has forgotten the password,
@@ -106,12 +130,32 @@ async def seed() -> int:
     print("  Change it, or set SEED_PASSWORD, before sharing this environment.")
     print()
 
-    logger.info("seed_completed", created=len(created), skipped=len(skipped))
+    if state is DemoState.ABSENT:
+        print(f"  demo dataset: written, {demo_analysed} turns analysed")
+        print()
+    elif state is DemoState.COMPLETE:
+        print(f"  demo dataset: already present for {DEMO_OWNER_EMAIL}, left alone")
+        print()
+
+    logger.info(
+        "seed_completed",
+        created=len(created),
+        skipped=len(skipped),
+        demo="written"
+        if state is DemoState.ABSENT
+        else (state.value if state else "not requested"),
+    )
     return 0
 
 
 def main() -> None:
-    raise SystemExit(asyncio.run(seed()))
+    parser = argparse.ArgumentParser(
+        prog="python -m app.db.seed", description=__doc__.split("\n")[0]
+    )
+    parser.add_argument(
+        "--demo", action="store_true", help="also write the demo dataset (app/db/demo.py)"
+    )
+    raise SystemExit(asyncio.run(seed(demo=parser.parse_args().demo)))
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ API := apps/api
 WEB := apps/web
 
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap dev dev-api dev-web migrate migration seed types lint typecheck test check clean
+.PHONY: help bootstrap dev dev-api dev-web migrate migration seed seed-demo types lint typecheck test check clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -36,6 +36,9 @@ seed: ## Load the demo dataset (ships with Module 3)
 	else \
 		echo "Nothing to seed yet - the demo dataset ships with Module 3."; \
 	fi
+
+seed-demo: ## The demo accounts and the M6 demo dataset (twelve weeks of analysed conversations)
+	cd $(API) && ./.venv/bin/python -m app.db.seed --demo
 
 types: ## Regenerate packages/contracts from the live OpenAPI schema
 	node scripts/generate-types.mjs

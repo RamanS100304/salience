@@ -22,6 +22,9 @@ dependencies = [
     "python-multipart>=0.0.20",
     "argon2-cffi>=23.1.0",
     "pyjwt>=2.10.0",
+    # The IANA link table (tzdata.zi) that turns a browser's legacy zone name
+    # into the canonical one PostgreSQL accepts (app/core/timezones.py, ADR-055).
+    "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]

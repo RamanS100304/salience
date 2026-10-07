@@ -10,6 +10,66 @@
  */
 
 export interface paths {
+    "/api/v1/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The dashboard
+         * @description Headline figures, the risk and emotion distributions, the trend, daily activity, the risk transition matrix and the recent and high-risk conversations, over every subject the caller may read, in one read.
+         */
+        get: operations["overview_api_v1_analytics_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/persons/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One subject over time
+         * @description The overview's figures for one subject, and one row per conversation.
+         */
+        get: operations["person_analytics_api_v1_analytics_persons__person_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One conversation
+         * @description Every figure for one conversation, whole — no date range applies — with its risk by turn and a summary composed from the figures.
+         */
+        get: operations["session_analytics_api_v1_analytics_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/change-password": {
         parameters: {
             query?: never;
@@ -698,6 +758,20 @@ export interface components {
              */
             provider: string;
         };
+        /** ActivityDay */
+        ActivityDay: {
+            /**
+             * Day
+             * Format: date
+             * @description Local calendar day
+             */
+            day: string;
+            /**
+             * Turns
+             * @description Live turns sent that day, all speakers
+             */
+            turns: number;
+        };
         /**
          * AgeBand
          * @description Coarse age grouping for a subject.
@@ -746,6 +820,140 @@ export interface components {
              * @enum {string}
              */
             risk_level: "High" | "Medium" | "Low";
+        };
+        /**
+         * AnalyticsKpis
+         * @description The headline figures for a scope.
+         */
+        AnalyticsKpis: {
+            /**
+             * Analysed
+             * @description Subject turns with a completed analysis
+             */
+            analysed: number;
+            /**
+             * Awaiting
+             * @description Subject turns with no completed analysis yet
+             */
+            awaiting: number;
+            /** @description The risk classifier's confidence */
+            confidence: components["schemas"]["Spread"];
+            /**
+             * Dominant Emotion
+             * @description The most frequent emotion; ties go to the label ADR-015 lists first
+             */
+            dominant_emotion: ("Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy") | null;
+            /**
+             * High Risk
+             * @description Turns rated High with confidence at or above `high_risk_threshold`
+             */
+            high_risk: number;
+            /**
+             * High Risk Threshold
+             * @description The caller's own threshold, from their settings
+             */
+            high_risk_threshold: number;
+            /** @description The highest risk: highest score, then most confident, then most recent */
+            highest: components["schemas"]["TurnReference"] | null;
+            /** @description The lowest risk: lowest score, then most confident, then most recent */
+            lowest: components["schemas"]["TurnReference"] | null;
+            /**
+             * People
+             * @description Subjects in scope (for one subject or conversation, 1)
+             */
+            people: number;
+            /**
+             * People Active
+             * @description Subjects with at least one turn in the range
+             */
+            people_active: number;
+            /** @description Ordinal risk: Low 1, Medium 2, High 3 */
+            risk: components["schemas"]["Spread"];
+            /**
+             * Sessions Active
+             * @description Conversations with at least one turn in the range
+             */
+            sessions_active: number;
+            /**
+             * Subject Turns
+             * @description Turns spoken by the subject — the analysable ones
+             */
+            subject_turns: number;
+            /**
+             * Turns
+             * @description Every live turn in the range, all speakers
+             */
+            turns: number;
+        };
+        /**
+         * AnalyticsOverview
+         * @description The dashboard: everything in the caller's scope, in one read.
+         */
+        AnalyticsOverview: {
+            /**
+             * Activity
+             * @description Every day of the range, oldest first
+             */
+            activity: components["schemas"]["ActivityDay"][];
+            /** Emotion Distribution */
+            emotion_distribution: components["schemas"]["EmotionCount"][];
+            /**
+             * High Risk Sessions
+             * @description Conversations with high-risk turns in the range, the most first
+             */
+            high_risk_sessions: components["schemas"]["SessionAnalyticsRow"][];
+            kpis: components["schemas"]["AnalyticsKpis"];
+            range: components["schemas"]["AnalyticsRange"];
+            /**
+             * Recent Sessions
+             * @description The conversations with the latest turns in the range, newest first
+             */
+            recent_sessions: components["schemas"]["SessionAnalyticsRow"][];
+            /** Risk Distribution */
+            risk_distribution: components["schemas"]["RiskCount"][];
+            /**
+             * Transitions
+             * @description All nine pairs, zeros included
+             */
+            transitions: components["schemas"]["RiskTransition"][];
+            /** Trend */
+            trend: components["schemas"]["TrendPoint"][];
+        };
+        /**
+         * AnalyticsRange
+         * @description The window a read covers, as the server resolved it (ADR-055).
+         */
+        AnalyticsRange: {
+            /**
+             * Days
+             * @description Calendar days in the range
+             */
+            days: number;
+            /**
+             * End Date
+             * Format: date
+             * @description Last local day in the range, inclusive
+             */
+            end_date: string;
+            /** @description How the trend buckets the range */
+            granularity: components["schemas"]["Granularity"];
+            /**
+             * Max Days
+             * @description The longest range the server accepts
+             */
+            max_days: number;
+            /**
+             * Start Date
+             * Format: date
+             * @description First local day in the range, inclusive
+             */
+            start_date: string;
+            /**
+             * Timezone
+             * @description IANA zone every day, week and month boundary is drawn in
+             * @example Asia/Kolkata
+             */
+            timezone: string;
         };
         /**
          * Annotator
@@ -956,6 +1164,21 @@ export interface components {
             items: components["schemas"]["TranscriptMessage"][];
             meta: components["schemas"]["CursorMeta"];
         };
+        /** EmotionCount */
+        EmotionCount: {
+            /** Count */
+            count: number;
+            /**
+             * Emotion
+             * @enum {string}
+             */
+            emotion: "Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy";
+            /**
+             * Share
+             * @description Of analysed turns; 0 when there are none
+             */
+            share: number;
+        };
         /**
          * ErrorDetail
          * @description One field-level validation failure inside a ProblemDetail.
@@ -1012,6 +1235,17 @@ export interface components {
              */
             email: string;
         };
+        /**
+         * Granularity
+         * @description How an analytics trend buckets time (architecture §9).
+         *
+         *     The values are PostgreSQL ``date_trunc`` fields, deliberately: the service
+         *     passes one straight through as a bound parameter, and a value outside this
+         *     enum never reaches the database. Weeks start on Monday (ISO 8601), which is
+         *     what ``date_trunc('week', …)`` does.
+         * @enum {string}
+         */
+        Granularity: "day" | "week" | "month";
         /**
          * HealthResponse
          * @description Liveness. Answers "is this process running", nothing more.
@@ -1365,6 +1599,30 @@ export interface components {
          */
         Permission: "person:read_all" | "person:read_own" | "person:write" | "person:write_all" | "person:delete" | "session:write" | "message:write" | "analysis:run" | "model:read" | "note:write" | "note:moderate" | "tag:write" | "report:generate" | "user:manage" | "audit:read";
         /**
+         * PersonAnalytics
+         * @description One subject over time.
+         */
+        PersonAnalytics: {
+            /** Activity */
+            activity: components["schemas"]["ActivityDay"][];
+            /** Emotion Distribution */
+            emotion_distribution: components["schemas"]["EmotionCount"][];
+            kpis: components["schemas"]["AnalyticsKpis"];
+            person: components["schemas"]["PersonReference"];
+            range: components["schemas"]["AnalyticsRange"];
+            /** Risk Distribution */
+            risk_distribution: components["schemas"]["RiskCount"][];
+            /**
+             * Sessions
+             * @description Every conversation with a turn in the range, oldest first
+             */
+            sessions: components["schemas"]["SessionAnalyticsRow"][];
+            /** Transitions */
+            transitions: components["schemas"]["RiskTransition"][];
+            /** Trend */
+            trend: components["schemas"]["TrendPoint"][];
+        };
+        /**
          * PersonCreate
          * @description Everything needed to create a subject. The owner is the caller.
          */
@@ -1434,6 +1692,16 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** PersonReference */
+        PersonReference: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * PersonSort
@@ -1733,6 +2001,39 @@ export interface components {
              */
             revision: number;
         };
+        /** RiskCount */
+        RiskCount: {
+            /** Count */
+            count: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "High" | "Medium" | "Low";
+            /**
+             * Share
+             * @description Of analysed turns; 0 when there are none
+             */
+            share: number;
+        };
+        /**
+         * RiskTransition
+         * @description How often one analysed turn's risk was followed by another's (§9).
+         */
+        RiskTransition: {
+            /** Count */
+            count: number;
+            /**
+             * From Level
+             * @enum {string}
+             */
+            from_level: "High" | "Medium" | "Low";
+            /**
+             * To Level
+             * @enum {string}
+             */
+            to_level: "High" | "Medium" | "Low";
+        };
         /**
          * Role
          * @description A user's assigned role. Stored on ``users.role``.
@@ -1794,6 +2095,116 @@ export interface components {
              * Format: uuid
              */
             session_id: string;
+        };
+        /**
+         * SessionAnalytics
+         * @description One conversation, whole: no date range applies.
+         */
+        SessionAnalytics: {
+            /** Emotion Distribution */
+            emotion_distribution: components["schemas"]["EmotionCount"][];
+            kpis: components["schemas"]["AnalyticsKpis"];
+            /** Risk Distribution */
+            risk_distribution: components["schemas"]["RiskCount"][];
+            session: components["schemas"]["SessionAnalyticsHeader"];
+            /**
+             * Summary
+             * @description A fixed template over the figures above (§9), not generated text. It describes model output and is not a clinical assessment
+             */
+            summary: string;
+            /** Transitions */
+            transitions: components["schemas"]["RiskTransition"][];
+            /**
+             * Turns
+             * @description Analysed turns only
+             */
+            turns: components["schemas"]["TurnPoint"][];
+            /** @description Every live turn, all speakers */
+            words_per_turn: components["schemas"]["Spread"];
+        };
+        /** SessionAnalyticsHeader */
+        SessionAnalyticsHeader: {
+            channel: components["schemas"]["SessionChannel"];
+            /**
+             * Duration Seconds
+             * @description `ended_at - started_at` (§9: session length); null while it has no end
+             */
+            duration_seconds: number | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** First Turn At */
+            first_turn_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Turn At */
+            last_turn_at: string | null;
+            /** Person Code */
+            person_code: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            status: components["schemas"]["SessionStatus"];
+            /** Title */
+            title: string;
+            /**
+             * Turn Span Seconds
+             * @description From the first turn to the last
+             */
+            turn_span_seconds: number | null;
+        };
+        /**
+         * SessionAnalyticsRow
+         * @description One conversation's figures inside a scope.
+         */
+        SessionAnalyticsRow: {
+            /** Analysed */
+            analysed: number;
+            /** Dominant Emotion */
+            dominant_emotion: ("Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy") | null;
+            /** High Risk */
+            high_risk: number;
+            /**
+             * Last Activity At
+             * Format: date-time
+             * @description Its latest turn in the range
+             */
+            last_activity_at: string;
+            /** Peak Risk */
+            peak_risk: ("High" | "Medium" | "Low") | null;
+            /** Person Code */
+            person_code: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /** Risk Mean */
+            risk_mean: number | null;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            status: components["schemas"]["SessionStatus"];
+            /** Title */
+            title: string;
+            /** Turns */
+            turns: number;
         };
         /**
          * SessionChannel
@@ -1867,6 +2278,22 @@ export interface components {
          * @enum {string}
          */
         Speaker: "SUBJECT" | "COUNSELOR" | "SYSTEM";
+        /**
+         * Spread
+         * @description A mean with its spread.
+         */
+        Spread: {
+            /**
+             * Mean
+             * @description Null when there are no values
+             */
+            mean: number | null;
+            /**
+             * Sd
+             * @description Sample standard deviation; null below two values
+             */
+            sd: number | null;
+        };
         /**
          * TagColor
          * @description The hues a tag may carry — names, never colour values (ADR-045).
@@ -1985,6 +2412,132 @@ export interface components {
             updated_at: string;
         };
         /**
+         * TrendPoint
+         * @description One bucket of the trend. Buckets with no turns are present, with nulls.
+         */
+        TrendPoint: {
+            /** Analysed */
+            analysed: number;
+            /**
+             * Bucket
+             * Format: date
+             * @description The bucket's first local day. The first and last may begin outside the range when the range does not start on a bucket boundary
+             */
+            bucket: string;
+            confidence: components["schemas"]["Spread"];
+            /** Confidence Moving Average */
+            confidence_moving_average: number | null;
+            /**
+             * Emotions
+             * @description All eight, in ADR-015 order
+             */
+            emotions: components["schemas"]["EmotionCount"][];
+            /** High Risk */
+            high_risk: number;
+            /**
+             * Risk
+             * @description High, Medium, Low
+             */
+            risk: components["schemas"]["RiskCount"][];
+            /** Risk Mean */
+            risk_mean: number | null;
+            /**
+             * Risk Moving Average
+             * @description Mean of this and up to six earlier buckets' means, skipping empty ones
+             */
+            risk_moving_average: number | null;
+            /** Turns */
+            turns: number;
+        };
+        /**
+         * TurnPoint
+         * @description One analysed turn, in reading order.
+         */
+        TurnPoint: {
+            /** Emotion Confidence */
+            emotion_confidence: number;
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            /**
+             * Primary Emotion
+             * @enum {string}
+             */
+            primary_emotion: "Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy";
+            /** Risk Confidence */
+            risk_confidence: number;
+            /**
+             * Risk Level
+             * @enum {string}
+             */
+            risk_level: "High" | "Medium" | "Low";
+            /** Risk Score */
+            risk_score: number;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /** Sequence No */
+            sequence_no: number;
+        };
+        /**
+         * TurnReference
+         * @description A turn named beside a figure, with enough to link to it and quote it.
+         */
+        TurnReference: {
+            /**
+             * Excerpt
+             * @description The turn's opening characters
+             */
+            excerpt: string;
+            /**
+             * Excerpt Truncated
+             * @description Whether the turn continues past the excerpt
+             */
+            excerpt_truncated: boolean;
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            /** Person Code */
+            person_code: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /**
+             * Primary Emotion
+             * @enum {string}
+             */
+            primary_emotion: "Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy";
+            /** Risk Confidence */
+            risk_confidence: number;
+            /**
+             * Risk Level
+             * @enum {string}
+             */
+            risk_level: "High" | "Medium" | "Low";
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /** Sequence No */
+            sequence_no: number;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Session Title */
+            session_title: string;
+        };
+        /**
          * UserPublic
          * @description A user as seen by anyone permitted to see them.
          */
@@ -2068,8 +2621,12 @@ export interface components {
 }
 export type SchemaAcceptedResponse = components['schemas']['AcceptedResponse'];
 export type SchemaActiveModels = components['schemas']['ActiveModels'];
+export type SchemaActivityDay = components['schemas']['ActivityDay'];
 export type SchemaAgeBand = components['schemas']['AgeBand'];
 export type SchemaAnalysisResult = components['schemas']['AnalysisResult'];
+export type SchemaAnalyticsKpis = components['schemas']['AnalyticsKpis'];
+export type SchemaAnalyticsOverview = components['schemas']['AnalyticsOverview'];
+export type SchemaAnalyticsRange = components['schemas']['AnalyticsRange'];
 export type SchemaAnnotator = components['schemas']['Annotator'];
 export type SchemaAppliedTag = components['schemas']['AppliedTag'];
 export type SchemaChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
@@ -2079,9 +2636,11 @@ export type SchemaConversationSessionUpdate = components['schemas']['Conversatio
 export type SchemaCurrentUser = components['schemas']['CurrentUser'];
 export type SchemaCursorMeta = components['schemas']['CursorMeta'];
 export type SchemaCursorPageTranscriptMessage = components['schemas']['CursorPage_TranscriptMessage_'];
+export type SchemaEmotionCount = components['schemas']['EmotionCount'];
 export type SchemaErrorDetail = components['schemas']['ErrorDetail'];
 export type SchemaExplanationToken = components['schemas']['ExplanationToken'];
 export type SchemaForgotPasswordRequest = components['schemas']['ForgotPasswordRequest'];
+export type SchemaGranularity = components['schemas']['Granularity'];
 export type SchemaHealthResponse = components['schemas']['HealthResponse'];
 export type SchemaLoginRequest = components['schemas']['LoginRequest'];
 export type SchemaLoginResponse = components['schemas']['LoginResponse'];
@@ -2106,8 +2665,10 @@ export type SchemaPageReviewerNoteRevisionRead = components['schemas']['Page_Rev
 export type SchemaPageTagRead = components['schemas']['Page_TagRead_'];
 export type SchemaPageUserPublic = components['schemas']['Page_UserPublic_'];
 export type SchemaPermission = components['schemas']['Permission'];
+export type SchemaPersonAnalytics = components['schemas']['PersonAnalytics'];
 export type SchemaPersonCreate = components['schemas']['PersonCreate'];
 export type SchemaPersonRead = components['schemas']['PersonRead'];
+export type SchemaPersonReference = components['schemas']['PersonReference'];
 export type SchemaPersonSort = components['schemas']['PersonSort'];
 export type SchemaPersonUpdate = components['schemas']['PersonUpdate'];
 export type SchemaPredictionError = components['schemas']['PredictionError'];
@@ -2124,25 +2685,215 @@ export type SchemaReviewerNoteCreate = components['schemas']['ReviewerNoteCreate
 export type SchemaReviewerNoteRead = components['schemas']['ReviewerNoteRead'];
 export type SchemaReviewerNoteRevisionRead = components['schemas']['ReviewerNoteRevisionRead'];
 export type SchemaReviewerNoteUpdate = components['schemas']['ReviewerNoteUpdate'];
+export type SchemaRiskCount = components['schemas']['RiskCount'];
+export type SchemaRiskTransition = components['schemas']['RiskTransition'];
 export type SchemaRole = components['schemas']['Role'];
 export type SchemaSessionAnalysisProgressRead = components['schemas']['SessionAnalysisProgressRead'];
 export type SchemaSessionAnalysisResult = components['schemas']['SessionAnalysisResult'];
+export type SchemaSessionAnalytics = components['schemas']['SessionAnalytics'];
+export type SchemaSessionAnalyticsHeader = components['schemas']['SessionAnalyticsHeader'];
+export type SchemaSessionAnalyticsRow = components['schemas']['SessionAnalyticsRow'];
 export type SchemaSessionChannel = components['schemas']['SessionChannel'];
 export type SchemaSessionSort = components['schemas']['SessionSort'];
 export type SchemaSessionStatus = components['schemas']['SessionStatus'];
 export type SchemaSessionSummary = components['schemas']['SessionSummary'];
 export type SchemaSortDirection = components['schemas']['SortDirection'];
 export type SchemaSpeaker = components['schemas']['Speaker'];
+export type SchemaSpread = components['schemas']['Spread'];
 export type SchemaTagColor = components['schemas']['TagColor'];
 export type SchemaTagCreate = components['schemas']['TagCreate'];
 export type SchemaTagRead = components['schemas']['TagRead'];
 export type SchemaTokenPair = components['schemas']['TokenPair'];
 export type SchemaTranscriptMessage = components['schemas']['TranscriptMessage'];
+export type SchemaTrendPoint = components['schemas']['TrendPoint'];
+export type SchemaTurnPoint = components['schemas']['TurnPoint'];
+export type SchemaTurnReference = components['schemas']['TurnReference'];
 export type SchemaUserPublic = components['schemas']['UserPublic'];
 export type SchemaUserSettingsRead = components['schemas']['UserSettingsRead'];
 export type SchemaVocabularyResponse = components['schemas']['VocabularyResponse'];
 export type $defs = Record<string, never>;
 export interface operations {
+    overview_api_v1_analytics_overview_get: {
+        parameters: {
+            query?: {
+                /** @description First local day, inclusive. Default: 29 days before `to` */
+                from?: string | null;
+                /** @description Last local day, inclusive. Default: today in `tz` */
+                to?: string | null;
+                /** @description IANA zone the days are drawn in. Default: the caller's settings */
+                tz?: string | null;
+                /** @description Trend buckets. Default: day up to 31 days, week up to 183, else month */
+                granularity?: components["schemas"]["Granularity"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOverview"];
+                };
+            };
+            /** @description INVALID_TIMEZONE, INVALID_DATE_RANGE or DATE_RANGE_TOO_LONG */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    person_analytics_api_v1_analytics_persons__person_id__get: {
+        parameters: {
+            query?: {
+                /** @description First local day, inclusive. Default: 29 days before `to` */
+                from?: string | null;
+                /** @description Last local day, inclusive. Default: today in `tz` */
+                to?: string | null;
+                /** @description IANA zone the days are drawn in. Default: the caller's settings */
+                tz?: string | null;
+                /** @description Trend buckets. Default: day up to 31 days, week up to 183, else month */
+                granularity?: components["schemas"]["Granularity"] | null;
+            };
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonAnalytics"];
+                };
+            };
+            /** @description No such subject, or not yours to read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description INVALID_TIMEZONE, INVALID_DATE_RANGE or DATE_RANGE_TOO_LONG */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    session_analytics_api_v1_analytics_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionAnalytics"];
+                };
+            };
+            /** @description No such conversation, or not yours to read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     change_password_api_v1_auth_change_password_post: {
         parameters: {
             query?: never;

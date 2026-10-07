@@ -1,4 +1,4 @@
-"""How many statements each M5a-touched endpoint makes — pinned (ADR-042).
+"""How many statements each M5a- and M6-touched endpoint makes — pinned (ADR-042).
 
 On Neon every statement costs two round trips, about 0.4 s (M5a's measurement,
 ``architecture/07-m5a-analysis-backend.md`` §3). So a statement count is a
@@ -105,6 +105,29 @@ class TestStatementBudgets:
         # user + settings, the turn locked with its conversation, the
         # replacement, the resulting tags, the audit entry.
         assert len(seen) == 5, seen
+
+    @pytest.mark.parametrize("read", ["overview", "person", "session"])
+    async def test_every_analytics_read_is_two_statements(
+        self, api: AsyncClient, read: str
+    ) -> None:
+        """user + settings, then the read itself: one statement (ADR-054)."""
+        headers = await actor(api, f"budget-analytics-{read}@salience.example.com")
+        session, turns = await conversation(
+            api, headers, [("SUBJECT", RISKY), ("COUNSELOR", "Go on."), ("SUBJECT", RISKY)]
+        )
+        for turn in (turns[0], turns[2]):
+            await api.post(f"/messages/{turn['id']}:analyze", headers=headers)
+        path = {
+            "overview": "/analytics/overview",
+            "person": f"/analytics/persons/{session['person_id']}",
+            "session": f"/analytics/sessions/{session['id']}",
+        }[read]
+
+        with statements() as seen:
+            response = await api.get(path, params={"tz": "Asia/Calcutta"}, headers=headers)
+
+        assert response.status_code == 200, response.text
+        assert len(seen) == 2, seen
 
     async def test_a_warm_request_is_not_preceded_by_a_liveness_probe(
         self, api: AsyncClient

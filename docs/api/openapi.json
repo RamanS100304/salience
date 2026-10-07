@@ -44,6 +44,27 @@
         "title": "ActiveModels",
         "type": "object"
       },
+      "ActivityDay": {
+        "properties": {
+          "day": {
+            "description": "Local calendar day",
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "turns": {
+            "description": "Live turns sent that day, all speakers",
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "turns"
+        ],
+        "title": "ActivityDay",
+        "type": "object"
+      },
       "AgeBand": {
         "description": "Coarse age grouping for a subject.\n\nDeliberately banded rather than a date of birth. ADR-008 makes subjects\npseudonymous by schema, and an exact age is re-identifying in a small\ncohort while a band is not. Nullable on the model: absent means \"not\nrecorded\", so there is no separate ``UNKNOWN`` member competing with NULL to\nmean the same thing.",
         "enum": [
@@ -126,6 +147,255 @@
           "explainability"
         ],
         "title": "AnalysisResult",
+        "type": "object"
+      },
+      "AnalyticsKpis": {
+        "description": "The headline figures for a scope.",
+        "properties": {
+          "analysed": {
+            "description": "Subject turns with a completed analysis",
+            "title": "Analysed",
+            "type": "integer"
+          },
+          "awaiting": {
+            "description": "Subject turns with no completed analysis yet",
+            "title": "Awaiting",
+            "type": "integer"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/Spread",
+            "description": "The risk classifier's confidence"
+          },
+          "dominant_emotion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Despair",
+                  "Anxiety",
+                  "Anger",
+                  "Sadness",
+                  "Fear",
+                  "Hope",
+                  "Neutral",
+                  "Joy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most frequent emotion; ties go to the label ADR-015 lists first",
+            "title": "Dominant Emotion"
+          },
+          "high_risk": {
+            "description": "Turns rated High with confidence at or above `high_risk_threshold`",
+            "title": "High Risk",
+            "type": "integer"
+          },
+          "high_risk_threshold": {
+            "description": "The caller's own threshold, from their settings",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "High Risk Threshold",
+            "type": "number"
+          },
+          "highest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The highest risk: highest score, then most confident, then most recent"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lowest risk: lowest score, then most confident, then most recent"
+          },
+          "people": {
+            "description": "Subjects in scope (for one subject or conversation, 1)",
+            "title": "People",
+            "type": "integer"
+          },
+          "people_active": {
+            "description": "Subjects with at least one turn in the range",
+            "title": "People Active",
+            "type": "integer"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/Spread",
+            "description": "Ordinal risk: Low 1, Medium 2, High 3"
+          },
+          "sessions_active": {
+            "description": "Conversations with at least one turn in the range",
+            "title": "Sessions Active",
+            "type": "integer"
+          },
+          "subject_turns": {
+            "description": "Turns spoken by the subject \u2014 the analysable ones",
+            "title": "Subject Turns",
+            "type": "integer"
+          },
+          "turns": {
+            "description": "Every live turn in the range, all speakers",
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "people_active",
+          "sessions_active",
+          "turns",
+          "subject_turns",
+          "analysed",
+          "awaiting",
+          "high_risk",
+          "high_risk_threshold",
+          "risk",
+          "confidence",
+          "dominant_emotion",
+          "highest",
+          "lowest"
+        ],
+        "title": "AnalyticsKpis",
+        "type": "object"
+      },
+      "AnalyticsOverview": {
+        "description": "The dashboard: everything in the caller's scope, in one read.",
+        "properties": {
+          "activity": {
+            "description": "Every day of the range, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/ActivityDay"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "emotion_distribution": {
+            "items": {
+              "$ref": "#/components/schemas/EmotionCount"
+            },
+            "title": "Emotion Distribution",
+            "type": "array"
+          },
+          "high_risk_sessions": {
+            "description": "Conversations with high-risk turns in the range, the most first",
+            "items": {
+              "$ref": "#/components/schemas/SessionAnalyticsRow"
+            },
+            "title": "High Risk Sessions",
+            "type": "array"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/AnalyticsKpis"
+          },
+          "range": {
+            "$ref": "#/components/schemas/AnalyticsRange"
+          },
+          "recent_sessions": {
+            "description": "The conversations with the latest turns in the range, newest first",
+            "items": {
+              "$ref": "#/components/schemas/SessionAnalyticsRow"
+            },
+            "title": "Recent Sessions",
+            "type": "array"
+          },
+          "risk_distribution": {
+            "items": {
+              "$ref": "#/components/schemas/RiskCount"
+            },
+            "title": "Risk Distribution",
+            "type": "array"
+          },
+          "transitions": {
+            "description": "All nine pairs, zeros included",
+            "items": {
+              "$ref": "#/components/schemas/RiskTransition"
+            },
+            "title": "Transitions",
+            "type": "array"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            },
+            "title": "Trend",
+            "type": "array"
+          }
+        },
+        "required": [
+          "range",
+          "kpis",
+          "risk_distribution",
+          "emotion_distribution",
+          "trend",
+          "activity",
+          "transitions",
+          "recent_sessions",
+          "high_risk_sessions"
+        ],
+        "title": "AnalyticsOverview",
+        "type": "object"
+      },
+      "AnalyticsRange": {
+        "description": "The window a read covers, as the server resolved it (ADR-055).",
+        "properties": {
+          "days": {
+            "description": "Calendar days in the range",
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "end_date": {
+            "description": "Last local day in the range, inclusive",
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "granularity": {
+            "$ref": "#/components/schemas/Granularity",
+            "description": "How the trend buckets the range"
+          },
+          "max_days": {
+            "description": "The longest range the server accepts",
+            "title": "Max Days",
+            "type": "integer"
+          },
+          "start_date": {
+            "description": "First local day in the range, inclusive",
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "IANA zone every day, week and month boundary is drawn in",
+            "examples": [
+              "Asia/Kolkata"
+            ],
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "days",
+          "timezone",
+          "granularity",
+          "max_days"
+        ],
+        "title": "AnalyticsRange",
         "type": "object"
       },
       "Annotator": {
@@ -582,6 +852,42 @@
         "title": "CursorPage[TranscriptMessage]",
         "type": "object"
       },
+      "EmotionCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "emotion": {
+            "enum": [
+              "Despair",
+              "Anxiety",
+              "Anger",
+              "Sadness",
+              "Fear",
+              "Hope",
+              "Neutral",
+              "Joy"
+            ],
+            "title": "Emotion",
+            "type": "string"
+          },
+          "share": {
+            "description": "Of analysed turns; 0 when there are none",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "emotion",
+          "count",
+          "share"
+        ],
+        "title": "EmotionCount",
+        "type": "object"
+      },
       "ErrorDetail": {
         "description": "One field-level validation failure inside a ProblemDetail.",
         "properties": {
@@ -670,6 +976,16 @@
         ],
         "title": "ForgotPasswordRequest",
         "type": "object"
+      },
+      "Granularity": {
+        "description": "How an analytics trend buckets time (architecture \u00a79).\n\nThe values are PostgreSQL ``date_trunc`` fields, deliberately: the service\npasses one straight through as a bound parameter, and a value outside this\nenum never reaches the database. Weeks start on Monday (ISO 8601), which is\nwhat ``date_trunc('week', \u2026)`` does.",
+        "enum": [
+          "day",
+          "week",
+          "month"
+        ],
+        "title": "Granularity",
+        "type": "string"
       },
       "HealthResponse": {
         "description": "Liveness. Answers \"is this process running\", nothing more.",
@@ -1368,6 +1684,76 @@
         "title": "Permission",
         "type": "string"
       },
+      "PersonAnalytics": {
+        "description": "One subject over time.",
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityDay"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "emotion_distribution": {
+            "items": {
+              "$ref": "#/components/schemas/EmotionCount"
+            },
+            "title": "Emotion Distribution",
+            "type": "array"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/AnalyticsKpis"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonReference"
+          },
+          "range": {
+            "$ref": "#/components/schemas/AnalyticsRange"
+          },
+          "risk_distribution": {
+            "items": {
+              "$ref": "#/components/schemas/RiskCount"
+            },
+            "title": "Risk Distribution",
+            "type": "array"
+          },
+          "sessions": {
+            "description": "Every conversation with a turn in the range, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/SessionAnalyticsRow"
+            },
+            "title": "Sessions",
+            "type": "array"
+          },
+          "transitions": {
+            "items": {
+              "$ref": "#/components/schemas/RiskTransition"
+            },
+            "title": "Transitions",
+            "type": "array"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            },
+            "title": "Trend",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person",
+          "range",
+          "kpis",
+          "risk_distribution",
+          "emotion_distribution",
+          "trend",
+          "activity",
+          "transitions",
+          "sessions"
+        ],
+        "title": "PersonAnalytics",
+        "type": "object"
+      },
       "PersonCreate": {
         "description": "Everything needed to create a subject. The owner is the caller.",
         "properties": {
@@ -1495,6 +1881,25 @@
           "updated_at"
         ],
         "title": "PersonRead",
+        "type": "object"
+      },
+      "PersonReference": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ],
+        "title": "PersonReference",
         "type": "object"
       },
       "PersonSort": {
@@ -2068,6 +2473,71 @@
         "title": "ReviewerNoteUpdate",
         "type": "object"
       },
+      "RiskCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "share": {
+            "description": "Of analysed turns; 0 when there are none",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "level",
+          "count",
+          "share"
+        ],
+        "title": "RiskCount",
+        "type": "object"
+      },
+      "RiskTransition": {
+        "description": "How often one analysed turn's risk was followed by another's (\u00a79).",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "from_level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "From Level",
+            "type": "string"
+          },
+          "to_level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "To Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_level",
+          "to_level",
+          "count"
+        ],
+        "title": "RiskTransition",
+        "type": "object"
+      },
       "Role": {
         "description": "A user's assigned role. Stored on ``users.role``.",
         "enum": [
@@ -2165,6 +2635,290 @@
           "progress"
         ],
         "title": "SessionAnalysisResult",
+        "type": "object"
+      },
+      "SessionAnalytics": {
+        "description": "One conversation, whole: no date range applies.",
+        "properties": {
+          "emotion_distribution": {
+            "items": {
+              "$ref": "#/components/schemas/EmotionCount"
+            },
+            "title": "Emotion Distribution",
+            "type": "array"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/AnalyticsKpis"
+          },
+          "risk_distribution": {
+            "items": {
+              "$ref": "#/components/schemas/RiskCount"
+            },
+            "title": "Risk Distribution",
+            "type": "array"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionAnalyticsHeader"
+          },
+          "summary": {
+            "description": "A fixed template over the figures above (\u00a79), not generated text. It describes model output and is not a clinical assessment",
+            "title": "Summary",
+            "type": "string"
+          },
+          "transitions": {
+            "items": {
+              "$ref": "#/components/schemas/RiskTransition"
+            },
+            "title": "Transitions",
+            "type": "array"
+          },
+          "turns": {
+            "description": "Analysed turns only",
+            "items": {
+              "$ref": "#/components/schemas/TurnPoint"
+            },
+            "title": "Turns",
+            "type": "array"
+          },
+          "words_per_turn": {
+            "$ref": "#/components/schemas/Spread",
+            "description": "Every live turn, all speakers"
+          }
+        },
+        "required": [
+          "session",
+          "kpis",
+          "words_per_turn",
+          "risk_distribution",
+          "emotion_distribution",
+          "turns",
+          "transitions",
+          "summary"
+        ],
+        "title": "SessionAnalytics",
+        "type": "object"
+      },
+      "SessionAnalyticsHeader": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/SessionChannel"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`ended_at - started_at` (\u00a79: session length); null while it has no end",
+            "title": "Duration Seconds"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "first_turn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Turn At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_turn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Turn At"
+          },
+          "person_code": {
+            "title": "Person Code",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SessionStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "turn_span_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the first turn to the last",
+            "title": "Turn Span Seconds"
+          }
+        },
+        "required": [
+          "id",
+          "person_id",
+          "person_code",
+          "title",
+          "status",
+          "channel",
+          "started_at",
+          "ended_at",
+          "duration_seconds",
+          "first_turn_at",
+          "last_turn_at",
+          "turn_span_seconds"
+        ],
+        "title": "SessionAnalyticsHeader",
+        "type": "object"
+      },
+      "SessionAnalyticsRow": {
+        "description": "One conversation's figures inside a scope.",
+        "properties": {
+          "analysed": {
+            "title": "Analysed",
+            "type": "integer"
+          },
+          "dominant_emotion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Despair",
+                  "Anxiety",
+                  "Anger",
+                  "Sadness",
+                  "Fear",
+                  "Hope",
+                  "Neutral",
+                  "Joy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dominant Emotion"
+          },
+          "high_risk": {
+            "title": "High Risk",
+            "type": "integer"
+          },
+          "last_activity_at": {
+            "description": "Its latest turn in the range",
+            "format": "date-time",
+            "title": "Last Activity At",
+            "type": "string"
+          },
+          "peak_risk": {
+            "anyOf": [
+              {
+                "enum": [
+                  "High",
+                  "Medium",
+                  "Low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Risk"
+          },
+          "person_code": {
+            "title": "Person Code",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "risk_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Mean"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SessionStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "turns": {
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "person_id",
+          "person_code",
+          "title",
+          "status",
+          "started_at",
+          "last_activity_at",
+          "turns",
+          "analysed",
+          "high_risk",
+          "risk_mean",
+          "peak_risk",
+          "dominant_emotion"
+        ],
+        "title": "SessionAnalyticsRow",
         "type": "object"
       },
       "SessionChannel": {
@@ -2284,6 +3038,41 @@
         ],
         "title": "Speaker",
         "type": "string"
+      },
+      "Spread": {
+        "description": "A mean with its spread.",
+        "properties": {
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when there are no values",
+            "title": "Mean"
+          },
+          "sd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sample standard deviation; null below two values",
+            "title": "Sd"
+          }
+        },
+        "required": [
+          "mean",
+          "sd"
+        ],
+        "title": "Spread",
+        "type": "object"
       },
       "TagColor": {
         "description": "The hues a tag may carry \u2014 names, never colour values (ADR-045).\n\nA tag stores which of eight palette slots it uses, not a hex string, for\nthe same reason the emotion palette is keyed by label (ADR-015): frontend\ninvariant 5 says no component hard-codes a colour, so the design system maps\neach slot to a token, and a slot it forgot is a TypeScript error rather than\nan arbitrary colour a user typed. None is named for risk \u2014 red is left out\non purpose \u2014 and a tag's meaning is always its name, never its colour.",
@@ -2463,6 +3252,260 @@
         "title": "TranscriptMessage",
         "type": "object"
       },
+      "TrendPoint": {
+        "description": "One bucket of the trend. Buckets with no turns are present, with nulls.",
+        "properties": {
+          "analysed": {
+            "title": "Analysed",
+            "type": "integer"
+          },
+          "bucket": {
+            "description": "The bucket's first local day. The first and last may begin outside the range when the range does not start on a bucket boundary",
+            "format": "date",
+            "title": "Bucket",
+            "type": "string"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/Spread"
+          },
+          "confidence_moving_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Moving Average"
+          },
+          "emotions": {
+            "description": "All eight, in ADR-015 order",
+            "items": {
+              "$ref": "#/components/schemas/EmotionCount"
+            },
+            "title": "Emotions",
+            "type": "array"
+          },
+          "high_risk": {
+            "title": "High Risk",
+            "type": "integer"
+          },
+          "risk": {
+            "description": "High, Medium, Low",
+            "items": {
+              "$ref": "#/components/schemas/RiskCount"
+            },
+            "title": "Risk",
+            "type": "array"
+          },
+          "risk_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Mean"
+          },
+          "risk_moving_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean of this and up to six earlier buckets' means, skipping empty ones",
+            "title": "Risk Moving Average"
+          },
+          "turns": {
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucket",
+          "turns",
+          "analysed",
+          "high_risk",
+          "risk_mean",
+          "risk_moving_average",
+          "risk",
+          "confidence",
+          "confidence_moving_average",
+          "emotions"
+        ],
+        "title": "TrendPoint",
+        "type": "object"
+      },
+      "TurnPoint": {
+        "description": "One analysed turn, in reading order.",
+        "properties": {
+          "emotion_confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Emotion Confidence",
+            "type": "number"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "primary_emotion": {
+            "enum": [
+              "Despair",
+              "Anxiety",
+              "Anger",
+              "Sadness",
+              "Fear",
+              "Hope",
+              "Neutral",
+              "Joy"
+            ],
+            "title": "Primary Emotion",
+            "type": "string"
+          },
+          "risk_confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Risk Confidence",
+            "type": "number"
+          },
+          "risk_level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "risk_score": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Risk Score",
+            "type": "integer"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "sequence_no": {
+            "title": "Sequence No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message_id",
+          "sequence_no",
+          "sent_at",
+          "risk_level",
+          "risk_score",
+          "risk_confidence",
+          "primary_emotion",
+          "emotion_confidence"
+        ],
+        "title": "TurnPoint",
+        "type": "object"
+      },
+      "TurnReference": {
+        "description": "A turn named beside a figure, with enough to link to it and quote it.",
+        "properties": {
+          "excerpt": {
+            "description": "The turn's opening characters",
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "excerpt_truncated": {
+            "description": "Whether the turn continues past the excerpt",
+            "title": "Excerpt Truncated",
+            "type": "boolean"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "person_code": {
+            "title": "Person Code",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "primary_emotion": {
+            "enum": [
+              "Despair",
+              "Anxiety",
+              "Anger",
+              "Sadness",
+              "Fear",
+              "Hope",
+              "Neutral",
+              "Joy"
+            ],
+            "title": "Primary Emotion",
+            "type": "string"
+          },
+          "risk_confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Risk Confidence",
+            "type": "number"
+          },
+          "risk_level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "sequence_no": {
+            "title": "Sequence No",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "session_title": {
+            "title": "Session Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "session_id",
+          "person_id",
+          "person_code",
+          "session_title",
+          "sequence_no",
+          "sent_at",
+          "excerpt",
+          "excerpt_truncated",
+          "risk_level",
+          "risk_confidence",
+          "primary_emotion"
+        ],
+        "title": "TurnReference",
+        "type": "object"
+      },
       "UserPublic": {
         "description": "A user as seen by anyone permitted to see them.",
         "properties": {
@@ -2639,6 +3682,379 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/analytics/overview": {
+      "get": {
+        "description": "Headline figures, the risk and emotion distributions, the trend, daily activity, the risk transition matrix and the recent and high-risk conversations, over every subject the caller may read, in one read.",
+        "operationId": "overview_api_v1_analytics_overview_get",
+        "parameters": [
+          {
+            "description": "First local day, inclusive. Default: 29 days before `to`",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First local day, inclusive. Default: 29 days before `to`",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last local day, inclusive. Default: today in `tz`",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last local day, inclusive. Default: today in `tz`",
+              "title": "To"
+            }
+          },
+          {
+            "description": "IANA zone the days are drawn in. Default: the caller's settings",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone the days are drawn in. Default: the caller's settings",
+              "examples": [
+                "Asia/Kolkata"
+              ],
+              "title": "Tz"
+            }
+          },
+          {
+            "description": "Trend buckets. Default: day up to 31 days, week up to 183, else month",
+            "in": "query",
+            "name": "granularity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Granularity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Trend buckets. Default: day up to 31 days, week up to 183, else month",
+              "title": "Granularity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "INVALID_TIMEZONE, INVALID_DATE_RANGE or DATE_RANGE_TOO_LONG"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "The dashboard",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/persons/{person_id}": {
+      "get": {
+        "description": "The overview's figures for one subject, and one row per conversation.",
+        "operationId": "person_analytics_api_v1_analytics_persons__person_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "First local day, inclusive. Default: 29 days before `to`",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First local day, inclusive. Default: 29 days before `to`",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last local day, inclusive. Default: today in `tz`",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last local day, inclusive. Default: today in `tz`",
+              "title": "To"
+            }
+          },
+          {
+            "description": "IANA zone the days are drawn in. Default: the caller's settings",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone the days are drawn in. Default: the caller's settings",
+              "examples": [
+                "Asia/Kolkata"
+              ],
+              "title": "Tz"
+            }
+          },
+          {
+            "description": "Trend buckets. Default: day up to 31 days, week up to 183, else month",
+            "in": "query",
+            "name": "granularity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Granularity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Trend buckets. Default: day up to 31 days, week up to 183, else month",
+              "title": "Granularity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonAnalytics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such subject, or not yours to read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "INVALID_TIMEZONE, INVALID_DATE_RANGE or DATE_RANGE_TOO_LONG"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "One subject over time",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/sessions/{session_id}": {
+      "get": {
+        "description": "Every figure for one conversation, whole \u2014 no date range applies \u2014 with its risk by turn and a summary composed from the figures.",
+        "operationId": "session_analytics_api_v1_analytics_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnalytics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such conversation, or not yours to read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "One conversation",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v1/auth/change-password": {
       "post": {
         "description": "Signs out every other session, including the caller's.",
@@ -6156,6 +7572,10 @@
     {
       "description": "Reviewer notes and tags \u2014 what people thought about a turn. Any role may annotate any turn it may read; notes keep their edit history.",
       "name": "annotation"
+    },
+    {
+      "description": "Figures over analysed turns: the dashboard, one subject over time, and one conversation. Each read is one statement over the caller's read scope.",
+      "name": "analytics"
     }
   ]
 }

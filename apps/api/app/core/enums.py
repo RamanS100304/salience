@@ -144,3 +144,17 @@ class TagColor(StrEnum):
     ORANGE = "ORANGE"
     PINK = "PINK"
     PURPLE = "PURPLE"
+
+
+class Granularity(StrEnum):
+    """How an analytics trend buckets time (architecture §9).
+
+    The values are PostgreSQL ``date_trunc`` fields, deliberately: the service
+    passes one straight through as a bound parameter, and a value outside this
+    enum never reaches the database. Weeks start on Monday (ISO 8601), which is
+    what ``date_trunc('week', …)`` does.
+    """
+
+    DAY = "day"
+    WEEK = "week"
+    MONTH = "month"

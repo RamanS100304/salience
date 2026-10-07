@@ -68,6 +68,8 @@ class Message(UUIDPkMixin, TimestampMixin, SoftDeleteMixin, Base):
             "sent_at",
             postgresql_where=text("deleted_at IS NULL"),
         ),
+        # The date range every analytics query starts from (M6, migration 0006).
+        Index("ix_messages_sent_live", "sent_at", postgresql_where=text("deleted_at IS NULL")),
         # Retry safety. Partial, because the overwhelming majority of rows carry
         # no key — only imports and explicit client retries send one.
         Index(

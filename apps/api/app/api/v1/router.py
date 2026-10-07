@@ -10,6 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    analytics,
     auth,
     conversation_sessions,
     health,
@@ -64,7 +65,11 @@ api_router.include_router(notes.router)
 api_router.include_router(tags.router)
 api_router.include_router(tags.message_router)
 
-# M6  analytics
+# M6 — Analytics
+#
+# A new prefix; nothing above can match it.
+api_router.include_router(analytics.router)
+
 # M7  reports
 # M8  search
 # M9  settings, audit (and the model information page, on M4's /models)

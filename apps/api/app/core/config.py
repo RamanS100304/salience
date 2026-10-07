@@ -117,6 +117,13 @@ class Settings(BaseSettings):
     #: whatever the database's distance or the model's speed (ADR-043).
     ANALYSIS_BATCH_BUDGET_MS: int = Field(default=8_000, ge=500, le=60_000)
 
+    # -------------------------------------------------------------- analytics
+    #: The longest date range one analytics request may cover, in days. Every
+    #: chart's buckets come from ``generate_series`` over the range, so this is
+    #: what bounds the work a single request can ask for (ADR-055). Two years
+    #: of days is 731 points, which a chart still draws legibly.
+    ANALYTICS_MAX_RANGE_DAYS: int = Field(default=731, ge=7, le=3_660)
+
     # ---------------------------------------------------------------- storage
     STORAGE_BACKEND: StorageBackendName = "local"
     STORAGE_LOCAL_PATH: str = "var/storage"

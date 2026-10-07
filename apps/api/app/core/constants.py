@@ -35,3 +35,13 @@ DEFAULT_PAGE_SIZE: Final[int] = 25
 MAX_PAGE_SIZE: Final[int] = 100
 DEFAULT_CURSOR_LIMIT: Final[int] = 50
 MAX_CURSOR_LIMIT: Final[int] = 200
+
+#: How many conversations the dashboard's "recent" and "high-risk" lists hold.
+ANALYTICS_SESSION_LIST_LIMIT: Final[int] = 5
+
+#: The trailing window of the trend's moving average, in buckets (§9: a
+#: 7-point moving average).
+ANALYTICS_MOVING_AVERAGE_POINTS: Final[int] = 7
+
+#: Characters of a turn quoted beside its highest or lowest risk.
+ANALYTICS_EXCERPT_CHARS: Final[int] = 160

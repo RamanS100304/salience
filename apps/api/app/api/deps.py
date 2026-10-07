@@ -38,6 +38,7 @@ from app.core.security import AccessTokenClaims, decode_access_token
 from app.mail.contracts import Mailer
 from app.mail.registry import get_mailer
 from app.models.user import User
+from app.repositories.analytics_repository import AnalyticsRepository
 from app.repositories.annotation_repository import AnnotationRepository
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.auth_token_repository import (
@@ -54,6 +55,7 @@ from app.repositories.tag_repository import TagRepository
 from app.repositories.unit_of_work import SqlAlchemyUnitOfWork, UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.services.analysis_service import AnalysisService
+from app.services.analytics_service import AnalyticsService
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
 from app.services.message_service import MessageService
@@ -164,6 +166,10 @@ def get_tag_repository(session: DbSession) -> TagRepository:
 
 def get_annotation_repository(session: DbSession) -> AnnotationRepository:
     return AnnotationRepository(session)
+
+
+def get_analytics_repository(session: DbSession) -> AnalyticsRepository:
+    return AnalyticsRepository(session)
 
 
 def get_audit_service(session: DbSession) -> AuditService:
@@ -318,6 +324,13 @@ def get_tag_service(  # noqa: PLR0917 - FastAPI resolves these by name, never po
     )
 
 
+def get_analytics_service(
+    analytics: Annotated[AnalyticsRepository, Depends(get_analytics_repository)],
+    settings: AppSettings,
+) -> AnalyticsService:
+    return AnalyticsService(analytics, max_range_days=settings.ANALYTICS_MAX_RANGE_DAYS)
+
+
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AuditServiceDep = Annotated[AuditService, Depends(get_audit_service)]
@@ -327,6 +340,7 @@ MessageServiceDep = Annotated[MessageService, Depends(get_message_service)]
 AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
 NoteServiceDep = Annotated[NoteService, Depends(get_note_service)]
 TagServiceDep = Annotated[TagService, Depends(get_tag_service)]
+AnalyticsServiceDep = Annotated[AnalyticsService, Depends(get_analytics_service)]
 
 
 # --------------------------------------------------------------------- auth --

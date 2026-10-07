@@ -169,3 +169,35 @@ export type TagPage = Schemas['Page_TagRead_'];
 export type AppliedTag = Schemas['AppliedTag'];
 export type MessageTags = Schemas['MessageTags'];
 export type MessageTagsUpdate = Schemas['MessageTagsUpdate'];
+
+// ------------------------------------------------------- M6: analytics
+//
+// Three reads, each one statement over the caller's read scope (ADR-054):
+// `GET /analytics/overview`, `/analytics/persons/{id}` and
+// `/analytics/sessions/{id}`. Every figure that cannot be computed is `null`,
+// never absent and never 0. Distributions list every label in the
+// vocabulary's own order, zeros included. Dates are local calendar days in
+// `range.timezone`, which the server answers with the canonical IANA name it
+// used (ADR-055).
+
+export type Granularity = Schemas['Granularity'];
+/** The window a read covers, as the server resolved it. */
+export type AnalyticsRange = Schemas['AnalyticsRange'];
+/** A mean with its sample standard deviation; `sd` is null below two values. */
+export type Spread = Schemas['Spread'];
+/** A turn named beside a figure: enough to link to it and quote it. */
+export type TurnReference = Schemas['TurnReference'];
+export type AnalyticsKpis = Schemas['AnalyticsKpis'];
+export type RiskCount = Schemas['RiskCount'];
+export type EmotionCount = Schemas['EmotionCount'];
+export type TrendPoint = Schemas['TrendPoint'];
+export type ActivityDay = Schemas['ActivityDay'];
+/** One cell of the risk transition matrix; all nine are always present. */
+export type RiskTransition = Schemas['RiskTransition'];
+export type SessionAnalyticsRow = Schemas['SessionAnalyticsRow'];
+export type AnalyticsOverview = Schemas['AnalyticsOverview'];
+export type PersonReference = Schemas['PersonReference'];
+export type PersonAnalytics = Schemas['PersonAnalytics'];
+export type SessionAnalyticsHeader = Schemas['SessionAnalyticsHeader'];
+export type TurnPoint = Schemas['TurnPoint'];
+export type SessionAnalytics = Schemas['SessionAnalytics'];
