@@ -37,7 +37,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     // suppressHydrationWarning is required by next-themes: it writes the theme
     // class onto <html> before React hydrates, which is a deliberate mismatch.
-    <html lang="en" className="dark" suppressHydrationWarning>
+    //
+    // data-scroll-behavior (M6): globals.css scrolls smoothly, and Next 15.5
+    // warns that a later version will stop switching that off during route
+    // changes unless told to. This keeps today's behaviour — an instant jump on
+    // navigation, smooth scrolling within a page — and silences the warning the
+    // first client-side navigation printed (M6's range controls were the first).
+    <html lang="en" className="dark" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className={cn(GeistSans.variable, GeistMono.variable, 'min-h-dvh font-sans')}>
         <Providers>{children}</Providers>
       </body>
