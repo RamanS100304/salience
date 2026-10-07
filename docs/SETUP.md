@@ -133,6 +133,20 @@ overwrites a password you have changed. It refuses to run when
 environment is how demo accounts become an incident. Set `SEED_PASSWORD` to use
 your own.
 
+**The demo dataset (M6).** For a dashboard with something to draw:
+
+```powershell
+.\scripts\seed.ps1 -Demo     # or:  make seed-demo
+```
+
+It adds three subjects (`Demo A`, `Demo B`, `Demo C`) and twelve conversations
+spread over the last twelve weeks, owned by the seeded Researcher, and analyses
+every subject turn but one through the configured provider. Times are set in
+India's zone, and one conversation starts at 01:30 local time, so days drawn in
+the reader's zone can be seen. It is idempotent too; if a run stops part-way it
+says so, and you delete the three `Demo` subjects in the app and run it again.
+On Neon it takes a minute or two.
+
 The addresses sit under `example.com`, which RFC 2606 reserves for
 documentation. They are syntactically valid and cannot reach a real mailbox even
 if you configure SMTP later.

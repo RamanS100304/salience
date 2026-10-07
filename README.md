@@ -29,7 +29,7 @@ Full walkthrough, including the Neon database: **[`docs/SETUP.md`](docs/SETUP.md
 .\scripts\bootstrap.ps1     # install everything, generate a JWT secret
 # → fill in the two Neon URLs in apps/api/.env
 .\scripts\migrate.ps1       # create the schema
-.\scripts\seed.ps1          # three demo accounts, one per role
+.\scripts\seed.ps1          # three demo accounts, one per role (-Demo: and a dataset)
 .\scripts\dev.ps1           # API on :8000, web on :3000
 ```
 
@@ -144,8 +144,8 @@ containers
 | M2      | App shell & navigation                      | ✅         |
 | M3      | Conversation manager                        | ✅         |
 | M4      | AI service layer                            | ✅         |
-| M5      | Conversation analysis (M5a backend, M5b UI) | 🟡         |
-| M6      | Analytics & dashboard                       |            |
+| M5      | Conversation analysis (M5a backend, M5b UI) | ✅         |
+| M6      | Analytics & dashboard (M6a backend, M6b UI) | 🟡         |
 | M7      | Reports                                     |            |
 | M8      | Search & filters                            |            |
 | M9      | Settings & governance                       |            |
