@@ -1,9 +1,11 @@
+import { BarChart3 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { AnalysisWorkspace } from '@/features/analysis/components/analysis-workspace';
 import { TurnFooter, TurnMeta } from '@/features/analysis/components/turn-signals';
 import { getDisclaimerText } from '@/features/analysis/queries';
@@ -108,12 +110,22 @@ export default async function SessionPage({ params }: SessionPageProps) {
           </>
         }
         actions={
-          canWrite ? (
-            <>
-              <SessionLifecycleButton personId={person.id} session={session} />
-              <SessionRowActions personId={person.id} session={session} afterDelete="navigate" />
-            </>
-          ) : undefined
+          <>
+            {/* A link, not the charts: they live on their own route so the
+                workspace never loads the chart library (M6). */}
+            <Button asChild variant="outline">
+              <Link href={`/persons/${person.id}/sessions/${session.id}/analytics`}>
+                <BarChart3 aria-hidden />
+                Analytics
+              </Link>
+            </Button>
+            {canWrite ? (
+              <>
+                <SessionLifecycleButton personId={person.id} session={session} />
+                <SessionRowActions personId={person.id} session={session} afterDelete="navigate" />
+              </>
+            ) : null}
+          </>
         }
       />
 

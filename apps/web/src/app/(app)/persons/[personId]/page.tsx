@@ -1,10 +1,13 @@
+import { BarChart3 } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { SkeletonTable } from '@/components/shared/skeletons';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { requirePermission } from '@/features/auth/queries';
 import { PersonFacts } from '@/features/persons/components/person-facts';
 import { PersonRowActions } from '@/features/persons/components/person-row-actions';
@@ -88,12 +91,21 @@ export default async function PersonPage({ params, searchParams }: PersonPagePro
         }
         eyebrow={<Badge variant="outline">Subject</Badge>}
         actions={
-          canWrite ? (
-            <>
-              <NewSessionButton personId={person.id} />
-              <PersonRowActions person={person} afterDelete="navigate" />
-            </>
-          ) : undefined
+          <>
+            {/* Every role may read a subject's figures (M6); only the writes are gated. */}
+            <Button asChild variant="outline">
+              <Link href={`/persons/${person.id}/analytics`}>
+                <BarChart3 aria-hidden />
+                Analytics
+              </Link>
+            </Button>
+            {canWrite ? (
+              <>
+                <NewSessionButton personId={person.id} />
+                <PersonRowActions person={person} afterDelete="navigate" />
+              </>
+            ) : null}
+          </>
         }
       />
 

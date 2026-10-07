@@ -6,6 +6,7 @@ import { CommandPalette } from '@/components/layout/command-palette';
 import { MobileNav } from '@/components/layout/mobile-nav';
 import { visibleSections } from '@/components/layout/nav-config';
 import { Sidebar } from '@/components/layout/sidebar';
+import { TimeZoneSync } from '@/components/layout/time-zone-sync';
 import { Topbar } from '@/components/layout/topbar';
 import { PageTransition } from '@/components/motion/page-transition';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -65,6 +66,7 @@ export function AppShell({ user, defaultSidebarCollapsed, children }: AppShellPr
           </div>
 
           <CommandPalette user={user} />
+          <TimeZoneSync />
         </div>
       </TooltipProvider>
     </UiStoreProvider>

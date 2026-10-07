@@ -4,7 +4,6 @@ import { AnimatedNumber } from '@/components/motion/animated-number';
 import { TrendIndicator, type TrendIndicatorProps } from '@/components/shared/trend-indicator';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatConfidence, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /**
@@ -45,11 +44,6 @@ export function KpiCard({
   accentClassName,
   className,
 }: KpiCardProps) {
-  const formatter =
-    format === 'percent'
-      ? (n: number) => formatConfidence(n, precision)
-      : (n: number) => formatNumber(Math.round(n));
-
   return (
     <Card className={cn('bg-surface/60 p-5', className)}>
       <div className="flex items-start justify-between gap-3">
@@ -68,7 +62,11 @@ export function KpiCard({
 
       <div className="mt-4 flex items-baseline gap-3">
         <span className="text-3xl font-semibold tabular-nums tracking-tight">
-          {typeof value === 'number' ? <AnimatedNumber value={value} format={formatter} /> : value}
+          {typeof value === 'number' ? (
+            <AnimatedNumber value={value} format={format} precision={precision} />
+          ) : (
+            value
+          )}
         </span>
         {trend ? <TrendIndicator {...trend} /> : null}
       </div>

@@ -79,6 +79,13 @@ export const endpoints = {
     list: () => `${API_V1}/tags`,
     create: () => `${API_V1}/tags`,
   },
+
+  // M6 — analytics: three reads, each one statement over the caller's scope (ADR-054)
+  analytics: {
+    overview: () => `${API_V1}/analytics/overview`,
+    person: (personId: string) => `${API_V1}/analytics/persons/${personId}`,
+    session: (sessionId: string) => `${API_V1}/analytics/sessions/${sessionId}`,
+  },
 } as const;
 
 export type EndpointBuilder = typeof endpoints;

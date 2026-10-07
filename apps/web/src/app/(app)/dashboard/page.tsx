@@ -1,144 +1,152 @@
-import { Activity, ArrowRight, BrainCircuit, Gauge, TriangleAlert, UsersRound } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { DisclaimerBanner } from '@/components/shared/disclaimer-banner';
-import { KpiCard } from '@/components/shared/kpi-card';
 import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { getDisclaimerText } from '@/features/analysis/queries';
+import { AnalyticsFilters } from '@/features/analytics/components/analytics-filters';
+import { AnalyticsKpiGrid } from '@/features/analytics/components/analytics-kpis';
+import { GettingStarted, RangeProblem } from '@/features/analytics/components/analytics-notices';
+import {
+  ActivityPanel,
+  ConfidencePanel,
+  EmotionPanel,
+  RiskDistributionPanel,
+  RiskTrendPanel,
+  TransitionsPanel,
+} from '@/features/analytics/components/analytics-panels';
+import {
+  AnalyticsContent,
+  AnalyticsTransition,
+} from '@/features/analytics/components/analytics-transition';
+import {
+  HighRiskConversations,
+  HighestRiskTurn,
+  RecentConversations,
+} from '@/features/analytics/components/conversation-lists';
+import { getOverview, rangeProblem, readAnalyticsRequest } from '@/features/analytics/queries';
 import { getCurrentUser } from '@/features/auth/queries';
+import { eager } from '@/lib/api/eager';
+import { toSearchParams } from '@/lib/table/search-params';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
+interface DashboardPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
 /**
- * Conversation Intelligence.
+ * Conversation Intelligence: everything the signed-in user may read, at a
+ * glance, over a range they choose.
  *
- * The signed-in landing page. Its KPI row is the layout M6 populates — the
- * cards are real components in their real positions, showing an em dash rather
- * than a fabricated zero, because a dashboard that invents numbers is worse
- * than one that admits it has none. The moment the analytics endpoints exist,
- * the values arrive and nothing here moves.
+ * One analytics request (ADR-054), started before anything is awaited, beside
+ * the user and the disclaimer wording: on Neon a request is a few round trips,
+ * and three of them in sequence would be most of the wait. The range lives in
+ * the address, so a view can be sent to someone else as it is.
+ *
+ * What each role sees is decided by the API, not here: an Admin and a Reviewer
+ * every subject, a Researcher their own. The page draws what comes back.
+ *
+ * **There is deliberately no `loading.tsx` beside this page** (nor beside
+ * `/analytics` or a subject's analytics). Measured on Next 15.5.25 in M6:
+ * with one, changing the range a second or more after the page loaded stalled
+ * 11 times in 16 — the new payload arrived and the navigation never committed —
+ * and without one, 0 in 32. A range change keeps the old figures on screen,
+ * dimmed (`AnalyticsContent`), which is the behaviour wanted anyway. M3's
+ * `/persons` list shows the same stall when sorting; that is recorded for a
+ * later module, not changed here.
  */
-
-const KPIS = [
-  {
-    label: 'People',
-    icon: UsersRound,
-    description: 'Pseudonymous subjects under analysis',
-  },
-  {
-    label: 'Messages analysed',
-    icon: BrainCircuit,
-    description: 'Across every conversation session',
-  },
-  {
-    label: 'High-risk messages',
-    icon: TriangleAlert,
-    description: 'Above your configured threshold',
-    accentClassName: 'text-risk-high',
-  },
-  {
-    label: 'Average confidence',
-    icon: Gauge,
-    description: 'Mean model confidence, with its spread',
-  },
-] as const;
-
-const GETTING_STARTED = [
-  {
-    step: '01',
-    title: 'Add a person',
-    body: 'Create a pseudonymous subject. No name, email, or contact field exists anywhere in the schema — that is enforced by the database, not by policy.',
-  },
-  {
-    step: '02',
-    title: 'Import a conversation',
-    body: 'Paste a transcript or import CSV and JSON. Each message is stored in sequence with its timestamp and speaker.',
-  },
-  {
-    step: '03',
-    title: 'Read the explanation',
-    body: 'Every message gets a risk level, an emotion, a confidence score, and the per-word weights that drove them.',
-  },
-] as const;
-
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: DashboardPageProps) {
+  const request = await readAnalyticsRequest(toSearchParams(await searchParams));
+  const pendingOverview = eager(getOverview(request));
+  const pendingDisclaimer = getDisclaimerText();
   const user = await getCurrentUser();
   const firstName = user.full_name.trim().split(/\s+/)[0] ?? user.full_name;
+  const canAddPeople = user.permissions.includes('person:write');
+
+  let overview;
+  try {
+    overview = await pendingOverview();
+  } catch (error) {
+    const problem = rangeProblem(error);
+    if (!problem) throw error;
+    return (
+      <div className="space-y-8">
+        <PageHeader title={`Welcome back, ${firstName}`} />
+        <RangeProblem detail={problem} resetHref="/dashboard" />
+      </div>
+    );
+  }
+
+  const { kpis, range } = overview;
 
   return (
     <div className="space-y-8">
       <PageHeader
         title={`Welcome back, ${firstName}`}
-        description="Conversation intelligence across every subject and session you have access to."
+        description="Conversation intelligence across every subject and conversation you have access to."
         actions={
-          <Button asChild>
-            <Link href="/persons">
-              Add a person
-              <ArrowRight aria-hidden />
-            </Link>
-          </Button>
+          canAddPeople ? (
+            <Button asChild variant={kpis.people ? 'outline' : 'default'}>
+              <Link href="/persons">
+                {kpis.people ? 'People' : 'Add a person'}
+                <ArrowRight aria-hidden />
+              </Link>
+            </Button>
+          ) : undefined
         }
       />
 
-      <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {KPIS.map((kpi) => (
-          <KpiCard
-            key={kpi.label}
-            label={kpi.label}
-            icon={kpi.icon}
-            accentClassName={'accentClassName' in kpi ? kpi.accentClassName : undefined}
-            value={
-              <span className="text-muted-foreground" title="No analysed conversations yet">
-                —
-              </span>
-            }
-            description={kpi.description}
-          />
-        ))}
-      </section>
+      <AnalyticsTransition>
+        <AnalyticsFilters range={range} />
+        <AnalyticsContent>
+          <AnalyticsKpiGrid kpis={kpis} />
 
-      <section className="space-y-4">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold tracking-tight">Getting started</h2>
-          <p className="text-muted-foreground text-sm">
-            Three steps from an empty workspace to an explained conversation.
-          </p>
-        </div>
+          {kpis.people === 0 ? (
+            <GettingStarted />
+          ) : (
+            <>
+              <div className="grid gap-6 lg:grid-cols-3">
+                <RiskTrendPanel
+                  className="lg:col-span-2"
+                  trend={overview.trend}
+                  granularity={range.granularity}
+                  risk={kpis.risk}
+                />
+                <RiskDistributionPanel
+                  distribution={overview.risk_distribution}
+                  analysed={kpis.analysed}
+                />
+              </div>
+              <div className="grid gap-6 lg:grid-cols-2">
+                <EmotionPanel distribution={overview.emotion_distribution} />
+                <ConfidencePanel
+                  trend={overview.trend}
+                  granularity={range.granularity}
+                  confidence={kpis.confidence}
+                />
+              </div>
+              <ActivityPanel activity={overview.activity} />
+              <div className="grid gap-6 lg:grid-cols-2">
+                <TransitionsPanel transitions={overview.transitions} />
+                <div className="space-y-6">
+                  <HighestRiskTurn turn={kpis.highest} timeZone={range.timezone} />
+                  <HighRiskConversations
+                    rows={overview.high_risk_sessions}
+                    threshold={kpis.high_risk_threshold}
+                    timeZone={range.timezone}
+                  />
+                </div>
+              </div>
+              <RecentConversations rows={overview.recent_sessions} timeZone={range.timezone} />
+            </>
+          )}
+        </AnalyticsContent>
+      </AnalyticsTransition>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          {GETTING_STARTED.map((item) => (
-            <Card key={item.step} className="bg-surface/60">
-              <CardContent className="space-y-3 p-5">
-                <span className="text-primary font-mono text-xs font-medium">{item.step}</span>
-                <p className="text-sm font-medium">{item.title}</p>
-                <p className="text-muted-foreground text-sm leading-relaxed">{item.body}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      <section className="space-y-4">
-        <div className="border-border bg-surface/40 flex flex-wrap items-center justify-between gap-4 rounded-xl border px-5 py-4">
-          <div className="flex items-start gap-3">
-            <Activity className="text-primary mt-0.5 size-4 shrink-0" aria-hidden />
-            <div className="space-y-1">
-              <p className="text-sm font-medium">Analytics arrive in Module 6</p>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Risk and emotion trends, the confidence distribution, the activity heatmap, and the
-                risk transition matrix all render into the grid above.
-              </p>
-            </div>
-          </div>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/analytics">See what is planned</Link>
-          </Button>
-        </div>
-
-        <DisclaimerBanner />
-      </section>
+      <DisclaimerBanner text={await pendingDisclaimer} />
     </div>
   );
 }

@@ -76,9 +76,8 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         label: 'Analytics',
         description: 'Risk, emotion and confidence trends over time',
         icon: BarChart3,
-        status: 'planned',
-        module: 'Module 6',
-        keywords: ['charts', 'trends', 'distribution', 'metrics'],
+        status: 'ready',
+        keywords: ['charts', 'trends', 'distribution', 'metrics', 'heatmap', 'transitions'],
       },
       {
         href: '/reports',
