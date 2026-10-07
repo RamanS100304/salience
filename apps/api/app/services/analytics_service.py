@@ -155,6 +155,7 @@ def _session_row(row: SessionStatsRow) -> SessionAnalyticsRow:
         started_at=row.started_at,
         last_activity_at=row.last_activity_at,
         turns=row.turns,
+        subject_turns=row.subject_turns,
         analysed=row.analysed,
         high_risk=row.high_risk,
         risk_mean=row.risk_mean,

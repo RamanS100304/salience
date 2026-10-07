@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card';
 import { formatConfidence, formatDateTime, formatNumber } from '@/lib/format';
 import type { SessionAnalyticsRow, SessionStatus, TurnReference } from '@/types/api';
 
-import { formatScore, plural } from '../describe';
+import { formatScore } from '../describe';
 
 /**
  * The dashboard's two lists of conversations, and the turn named beside the
@@ -24,6 +24,15 @@ const STATUS_LABEL: Record<SessionStatus, string> = {
 
 export function conversationHref(row: { person_id: string; session_id: string }): string {
   return `/persons/${row.person_id}/sessions/${row.session_id}`;
+}
+
+/**
+ * "4 of 5 analysed": read against the subject's turns, the only ones a model
+ * scores. Against every turn, a conversation with counsellor turns would look
+ * as if some of its turns were still waiting.
+ */
+function analysedOf(row: SessionAnalyticsRow): string {
+  return `${formatNumber(row.analysed)} of ${formatNumber(row.subject_turns)} analysed`;
 }
 
 function Row({ row, timeZone }: { row: SessionAnalyticsRow; timeZone: string }) {
@@ -43,10 +52,15 @@ function Row({ row, timeZone }: { row: SessionAnalyticsRow; timeZone: string }) 
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-2">
-          {row.peak_risk ? <RiskBadge level={row.peak_risk} size="sm" bare /> : null}
+          {row.peak_risk ? (
+            <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              Highest
+              <RiskBadge level={row.peak_risk} size="sm" bare />
+            </span>
+          ) : null}
           {row.dominant_emotion ? <EmotionChip emotion={row.dominant_emotion} size="sm" /> : null}
           <span className="text-muted-foreground w-24 text-right text-xs tabular-nums">
-            {row.analysed} of {plural(row.turns, 'turn')}
+            {analysedOf(row)}
           </span>
         </span>
       </Link>
@@ -214,7 +228,7 @@ export function PersonConversations({
                   Mean risk
                 </th>
                 <th scope="col" className="px-3 py-2 font-medium">
-                  Peak
+                  Highest
                 </th>
                 <th scope="col" className="px-5 py-2 font-medium">
                   Most frequent
@@ -236,7 +250,7 @@ export function PersonConversations({
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
-                    {row.analysed} / {formatNumber(row.turns)}
+                    {formatNumber(row.analysed)} of {formatNumber(row.subject_turns)}
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatNumber(row.high_risk)}

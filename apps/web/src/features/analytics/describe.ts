@@ -130,7 +130,9 @@ export function describeEmotions(distribution: readonly EmotionCount[]): string 
 
 export function describeActivity(days: readonly ActivityDay[]): string {
   const total = days.reduce((a, d) => a + d.turns, 0);
-  if (total === 0) return `No turns in these ${plural(days.length, 'day')}.`;
+  if (total === 0) {
+    return days.length === 1 ? 'No turns on this day.' : `No turns in these ${days.length} days.`;
+  }
   const active = days.filter((d) => d.turns > 0);
   const busiest = active.reduce((best, d) => (d.turns > best.turns ? d : best));
   return (

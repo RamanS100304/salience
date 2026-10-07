@@ -241,6 +241,7 @@ _SESSION_ROWS = f"""
 session_stats AS (
     SELECT session_id, person_id,
            count(*) AS turns,
+           count(*) FILTER (WHERE speaker = 'SUBJECT') AS subject_turns,
            count(prediction_id) AS analysed,
            count(*) FILTER (WHERE {_IS_HIGH_RISK}) AS high_risk,
            avg(risk_score)::float8 AS risk_mean,
@@ -260,7 +261,8 @@ session_emotions AS (
 session_rows AS (
     SELECT st.session_id, st.person_id, p.code AS person_code, cs.title,
            cs.status::text AS status, cs.started_at, st.last_activity_at,
-           st.turns, st.analysed, st.high_risk, st.risk_mean, st.peak_score,
+           st.turns, st.subject_turns, st.analysed, st.high_risk, st.risk_mean,
+           st.peak_score,
            se.primary_emotion AS dominant_emotion
     FROM session_stats AS st
     JOIN conversation_sessions AS cs ON cs.id = st.session_id

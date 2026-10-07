@@ -112,6 +112,7 @@ def stats(peak: int | None = 3) -> SessionStatsRow:
         started_at=T,
         last_activity_at=T,
         turns=6,
+        subject_turns=5,
         analysed=4,
         high_risk=1,
         risk_mean=2.25,
@@ -380,6 +381,13 @@ class TestTheShape:
         assert overview.recent_sessions[0].peak_risk == "High"
         assert person.sessions[0].peak_risk is None
         assert person.kpis.people == 1
+
+    async def test_a_conversation_row_counts_the_subjects_turns_apart(self) -> None:
+        """A row's analysed count is read against the analysable turns, not all turns."""
+        overview = await service(RecordingAnalytics()).overview(RangeRequest(), user())
+        row = overview.recent_sessions[0]
+
+        assert (row.turns, row.subject_turns, row.analysed) == (6, 5, 4)
 
     async def test_the_granularity_reaches_the_repository(self) -> None:
         repo = RecordingAnalytics()

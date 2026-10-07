@@ -2179,7 +2179,10 @@ export interface components {
              * @description Its latest turn in the range
              */
             last_activity_at: string;
-            /** Peak Risk */
+            /**
+             * Peak Risk
+             * @description The highest level any of its turns was rated
+             */
             peak_risk: ("High" | "Medium" | "Low") | null;
             /** Person Code */
             person_code: string;
@@ -2201,9 +2204,17 @@ export interface components {
              */
             started_at: string;
             status: components["schemas"]["SessionStatus"];
+            /**
+             * Subject Turns
+             * @description Turns spoken by the subject — the analysable ones
+             */
+            subject_turns: number;
             /** Title */
             title: string;
-            /** Turns */
+            /**
+             * Turns
+             * @description Every speaker's turns in the range
+             */
             turns: number;
         };
         /**

@@ -382,7 +382,9 @@ class TestTheFigures:
         # One high-risk turn each; S1's mean risk (2.25) is above S2's (2.0).
         assert [s["title"] for s in body["high_risk_sessions"]] == ["S1", "S2"]
         s1 = body["high_risk_sessions"][0]
-        assert (s1["turns"], s1["analysed"], s1["high_risk"]) == (6, 4, 1)
+        # Six turns, five of them the subject's, four analysed (one left awaiting).
+        assert (s1["turns"], s1["subject_turns"], s1["analysed"]) == (6, 5, 4)
+        assert s1["high_risk"] == 1
         assert s1["peak_risk"] == "High"
         assert s1["dominant_emotion"] == "Despair"
         assert s1["status"] == "CLOSED"

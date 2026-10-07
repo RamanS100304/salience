@@ -500,6 +500,7 @@ class SessionStatsRow:
     started_at: datetime
     last_activity_at: datetime
     turns: int
+    subject_turns: int
     analysed: int
     high_risk: int
     risk_mean: float | None

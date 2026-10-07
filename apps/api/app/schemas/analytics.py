@@ -155,11 +155,12 @@ class SessionAnalyticsRow(BaseModel):
     status: SessionStatus
     started_at: datetime
     last_activity_at: datetime = Field(description="Its latest turn in the range")
-    turns: int
+    turns: int = Field(description="Every speaker's turns in the range")
+    subject_turns: int = Field(description="Turns spoken by the subject — the analysable ones")
     analysed: int
     high_risk: int
     risk_mean: float | None
-    peak_risk: RiskLevel | None
+    peak_risk: RiskLevel | None = Field(description="The highest level any of its turns was rated")
     dominant_emotion: Emotion | None
 
 

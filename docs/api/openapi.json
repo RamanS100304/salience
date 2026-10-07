@@ -2859,6 +2859,7 @@
                 "type": "null"
               }
             ],
+            "description": "The highest level any of its turns was rated",
             "title": "Peak Risk"
           },
           "person_code": {
@@ -2894,11 +2895,17 @@
           "status": {
             "$ref": "#/components/schemas/SessionStatus"
           },
+          "subject_turns": {
+            "description": "Turns spoken by the subject \u2014 the analysable ones",
+            "title": "Subject Turns",
+            "type": "integer"
+          },
           "title": {
             "title": "Title",
             "type": "string"
           },
           "turns": {
+            "description": "Every speaker's turns in the range",
             "title": "Turns",
             "type": "integer"
           }
@@ -2912,6 +2919,7 @@
           "started_at",
           "last_activity_at",
           "turns",
+          "subject_turns",
           "analysed",
           "high_risk",
           "risk_mean",

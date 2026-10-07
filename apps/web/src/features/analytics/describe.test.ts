@@ -69,7 +69,13 @@ describe('descriptions', () => {
     );
     expect(describeConfidence([], 'month')).toMatch(/no analysed turns/);
     expect(describeEmotions([emotion('Joy', 0, 0)])).toMatch(/no analysed turns/);
-    expect(describeActivity([{ day: '2026-10-01', turns: 0 }])).toBe('No turns in these 1 day.');
+    expect(describeActivity([{ day: '2026-10-01', turns: 0 }])).toBe('No turns on this day.');
+    expect(
+      describeActivity([
+        { day: '2026-10-01', turns: 0 },
+        { day: '2026-10-02', turns: 0 },
+      ]),
+    ).toBe('No turns in these 2 days.');
     expect(describeRiskByTurn([])).toMatch(/no turn/);
   });
 
