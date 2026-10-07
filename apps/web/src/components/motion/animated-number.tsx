@@ -7,12 +7,17 @@ import { MOTION } from '@/lib/design/tokens';
 import { formatConfidence, formatNumber } from '@/lib/format';
 
 /**
- * A number that counts up to its value on first paint.
+ * A number that moves from its old value to its new one when it changes.
  *
- * Used on KPI cards, where the count-up is what makes a dashboard feel alive
- * rather than printed. Two rules keep it from becoming an annoyance:
+ * Used on KPI cards, where a range change should be seen to move the figures.
+ * Three rules keep it honest and out of the way:
  *
- * * It respects `prefers-reduced-motion` and renders the final value at once —
+ * * **The first paint is the true value.** The server renders it, and nothing
+ *   counts up from 0 on load. Until M6 the cards counted up from 0 after
+ *   hydration, so the HTML said "High-risk messages 0" until JavaScript ran,
+ *   and a slow load showed a false 0 beside "of 15 subject turns". On a
+ *   decision-support screen a number that is briefly wrong is wrong.
+ * * It respects `prefers-reduced-motion` and jumps to the new value at once —
  *   an animated number is exactly the kind of motion that triggers vestibular
  *   symptoms.
  * * It formats through `lib/format`, the formatters every table and chart
@@ -50,22 +55,25 @@ export function AnimatedNumber({
   className,
 }: AnimatedNumberProps) {
   const reducedMotion = useReducedMotion();
-  const [display, setDisplay] = useState(() => (reducedMotion ? value : 0));
-  const previous = useRef(reducedMotion ? value : 0);
+  const [display, setDisplay] = useState(value);
+  // What is on screen now: where the next change starts from, even when it
+  // interrupts one still in flight.
+  const shown = useRef(value);
 
   useEffect(() => {
+    if (shown.current === value) return;
     if (reducedMotion) {
+      shown.current = value;
       setDisplay(value);
-      previous.current = value;
       return;
     }
 
-    const controls = animate(previous.current, value, {
+    const controls = animate(shown.current, value, {
       duration: MOTION.chart,
       ease: MOTION.ease,
-      onUpdate: (latest) => setDisplay(latest),
-      onComplete: () => {
-        previous.current = value;
+      onUpdate: (latest) => {
+        shown.current = latest;
+        setDisplay(latest);
       },
     });
 
