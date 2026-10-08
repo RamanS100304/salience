@@ -250,6 +250,11 @@
             "description": "Every live turn in the range, all speakers",
             "title": "Turns",
             "type": "integer"
+          },
+          "unreviewed_high_risk": {
+            "description": "High-risk turns that no one has written a reviewer note on yet",
+            "title": "Unreviewed High Risk",
+            "type": "integer"
           }
         },
         "required": [
@@ -262,6 +267,7 @@
           "awaiting",
           "high_risk",
           "high_risk_threshold",
+          "unreviewed_high_risk",
           "risk",
           "confidence",
           "dominant_emotion",
@@ -282,6 +288,14 @@
             "title": "Activity",
             "type": "array"
           },
+          "attention": {
+            "description": "Subjects awaiting review, the most recent unreviewed turn first",
+            "items": {
+              "$ref": "#/components/schemas/AttentionItem"
+            },
+            "title": "Attention",
+            "type": "array"
+          },
           "emotion_distribution": {
             "items": {
               "$ref": "#/components/schemas/EmotionCount"
@@ -299,6 +313,16 @@
           },
           "kpis": {
             "$ref": "#/components/schemas/AnalyticsKpis"
+          },
+          "people_awaiting_review": {
+            "description": "Subjects with at least one unreviewed high-risk turn in the range",
+            "title": "People Awaiting Review",
+            "type": "integer"
+          },
+          "people_rising": {
+            "description": "Subjects with turns in the range whose latest conversation peaked higher than the one before",
+            "title": "People Rising",
+            "type": "integer"
           },
           "range": {
             "$ref": "#/components/schemas/AnalyticsRange"
@@ -343,7 +367,10 @@
           "activity",
           "transitions",
           "recent_sessions",
-          "high_risk_sessions"
+          "high_risk_sessions",
+          "attention",
+          "people_awaiting_review",
+          "people_rising"
         ],
         "title": "AnalyticsOverview",
         "type": "object"
@@ -455,6 +482,55 @@
           "tagged_at"
         ],
         "title": "AppliedTag",
+        "type": "object"
+      },
+      "AttentionItem": {
+        "description": "A subject with high-risk turns no one has reviewed.",
+        "properties": {
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rising",
+                  "steady",
+                  "falling"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their latest conversation's highest level against the one before; null with only one analysed conversation",
+            "title": "Direction"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/FlaggedMessage",
+            "description": "The most recent of them"
+          },
+          "person_code": {
+            "title": "Person Code",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "unreviewed": {
+            "description": "Their unreviewed high-risk turns in the range",
+            "title": "Unreviewed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_id",
+          "person_code",
+          "unreviewed",
+          "latest",
+          "direction"
+        ],
+        "title": "AttentionItem",
         "type": "object"
       },
       "ChangePasswordRequest": {
@@ -961,6 +1037,108 @@
           "type"
         ],
         "title": "ExplanationToken",
+        "type": "object"
+      },
+      "FlaggedMessage": {
+        "description": "A high-risk turn, quoted, with whether anyone has reviewed it.",
+        "properties": {
+          "excerpt": {
+            "description": "The turn's opening characters",
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "excerpt_truncated": {
+            "title": "Excerpt Truncated",
+            "type": "boolean"
+          },
+          "latest_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewNote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "note_count": {
+            "description": "Live reviewer notes on the turn",
+            "title": "Note Count",
+            "type": "integer"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "primary_emotion": {
+            "enum": [
+              "Despair",
+              "Anxiety",
+              "Anger",
+              "Sadness",
+              "Fear",
+              "Hope",
+              "Neutral",
+              "Joy"
+            ],
+            "title": "Primary Emotion",
+            "type": "string"
+          },
+          "reviewed": {
+            "description": "Whether it carries at least one reviewer note",
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "risk_level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "sequence_no": {
+            "title": "Sequence No",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "session_title": {
+            "title": "Session Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "session_id",
+          "person_id",
+          "session_title",
+          "sequence_no",
+          "sent_at",
+          "excerpt",
+          "excerpt_truncated",
+          "risk_level",
+          "primary_emotion",
+          "note_count",
+          "reviewed",
+          "latest_note"
+        ],
+        "title": "FlaggedMessage",
         "type": "object"
       },
       "ForgotPasswordRequest": {
@@ -1694,11 +1872,36 @@
             "title": "Activity",
             "type": "array"
           },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rising",
+                  "steady",
+                  "falling"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest conversation's highest level against the one before",
+            "title": "Direction"
+          },
           "emotion_distribution": {
             "items": {
               "$ref": "#/components/schemas/EmotionCount"
             },
             "title": "Emotion Distribution",
+            "type": "array"
+          },
+          "flagged": {
+            "description": "High-risk turns in the range, the newest first (at most 50)",
+            "items": {
+              "$ref": "#/components/schemas/FlaggedMessage"
+            },
+            "title": "Flagged",
             "type": "array"
           },
           "kpis": {
@@ -1749,7 +1952,9 @@
           "trend",
           "activity",
           "transitions",
-          "sessions"
+          "sessions",
+          "flagged",
+          "direction"
         ],
         "title": "PersonAnalytics",
         "type": "object"
@@ -2318,6 +2523,36 @@
         "title": "ResetPasswordRequest",
         "type": "object"
       },
+      "ReviewNote": {
+        "description": "The latest live reviewer note on a turn, quoted.",
+        "properties": {
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "excerpt_truncated": {
+            "title": "Excerpt Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "excerpt",
+          "excerpt_truncated",
+          "author_name",
+          "created_at"
+        ],
+        "title": "ReviewNote",
+        "type": "object"
+      },
       "ReviewerNoteCreate": {
         "additionalProperties": false,
         "properties": {
@@ -2647,6 +2882,14 @@
             "title": "Emotion Distribution",
             "type": "array"
           },
+          "flagged": {
+            "description": "Its high-risk turns, in reading order",
+            "items": {
+              "$ref": "#/components/schemas/FlaggedMessage"
+            },
+            "title": "Flagged",
+            "type": "array"
+          },
           "kpis": {
             "$ref": "#/components/schemas/AnalyticsKpis"
           },
@@ -2693,6 +2936,7 @@
           "emotion_distribution",
           "turns",
           "transitions",
+          "flagged",
           "summary"
         ],
         "title": "SessionAnalytics",
@@ -2908,6 +3152,11 @@
             "description": "Every speaker's turns in the range",
             "title": "Turns",
             "type": "integer"
+          },
+          "unreviewed_high_risk": {
+            "description": "Its high-risk turns with no reviewer note",
+            "title": "Unreviewed High Risk",
+            "type": "integer"
           }
         },
         "required": [
@@ -2922,6 +3171,7 @@
           "subject_turns",
           "analysed",
           "high_risk",
+          "unreviewed_high_risk",
           "risk_mean",
           "peak_risk",
           "dominant_emotion"

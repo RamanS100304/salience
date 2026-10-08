@@ -201,3 +201,10 @@ export type PersonAnalytics = Schemas['PersonAnalytics'];
 export type SessionAnalyticsHeader = Schemas['SessionAnalyticsHeader'];
 export type TurnPoint = Schemas['TurnPoint'];
 export type SessionAnalytics = Schemas['SessionAnalytics'];
+
+// The M6 review: who needs attention, and which way risk is going. A high-risk
+// turn is "reviewed" once it carries a live reviewer note.
+export type RiskDirection = NonNullable<Schemas['AttentionItem']['direction']>;
+export type ReviewNote = Schemas['ReviewNote'];
+export type FlaggedMessage = Schemas['FlaggedMessage'];
+export type AttentionItem = Schemas['AttentionItem'];

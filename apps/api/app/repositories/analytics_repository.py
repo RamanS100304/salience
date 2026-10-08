@@ -44,7 +44,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.labels import EMOTIONS
 from app.core.constants import (
+    ANALYTICS_ATTENTION_LIMIT,
     ANALYTICS_EXCERPT_CHARS,
+    ANALYTICS_FLAGGED_LIMIT,
     ANALYTICS_MOVING_AVERAGE_POINTS,
     ANALYTICS_SESSION_LIST_LIMIT,
 )
@@ -54,9 +56,12 @@ from app.repositories.protocols import (
     ActivityDayRow,
     AggregateRows,
     AnalyticsWindow,
+    AttentionRow,
+    FlaggedRow,
     KpiRow,
     OverviewRows,
     PersonRows,
+    PersonTrendRow,
     SessionRows,
     SessionStatsRow,
     SpreadRow,
@@ -88,6 +93,80 @@ _OWNED = " AND v.owner_id = CAST(:owner_id AS uuid)"
 #: caller's threshold (ADR-056).
 _IS_HIGH_RISK = "risk_level = 'High' AND risk_confidence >= CAST(:threshold AS numeric)"
 
+#: The high-risk turns in scope, and whether anyone has reviewed each: a turn is
+#: reviewed once it carries a live reviewer note (M6 review). The lateral count
+#: reads ``ix_reviewer_notes_message_created``, one probe per flagged turn.
+_FLAGGED = f"""
+flagged AS (
+    SELECT s.message_id, s.session_id, s.person_id, s.sequence_no, s.sent_at,
+           s.risk_level, s.primary_emotion, nr.note_count, nr.latest_note_id
+    FROM (SELECT * FROM scoped WHERE {_IS_HIGH_RISK}) AS s
+    CROSS JOIN LATERAL (
+        SELECT count(*) AS note_count,
+               (array_agg(n.id ORDER BY n.created_at DESC, n.id DESC))[1] AS latest_note_id
+        FROM reviewer_notes AS n
+        WHERE n.message_id = s.message_id AND n.deleted_at IS NULL
+    ) AS nr
+),
+flagged_rows AS (
+    SELECT f.message_id, f.session_id, f.person_id, cs.title AS session_title,
+           f.sequence_no, f.sent_at,
+           rtrim(left(m.content, CAST(:excerpt AS integer))) AS excerpt,
+           char_length(m.content) > CAST(:excerpt AS integer) AS excerpt_truncated,
+           f.risk_level, f.primary_emotion, f.note_count,
+           CASE WHEN n.id IS NULL THEN NULL ELSE json_build_object(
+               'excerpt', rtrim(left(n.body, CAST(:excerpt AS integer))),
+               'excerpt_truncated', char_length(n.body) > CAST(:excerpt AS integer),
+               'author_name', u.full_name,
+               'created_at', n.created_at
+           ) END AS latest_note
+    FROM flagged AS f
+    JOIN messages AS m ON m.id = f.message_id
+    JOIN conversation_sessions AS cs ON cs.id = f.session_id
+    LEFT JOIN reviewer_notes AS n ON n.id = f.latest_note_id
+    LEFT JOIN users AS u ON u.id = n.author_id
+)"""
+
+#: Whether a subject's risk is rising: the highest score of their latest
+#: analysed conversation against the one before it. Over the subject's whole
+#: history up to the range's end, not only the range, because "compared with
+#: last time" means last time, however long ago. "Latest" is by when the
+#: conversation started, the order the subject's timeline shows.
+#:
+#: Per subject, the two most recent conversations are found through
+#: ``conversation_sessions (person_id, started_at DESC)``, and only those two are
+#: scored. If the latest has no analysed turn yet, its peak is null and the
+#: direction is unknown: the page says so rather than reach back past it.
+#:
+#: The first version grouped the subject's whole history through the view: on
+#: 99,000 turns that cost 380 ms, and its row estimate pushed the statement over
+#: PostgreSQL's JIT threshold, which then spent 3 s compiling it (module record
+#: §2, ADR-061). ``__TREND_PEOPLE__`` names the subjects, every one already inside
+#: the caller's scope.
+_PERSON_TREND = """
+trend_people AS (__TREND_PEOPLE__),
+person_trend AS (
+    SELECT tp.person_id,
+           max(l.peak) FILTER (WHERE l.rn = 1) AS latest_peak,
+           max(l.peak) FILTER (WHERE l.rn = 2) AS previous_peak
+    FROM trend_people AS tp
+    CROSS JOIN LATERAL (
+        SELECT row_number() OVER (ORDER BY c.started_at DESC, c.id DESC) AS rn,
+               (SELECT max(v.risk_score) FROM v_message_analysis AS v
+                WHERE v.session_id = c.id AND v.prediction_id IS NOT NULL
+                  AND v.sent_at < CAST(:end AS timestamptz)) AS peak
+        FROM (
+            SELECT cs.id, cs.started_at
+            FROM conversation_sessions AS cs
+            WHERE cs.person_id = tp.person_id AND cs.deleted_at IS NULL
+              AND cs.started_at < CAST(:end AS timestamptz)
+            ORDER BY cs.started_at DESC, cs.id DESC
+            LIMIT 2
+        ) AS c
+    ) AS l
+    GROUP BY tp.person_id
+)"""
+
 #: Conversations and subjects with a turn in scope. Grouped by conversation
 #: first: ``count(DISTINCT …)`` over every turn sorts them all, which was about
 #: a tenth of a year's dashboard at 10⁵ turns (module record §2).
@@ -103,6 +182,7 @@ kpis AS (
            (SELECT sessions FROM active) AS sessions_active,
            (SELECT people FROM active) AS people_active,
            count(*) FILTER (WHERE {_IS_HIGH_RISK}) AS high_risk,
+           (SELECT count(*) FROM flagged WHERE note_count = 0) AS unreviewed_high_risk,
            json_build_object('mean', avg(risk_score)::float8,
                              'sd', stddev_samp(risk_score)::float8) AS risk,
            json_build_object('mean', avg(risk_confidence)::float8,
@@ -258,16 +338,22 @@ session_emotions AS (
     ORDER BY session_id, n DESC,
              array_position(CAST(:emotion_order AS text[]), primary_emotion)
 ),
+session_unreviewed AS (
+    SELECT session_id, count(*) AS unreviewed FROM flagged WHERE note_count = 0
+    GROUP BY session_id
+),
 session_rows AS (
     SELECT st.session_id, st.person_id, p.code AS person_code, cs.title,
            cs.status::text AS status, cs.started_at, st.last_activity_at,
-           st.turns, st.subject_turns, st.analysed, st.high_risk, st.risk_mean,
+           st.turns, st.subject_turns, st.analysed, st.high_risk,
+           coalesce(su.unreviewed, 0) AS unreviewed_high_risk, st.risk_mean,
            st.peak_score,
            se.primary_emotion AS dominant_emotion
     FROM session_stats AS st
     JOIN conversation_sessions AS cs ON cs.id = st.session_id
     JOIN persons AS p ON p.id = st.person_id
     LEFT JOIN session_emotions AS se USING (session_id)
+    LEFT JOIN session_unreviewed AS su USING (session_id)
 )"""
 
 #: The document columns every read selects.
@@ -285,13 +371,22 @@ _WINDOWED_COLUMNS = """
 
 _OVERVIEW = f"""
 WITH {_SCOPED},
+{_FLAGGED},
+{_PERSON_TREND},
 {_KPIS},
 {_DISTRIBUTIONS},
 {_EXTREMES},
 {_TRANSITIONS},
 {_TREND},
 {_ACTIVITY},
-{_SESSION_ROWS}
+{_SESSION_ROWS},
+attention AS (
+    -- Per subject, the latest unreviewed high-risk turn and how many there are.
+    -- The window runs before DISTINCT ON, so the count is over all of them.
+    SELECT DISTINCT ON (r.person_id) r.*, count(*) OVER (PARTITION BY r.person_id) AS unreviewed
+    FROM flagged_rows AS r WHERE r.note_count = 0
+    ORDER BY r.person_id, r.sent_at DESC, r.message_id DESC
+)
 SELECT
     (SELECT count(*) FROM persons AS p WHERE p.deleted_at IS NULL __PEOPLE_SCOPE__) AS people,
     {_AGGREGATE_COLUMNS},
@@ -305,7 +400,20 @@ SELECT
         SELECT * FROM session_rows WHERE high_risk > 0
         ORDER BY high_risk DESC, risk_mean DESC NULLS LAST, last_activity_at DESC, session_id DESC
         LIMIT CAST(:list_limit AS integer)
-    ) AS r) AS high_risk_sessions
+    ) AS r) AS high_risk_sessions,
+    (SELECT coalesce(json_agg(row_to_json(a) ORDER BY a.sent_at DESC, a.message_id DESC),
+                     '[]'::json)
+     FROM (
+        SELECT a.*, p.code AS person_code,
+               t.latest_peak, t.previous_peak
+        FROM attention AS a
+        JOIN persons AS p ON p.id = a.person_id
+        LEFT JOIN person_trend AS t ON t.person_id = a.person_id
+        ORDER BY a.sent_at DESC, a.message_id DESC
+        LIMIT CAST(:attention_limit AS integer)
+    ) AS a) AS attention,
+    (SELECT count(*) FROM attention) AS people_awaiting_review,
+    (SELECT count(*) FROM person_trend WHERE latest_peak > previous_peak) AS people_rising
 """
 
 #: The subject is looked up under the caller's scope in the same statement; no
@@ -316,6 +424,8 @@ WITH target AS (
     WHERE p.id = CAST(:person_id AS uuid) AND p.deleted_at IS NULL __TARGET_SCOPE__
 ),
 {_SCOPED},
+{_FLAGGED},
+{_PERSON_TREND},
 {_KPIS},
 {_DISTRIBUTIONS},
 {_EXTREMES},
@@ -328,7 +438,12 @@ SELECT
     {_AGGREGATE_COLUMNS},
     {_WINDOWED_COLUMNS},
     (SELECT coalesce(json_agg(row_to_json(r) ORDER BY r.started_at, r.session_id), '[]'::json)
-     FROM session_rows AS r) AS sessions
+     FROM session_rows AS r) AS sessions,
+    (SELECT coalesce(json_agg(row_to_json(f) ORDER BY f.sent_at DESC, f.message_id DESC),
+                     '[]'::json)
+     FROM (SELECT * FROM flagged_rows ORDER BY sent_at DESC, message_id DESC
+           LIMIT CAST(:flagged_limit AS integer)) AS f) AS flagged,
+    (SELECT row_to_json(t) FROM person_trend AS t) AS trend_peaks
 """
 
 _SESSION = f"""
@@ -342,6 +457,7 @@ WITH target AS (
       AND cs.deleted_at IS NULL AND p.deleted_at IS NULL __TARGET_SCOPE__
 ),
 {_SCOPED},
+{_FLAGGED},
 {_KPIS},
 {_DISTRIBUTIONS},
 {_EXTREMES},
@@ -367,7 +483,10 @@ SELECT
     (SELECT spread FROM words) AS words,
     {_AGGREGATE_COLUMNS},
     (SELECT coalesce(json_agg(row_to_json(tp) ORDER BY tp.sequence_no), '[]'::json)
-     FROM turn_points AS tp) AS turns
+     FROM turn_points AS tp) AS turns,
+    (SELECT coalesce(json_agg(row_to_json(f) ORDER BY f.sequence_no), '[]'::json)
+     FROM (SELECT * FROM flagged_rows ORDER BY sequence_no
+           LIMIT CAST(:flagged_limit AS integer)) AS f) AS flagged
 """
 
 _TARGET_SCOPE: Final[str] = " AND p.owner_id = CAST(:owner_id AS uuid)"
@@ -385,6 +504,33 @@ _TREND_ADAPTER = TypeAdapter(tuple[TrendBucketRow, ...])
 _ACTIVITY_ADAPTER = TypeAdapter(tuple[ActivityDayRow, ...])
 _SESSIONS_ADAPTER = TypeAdapter(tuple[SessionStatsRow, ...])
 _TURN_POINTS = TypeAdapter(tuple[TurnPointRow, ...])
+_FLAGGED_ADAPTER = TypeAdapter(tuple[FlaggedRow, ...])
+_PERSON_TREND_ADAPTER = TypeAdapter(PersonTrendRow)
+
+
+def _attention(items: Any) -> tuple[AttentionRow, ...]:
+    """Each document is a flagged turn with its subject's count and peaks beside it."""
+    rows = []
+    for item in _document(items):
+        trend = (
+            PersonTrendRow(
+                person_id=uuid.UUID(item["person_id"]),
+                latest_peak=item["latest_peak"],
+                previous_peak=item["previous_peak"],
+            )
+            if item["latest_peak"] is not None
+            else None
+        )
+        rows.append(
+            AttentionRow(
+                person_id=uuid.UUID(item["person_id"]),
+                person_code=item["person_code"],
+                unreviewed=int(item["unreviewed"]),
+                latest=_FLAGGED_ADAPTER.validate_python([item])[0],
+                trend=trend,
+            )
+        )
+    return tuple(rows)
 
 
 def _document(value: Any) -> Any:
@@ -408,13 +554,26 @@ def _aggregate(row: Any) -> AggregateRows:
     )
 
 
-def _compose(template: str, *, where: str, people_scope: str = "", target_scope: str = "") -> str:
+def _compose(
+    template: str,
+    *,
+    where: str,
+    people_scope: str = "",
+    target_scope: str = "",
+    trend_people: str = "",
+) -> str:
     """Join constant fragments into one statement. Only constants are ever joined."""
     return (
         template.replace("__WHERE__", where)
         .replace("__PEOPLE_SCOPE__", people_scope)
         .replace("__TARGET_SCOPE__", target_scope)
+        .replace("__TREND_PEOPLE__", trend_people)
     )
+
+
+#: Whose trend the overview and the subject read compute.
+_TREND_PEOPLE_IN_SCOPE: Final[str] = "SELECT DISTINCT person_id FROM scoped"
+_TREND_PEOPLE_TARGET: Final[str] = "SELECT id AS person_id FROM target"
 
 
 def _window_parameters(window: AnalyticsWindow) -> dict[str, Any]:
@@ -428,6 +587,7 @@ def _window_parameters(window: AnalyticsWindow) -> dict[str, Any]:
         "threshold": window.threshold,
         "excerpt": ANALYTICS_EXCERPT_CHARS,
         "emotion_order": list(EMOTIONS),
+        "flagged_limit": ANALYTICS_FLAGGED_LIMIT,
     }
 
 
@@ -466,12 +626,22 @@ class AnalyticsRepository:
     async def overview(self, window: AnalyticsWindow) -> OverviewRows:
         where = _IN_WINDOW
         people_scope = ""
-        parameters = _window_parameters(window) | {"list_limit": ANALYTICS_SESSION_LIST_LIMIT}
+        parameters = _window_parameters(window) | {
+            "list_limit": ANALYTICS_SESSION_LIST_LIMIT,
+            "attention_limit": ANALYTICS_ATTENTION_LIMIT,
+        }
         if window.owner_id is not None:
             where += _OWNED
             people_scope = _TARGET_SCOPE
             parameters["owner_id"] = window.owner_id
-        statement = text(_compose(_OVERVIEW, where=where, people_scope=people_scope))
+        statement = text(
+            _compose(
+                _OVERVIEW,
+                where=where,
+                people_scope=people_scope,
+                trend_people=_TREND_PEOPLE_IN_SCOPE,
+            )
+        )
         row = await self._one(statement, parameters)
         return OverviewRows(
             people=int(row.people),
@@ -480,6 +650,9 @@ class AnalyticsRepository:
             activity=_ACTIVITY_ADAPTER.validate_python(_document(row.activity)),
             recent_sessions=_SESSIONS_ADAPTER.validate_python(_document(row.recent_sessions)),
             high_risk_sessions=_SESSIONS_ADAPTER.validate_python(_document(row.high_risk_sessions)),
+            attention=_attention(row.attention),
+            people_awaiting_review=int(row.people_awaiting_review),
+            people_rising=int(row.people_rising),
         )
 
     async def person(self, person_id: uuid.UUID, window: AnalyticsWindow) -> PersonRows | None:
@@ -491,7 +664,14 @@ class AnalyticsRepository:
         if window.owner_id is not None:
             target_scope = _TARGET_SCOPE
             parameters["owner_id"] = window.owner_id
-        statement = text(_compose(_PERSON, where=where, target_scope=target_scope))
+        statement = text(
+            _compose(
+                _PERSON,
+                where=where,
+                target_scope=target_scope,
+                trend_people=_TREND_PEOPLE_TARGET,
+            )
+        )
         row = await self._one(statement, parameters)
         target = _document(row.target)
         if target is None:
@@ -503,6 +683,10 @@ class AnalyticsRepository:
             trend=_TREND_ADAPTER.validate_python(_document(row.trend)),
             activity=_ACTIVITY_ADAPTER.validate_python(_document(row.activity)),
             sessions=_SESSIONS_ADAPTER.validate_python(_document(row.sessions)),
+            flagged=_FLAGGED_ADAPTER.validate_python(_document(row.flagged)),
+            trend_peaks=_PERSON_TREND_ADAPTER.validate_python(_document(row.trend_peaks))
+            if _document(row.trend_peaks) is not None
+            else None,
         )
 
     async def session(
@@ -514,6 +698,7 @@ class AnalyticsRepository:
             "session_id": session_id,
             "threshold": threshold,
             "excerpt": ANALYTICS_EXCERPT_CHARS,
+            "flagged_limit": ANALYTICS_FLAGGED_LIMIT,
             # No buckets are drawn for one conversation; the zone only names
             # ``local_at``, which nothing in this read uses.
             "tz": "UTC",
@@ -540,4 +725,5 @@ class AnalyticsRepository:
             words_per_turn=_SPREAD.validate_python(_document(row.words)),
             aggregate=_aggregate(row),
             turns=_TURN_POINTS.validate_python(_document(row.turns)),
+            flagged=_FLAGGED_ADAPTER.validate_python(_document(row.flagged)),
         )

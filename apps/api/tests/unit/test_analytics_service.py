@@ -24,9 +24,13 @@ from app.repositories.protocols import (
     ActivityDayRow,
     AggregateRows,
     AnalyticsWindow,
+    AttentionRow,
+    FlaggedNoteRow,
+    FlaggedRow,
     KpiRow,
     OverviewRows,
     PersonRows,
+    PersonTrendRow,
     SessionRows,
     SessionStatsRow,
     SpreadRow,
@@ -36,7 +40,7 @@ from app.repositories.protocols import (
     TurnReferenceRow,
 )
 from app.services.analytics_range import RangeRequest
-from app.services.analytics_service import AnalyticsService
+from app.services.analytics_service import AnalyticsService, direction
 from tests.factories.conversation_builders import make_user
 
 NOW = datetime(2026, 10, 6, 19, 0, tzinfo=UTC)
@@ -70,6 +74,7 @@ def aggregate(*, analysed: int = 4, empty: bool = False) -> AggregateRows:
                 sessions_active=0,
                 people_active=0,
                 high_risk=0,
+                unreviewed_high_risk=0,
                 risk=SpreadRow(mean=None, sd=None),
                 confidence=SpreadRow(mean=None, sd=None),
             ),
@@ -87,6 +92,7 @@ def aggregate(*, analysed: int = 4, empty: bool = False) -> AggregateRows:
             sessions_active=1,
             people_active=1,
             high_risk=1,
+            unreviewed_high_risk=1,
             risk=SpreadRow(mean=2.25, sd=0.96),
             confidence=SpreadRow(mean=0.7, sd=0.17),
         ),
@@ -115,10 +121,39 @@ def stats(peak: int | None = 3) -> SessionStatsRow:
         subject_turns=5,
         analysed=4,
         high_risk=1,
+        unreviewed_high_risk=1,
         risk_mean=2.25,
         peak_score=peak,
         dominant_emotion="Despair",
     )
+
+
+def flagged(*, reviewed: bool = False, sequence_no: int = 3) -> FlaggedRow:
+    return FlaggedRow(
+        message_id=uuid7(),
+        session_id=uuid7(),
+        person_id=uuid7(),
+        session_title="S1",
+        sequence_no=sequence_no,
+        sent_at=T,
+        excerpt="I feel trapped",
+        excerpt_truncated=False,
+        risk_level="High",
+        primary_emotion="Despair",
+        note_count=2 if reviewed else 0,
+        latest_note=FlaggedNoteRow(
+            excerpt="Called them back",
+            excerpt_truncated=False,
+            author_name="Ravi Reviewer",
+            created_at=T,
+        )
+        if reviewed
+        else None,
+    )
+
+
+def peaks(latest: int | None, previous: int | None) -> PersonTrendRow:
+    return PersonTrendRow(person_id=uuid7(), latest_peak=latest, previous_peak=previous)
 
 
 class RecordingAnalytics:
@@ -165,6 +200,17 @@ class RecordingAnalytics:
             activity=(ActivityDayRow(day=date(2026, 10, 1), turns=6),),
             recent_sessions=(stats(),),
             high_risk_sessions=(stats(),),
+            attention=(
+                AttentionRow(
+                    person_id=uuid7(),
+                    person_code="P1",
+                    unreviewed=2,
+                    latest=flagged(),
+                    trend=peaks(3, 2),
+                ),
+            ),
+            people_awaiting_review=1,
+            people_rising=1,
         )
 
     async def person(self, person_id: uuid.UUID, window: AnalyticsWindow) -> PersonRows | None:
@@ -178,6 +224,8 @@ class RecordingAnalytics:
             trend=(),
             activity=(),
             sessions=(stats(peak=None),),
+            flagged=(flagged(reviewed=True), flagged()),
+            trend_peaks=peaks(1, 3),
         )
 
     async def session(
@@ -217,6 +265,7 @@ class RecordingAnalytics:
                     (5, "Medium", 2),
                 )
             ),
+            flagged=(flagged(sequence_no=3), flagged(reviewed=True, sequence_no=4)),
         )
 
 
@@ -405,7 +454,62 @@ class TestOneConversation:
         assert body.session.turn_span_seconds == 5 * 60
         assert [t.sequence_no for t in body.turns] == [1, 3, 4, 5]
         assert body.words_per_turn.mean == pytest.approx(5.5)
-        assert body.summary.startswith("4 of 5 subject turns analysed, 1 still awaiting analysis.")
-        # Low→High is one step up into High; High→High is not a step up.
-        assert "Risk stepped up to High from a lower rating once" in body.summary
-        assert "turn 3 (High, 80% confidence)" in body.summary
+        assert body.summary.startswith(
+            "4 of the person's 5 messages have been analysed; 1 is still waiting."
+        )
+        # Low→High is one escalation into High; High→High is not.
+        assert "Risk escalated to high once during the conversation." in body.summary
+        # Two High ratings, one at the reader's threshold: the other is explained.
+        assert "1 more message was rated high, but the model was unsure" in body.summary
+
+
+class TestReviewAndDirection:
+    """The M6 review's additions: who needs attention, and which way risk is going."""
+
+    @pytest.mark.parametrize(
+        ("latest", "previous", "expected"),
+        [
+            (3, 2, "rising"),
+            (2, 2, "steady"),
+            (1, 3, "falling"),
+            (3, None, None),
+            (None, None, None),
+        ],
+    )
+    def test_direction_compares_the_latest_conversation_with_the_one_before(
+        self, latest: int | None, previous: int | None, expected: str | None
+    ) -> None:
+        assert direction(peaks(latest, previous)) == expected
+
+    def test_no_history_is_no_direction(self) -> None:
+        assert direction(None) is None
+
+    async def test_the_overview_lists_who_needs_attention(self) -> None:
+        body = await service(RecordingAnalytics()).overview(RangeRequest(), user())
+
+        (item,) = body.attention
+        assert (item.person_code, item.unreviewed, item.direction) == ("P1", 2, "rising")
+        assert item.latest.reviewed is False
+        assert item.latest.latest_note is None
+        assert (body.people_awaiting_review, body.people_rising) == (1, 1)
+        assert body.kpis.unreviewed_high_risk == 1
+        assert body.recent_sessions[0].unreviewed_high_risk == 1
+
+    async def test_a_turn_with_a_note_is_reviewed_and_quotes_it(self) -> None:
+        body = await service(RecordingAnalytics()).person(uuid7(), RangeRequest(), user())
+
+        reviewed, unreviewed = body.flagged
+        assert (reviewed.reviewed, reviewed.note_count) == (True, 2)
+        assert reviewed.latest_note is not None
+        assert (reviewed.latest_note.excerpt, reviewed.latest_note.author_name) == (
+            "Called them back",
+            "Ravi Reviewer",
+        )
+        assert (unreviewed.reviewed, unreviewed.latest_note) == (False, None)
+        assert body.direction == "falling"
+
+    async def test_the_summary_is_told_how_many_are_unreviewed(self) -> None:
+        body = await service(RecordingAnalytics()).session(uuid7(), user())
+
+        assert [f.sequence_no for f in body.flagged] == [3, 4]
+        assert body.summary.endswith("1 high-risk message has no reviewer note yet.")

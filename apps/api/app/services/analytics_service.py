@@ -28,6 +28,9 @@ from app.repositories.protocols import (
     AggregateRows,
     AnalyticsRepositoryProtocol,
     AnalyticsWindow,
+    AttentionRow,
+    FlaggedRow,
+    PersonTrendRow,
     SessionStatsRow,
     TransitionRow,
     TrendBucketRow,
@@ -38,10 +41,14 @@ from app.schemas.analytics import (
     AnalyticsKpis,
     AnalyticsOverview,
     AnalyticsRange,
+    AttentionItem,
     EmotionCount,
+    FlaggedMessage,
     PersonAnalytics,
     PersonReference,
+    ReviewNote,
     RiskCount,
+    RiskDirection,
     RiskTransition,
     SessionAnalytics,
     SessionAnalyticsHeader,
@@ -119,6 +126,7 @@ def _kpis(aggregate: AggregateRows, *, people: int, threshold: Decimal) -> Analy
         awaiting=max(k.subject_turns - k.analysed, 0),
         high_risk=k.high_risk,
         high_risk_threshold=float(threshold),
+        unreviewed_high_risk=k.unreviewed_high_risk,
         risk=Spread(mean=k.risk.mean, sd=k.risk.sd),
         confidence=Spread(mean=k.confidence.mean, sd=k.confidence.sd),
         dominant_emotion=rank_emotions(cast(dict[Emotion, int], aggregate.emotion_counts)),
@@ -158,9 +166,63 @@ def _session_row(row: SessionStatsRow) -> SessionAnalyticsRow:
         subject_turns=row.subject_turns,
         analysed=row.analysed,
         high_risk=row.high_risk,
+        unreviewed_high_risk=row.unreviewed_high_risk,
         risk_mean=row.risk_mean,
         peak_risk=SCORE_TO_RISK[row.peak_score] if row.peak_score is not None else None,
         dominant_emotion=cast(Emotion | None, row.dominant_emotion),
+    )
+
+
+def direction(trend: PersonTrendRow | None) -> RiskDirection | None:
+    """Rising, steady or falling: the latest conversation's peak against the last one's.
+
+    Peaks, not means: "the highest level reached" is what the subject's timeline
+    shows for each conversation, so the arrow beside it agrees with what the
+    reader can see. With only one analysed conversation there is nothing to
+    compare, and the answer is unknown rather than steady.
+    """
+    if trend is None or trend.latest_peak is None or trend.previous_peak is None:
+        return None
+    if trend.latest_peak > trend.previous_peak:
+        return "rising"
+    if trend.latest_peak < trend.previous_peak:
+        return "falling"
+    return "steady"
+
+
+def _flagged(row: FlaggedRow) -> FlaggedMessage:
+    note = row.latest_note
+    return FlaggedMessage(
+        message_id=row.message_id,
+        session_id=row.session_id,
+        person_id=row.person_id,
+        session_title=row.session_title,
+        sequence_no=row.sequence_no,
+        sent_at=row.sent_at,
+        excerpt=row.excerpt,
+        excerpt_truncated=row.excerpt_truncated,
+        risk_level=cast(RiskLevel, row.risk_level),
+        primary_emotion=cast(Emotion, row.primary_emotion),
+        note_count=row.note_count,
+        reviewed=row.note_count > 0,
+        latest_note=None
+        if note is None
+        else ReviewNote(
+            excerpt=note.excerpt,
+            excerpt_truncated=note.excerpt_truncated,
+            author_name=note.author_name,
+            created_at=note.created_at,
+        ),
+    )
+
+
+def _attention(row: AttentionRow) -> AttentionItem:
+    return AttentionItem(
+        person_id=row.person_id,
+        person_code=row.person_code,
+        unreviewed=row.unreviewed,
+        latest=_flagged(row.latest),
+        direction=direction(row.trend),
     )
 
 
@@ -173,12 +235,6 @@ def _range(resolved: ResolvedRange, max_days: int) -> AnalyticsRange:
         granularity=resolved.granularity,
         max_days=max_days,
     )
-
-
-def _highest(reference: TurnReference | None) -> tuple[int, RiskLevel, float] | None:
-    if reference is None:
-        return None
-    return reference.sequence_no, reference.risk_level, reference.risk_confidence
 
 
 def _seconds(start: datetime | None, end: datetime | None) -> int | None:
@@ -229,6 +285,9 @@ class AnalyticsService:
             transitions=_transitions(rows.aggregate.transitions),
             recent_sessions=[_session_row(row) for row in rows.recent_sessions],
             high_risk_sessions=[_session_row(row) for row in rows.high_risk_sessions],
+            attention=[_attention(row) for row in rows.attention],
+            people_awaiting_review=rows.people_awaiting_review,
+            people_rising=rows.people_rising,
         )
 
     async def person(
@@ -249,6 +308,8 @@ class AnalyticsService:
             activity=[ActivityDay(day=row.day, turns=row.turns) for row in rows.activity],
             transitions=_transitions(rows.aggregate.transitions),
             sessions=[_session_row(row) for row in rows.sessions],
+            flagged=[_flagged(row) for row in rows.flagged],
+            direction=direction(rows.trend_peaks),
         )
 
     async def session(self, session_id: uuid.UUID, actor: User) -> SessionAnalytics:
@@ -269,13 +330,10 @@ class AnalyticsService:
                 analysed=analysed,
                 risk_counts=cast(dict[RiskLevel, int], aggregate.risk_counts),
                 high_risk=kpis.high_risk,
-                threshold=float(threshold),
+                unreviewed=kpis.unreviewed_high_risk,
                 emotion_counts=cast(dict[Emotion, int], aggregate.emotion_counts),
                 dominant_emotion=kpis.dominant_emotion,
-                confidence_mean=kpis.confidence.mean,
-                confidence_sd=kpis.confidence.sd,
                 scores=[turn.risk_score for turn in rows.turns],
-                highest=_highest(kpis.highest),
                 steps_up_to_high=sum(
                     t.count for t in transitions if t.to_level == "High" and t.from_level != "High"
                 ),
@@ -302,5 +360,6 @@ class AnalyticsService:
             emotion_distribution=_emotion_counts(aggregate.emotion_counts, analysed),
             turns=[TurnPoint.model_validate(turn, from_attributes=True) for turn in rows.turns],
             transitions=transitions,
+            flagged=[_flagged(row) for row in rows.flagged],
             summary=summary,
         )

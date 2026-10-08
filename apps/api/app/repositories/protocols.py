@@ -439,6 +439,8 @@ class KpiRow:
     sessions_active: int
     people_active: int
     high_risk: int
+    #: High-risk turns no one has written a live reviewer note on.
+    unreviewed_high_risk: int
     risk: SpreadRow
     confidence: SpreadRow
 
@@ -503,9 +505,58 @@ class SessionStatsRow:
     subject_turns: int
     analysed: int
     high_risk: int
+    unreviewed_high_risk: int
     risk_mean: float | None
     peak_score: int | None
     dominant_emotion: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class FlaggedNoteRow:
+    """The latest live reviewer note on a flagged turn."""
+
+    excerpt: str
+    excerpt_truncated: bool
+    author_name: str
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class FlaggedRow:
+    """A high-risk turn, with whether anyone has reviewed it (written a note)."""
+
+    message_id: uuid.UUID
+    session_id: uuid.UUID
+    person_id: uuid.UUID
+    session_title: str
+    sequence_no: int
+    sent_at: datetime
+    excerpt: str
+    excerpt_truncated: bool
+    risk_level: str
+    primary_emotion: str
+    note_count: int
+    latest_note: FlaggedNoteRow | None
+
+
+@dataclass(frozen=True, slots=True)
+class PersonTrendRow:
+    """The highest score of a subject's latest analysed conversation, and the one before."""
+
+    person_id: uuid.UUID
+    latest_peak: int | None
+    previous_peak: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class AttentionRow:
+    """A subject with high-risk turns nobody has reviewed: the latest, and how many."""
+
+    person_id: uuid.UUID
+    person_code: str
+    unreviewed: int
+    latest: FlaggedRow
+    trend: PersonTrendRow | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -528,6 +579,11 @@ class OverviewRows:
     activity: tuple[ActivityDayRow, ...]
     recent_sessions: tuple[SessionStatsRow, ...]
     high_risk_sessions: tuple[SessionStatsRow, ...]
+    attention: tuple[AttentionRow, ...]
+    #: Subjects with at least one high-risk turn nobody has reviewed.
+    people_awaiting_review: int
+    #: Subjects whose latest conversation peaked higher than the one before.
+    people_rising: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -538,6 +594,8 @@ class PersonRows:
     trend: tuple[TrendBucketRow, ...]
     activity: tuple[ActivityDayRow, ...]
     sessions: tuple[SessionStatsRow, ...]
+    flagged: tuple[FlaggedRow, ...]
+    trend_peaks: PersonTrendRow | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -569,6 +627,7 @@ class SessionRows:
     words_per_turn: SpreadRow
     aggregate: AggregateRows
     turns: tuple[TurnPointRow, ...]
+    flagged: tuple[FlaggedRow, ...]
 
 
 class AnalyticsRepositoryProtocol(Protocol):

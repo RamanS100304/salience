@@ -20,12 +20,15 @@ Conventions, so a chart never has to guess:
   confidence without its spread is misleading (§9). ``sd`` is null below two
   values.
 * **Dates are local calendar dates** in ``range.timezone``; instants are UTC.
+* **Reviewed** means a high-risk turn carries at least one live reviewer note
+  (M6 review). Writing a note is how a clinician records that they have read it.
 """
 
 from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -86,6 +89,9 @@ class AnalyticsKpis(BaseModel):
     )
     high_risk_threshold: float = Field(
         ge=0.0, le=1.0, description="The caller's own threshold, from their settings"
+    )
+    unreviewed_high_risk: int = Field(
+        description="High-risk turns that no one has written a reviewer note on yet"
     )
     risk: Spread = Field(description="Ordinal risk: Low 1, Medium 2, High 3")
     confidence: Spread = Field(description="The risk classifier's confidence")
@@ -159,9 +165,53 @@ class SessionAnalyticsRow(BaseModel):
     subject_turns: int = Field(description="Turns spoken by the subject — the analysable ones")
     analysed: int
     high_risk: int
+    unreviewed_high_risk: int = Field(description="Its high-risk turns with no reviewer note")
     risk_mean: float | None
     peak_risk: RiskLevel | None = Field(description="The highest level any of its turns was rated")
     dominant_emotion: Emotion | None
+
+
+RiskDirection = Literal["rising", "steady", "falling"]
+
+
+class ReviewNote(BaseModel):
+    """The latest live reviewer note on a turn, quoted."""
+
+    excerpt: str
+    excerpt_truncated: bool
+    author_name: str
+    created_at: datetime
+
+
+class FlaggedMessage(BaseModel):
+    """A high-risk turn, quoted, with whether anyone has reviewed it."""
+
+    message_id: uuid.UUID
+    session_id: uuid.UUID
+    person_id: uuid.UUID
+    session_title: str
+    sequence_no: int
+    sent_at: datetime
+    excerpt: str = Field(description="The turn's opening characters")
+    excerpt_truncated: bool
+    risk_level: RiskLevel
+    primary_emotion: Emotion
+    note_count: int = Field(description="Live reviewer notes on the turn")
+    reviewed: bool = Field(description="Whether it carries at least one reviewer note")
+    latest_note: ReviewNote | None
+
+
+class AttentionItem(BaseModel):
+    """A subject with high-risk turns no one has reviewed."""
+
+    person_id: uuid.UUID
+    person_code: str
+    unreviewed: int = Field(description="Their unreviewed high-risk turns in the range")
+    latest: FlaggedMessage = Field(description="The most recent of them")
+    direction: RiskDirection | None = Field(
+        description="Their latest conversation's highest level against the one before; "
+        "null with only one analysed conversation"
+    )
 
 
 class AnalyticsOverview(BaseModel):
@@ -179,6 +229,16 @@ class AnalyticsOverview(BaseModel):
     )
     high_risk_sessions: list[SessionAnalyticsRow] = Field(
         description="Conversations with high-risk turns in the range, the most first"
+    )
+    attention: list[AttentionItem] = Field(
+        description="Subjects awaiting review, the most recent unreviewed turn first"
+    )
+    people_awaiting_review: int = Field(
+        description="Subjects with at least one unreviewed high-risk turn in the range"
+    )
+    people_rising: int = Field(
+        description="Subjects with turns in the range whose latest conversation peaked "
+        "higher than the one before"
     )
 
 
@@ -200,6 +260,12 @@ class PersonAnalytics(BaseModel):
     transitions: list[RiskTransition]
     sessions: list[SessionAnalyticsRow] = Field(
         description="Every conversation with a turn in the range, oldest first"
+    )
+    flagged: list[FlaggedMessage] = Field(
+        description="High-risk turns in the range, the newest first (at most 50)"
+    )
+    direction: RiskDirection | None = Field(
+        description="The latest conversation's highest level against the one before"
     )
 
 
@@ -243,6 +309,7 @@ class SessionAnalytics(BaseModel):
     emotion_distribution: list[EmotionCount]
     turns: list[TurnPoint] = Field(description="Analysed turns only")
     transitions: list[RiskTransition]
+    flagged: list[FlaggedMessage] = Field(description="Its high-risk turns, in reading order")
     summary: str = Field(
         description="A fixed template over the figures above (§9), not generated text. "
         "It describes model output and is not a clinical assessment"

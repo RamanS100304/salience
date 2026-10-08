@@ -537,11 +537,24 @@ class TestOneSubjectAndOneConversation:
         assert [t["sequence_no"] for t in body["turns"]] == [1, 3, 4, 5]
         assert [t["risk_score"] for t in body["turns"]] == [1, 3, 3, 2]
         assert body["kpis"]["awaiting"] == 1
-        summary = body["summary"]
-        assert summary.startswith("4 of 5 subject turns analysed, 1 still awaiting analysis.")
-        assert "1 of the 2 High ratings meets your 70% confidence threshold." in summary
-        assert "turn 3 (High, 80% confidence)" in summary
-        assert "diagnos" not in summary.lower()
+        # Scores 1, 3, 3, 2: the second half (2.5) above the first (2.0), so risk
+        # rose. Low→High once. The 0.60 High is below the threshold, so it is
+        # explained rather than counted. Despair twice; Anxiety and Hope tie at
+        # one, and ADR-015 lists Anxiety first.
+        assert body["summary"] == (
+            "4 of the person's 5 messages have been analysed; 1 is still waiting. "
+            "The model rated 1 message high risk, 1 medium and 1 low. "
+            "1 more message was rated high, but the model was unsure, so it is not counted; "
+            "read it carefully. "
+            "Risk escalated to high once during the conversation. "
+            "Over the conversation, risk rose. "
+            "The most common emotion was Despair (2 of 4 messages), followed by Anxiety. "
+            "1 high-risk message has no reviewer note yet."
+        )
+        (flag,) = body["flagged"]
+        assert (flag["message_id"], flag["sequence_no"]) == (f.t1[2]["id"], 3)
+        assert (flag["reviewed"], flag["note_count"], flag["latest_note"]) == (False, 0, None)
+        assert flag["excerpt"] == "I feel trapped and there is no way out at all."
 
     async def test_an_open_conversation_has_no_length_yet(self, api: AsyncClient) -> None:
         f = await build(api)
@@ -842,3 +855,128 @@ class TestTheThreshold:
         # Now S1 turn 4 (High, 0.60) counts as well.
         assert body["kpis"]["high_risk_threshold"] == pytest.approx(0.55)
         assert body["kpis"]["high_risk"] == 3
+
+
+# --------------------------------------------- review and direction (M6 review) --
+async def note(api: AsyncClient, headers: dict[str, str], turn_id: str, body: str) -> str:
+    response = await api.post(f"/messages/{turn_id}/notes", json={"body": body}, headers=headers)
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+class TestWhoNeedsAttention:
+    """A high-risk turn is reviewed once it carries a live note; until then it waits."""
+
+    async def test_a_note_takes_a_turn_off_the_list_and_deleting_it_puts_it_back(
+        self, api: AsyncClient
+    ) -> None:
+        f = await build(api)
+        # High at the threshold: S1 turn 3 (10 Sept) and S2 turn 1 (12 Sept), both P1.
+        # S1 turn 4 is High at 0.60, under the threshold, and is never on the list.
+        body = await overview(api, f.owner, **SEPTEMBER, tz="Asia/Kolkata")
+        assert body["kpis"]["unreviewed_high_risk"] == 2
+        assert body["people_awaiting_review"] == 1
+        (item,) = body["attention"]
+        assert (item["person_code"], item["unreviewed"]) == (f.p1["code"], 2)
+        assert item["latest"]["message_id"] == f.t2[0]["id"]  # the most recent
+        assert item["latest"]["session_title"] == "S2"
+        assert item["latest"]["reviewed"] is False
+
+        # A Reviewer reads it and writes a note: it is reviewed.
+        await note(api, f.reviewer, f.t2[0]["id"], "Spoke to the counsellor; follow-up booked.")
+        body = await overview(api, f.owner, **SEPTEMBER, tz="Asia/Kolkata")
+        (item,) = body["attention"]
+        assert item["unreviewed"] == 1
+        assert item["latest"]["message_id"] == f.t1[2]["id"]
+
+        # The last one reviewed: nobody is waiting.
+        last = await note(api, f.owner, f.t1[2]["id"], "Seen.")
+        body = await overview(api, f.owner, **SEPTEMBER, tz="Asia/Kolkata")
+        assert body["attention"] == []
+        assert (body["kpis"]["unreviewed_high_risk"], body["people_awaiting_review"]) == (0, 0)
+
+        # A deleted note is no review.
+        deleted = await api.delete(f"/notes/{last}", headers=f.owner)
+        assert deleted.status_code == 204, deleted.text
+        body = await overview(api, f.owner, **SEPTEMBER, tz="Asia/Kolkata")
+        (item,) = body["attention"]
+        assert item["latest"]["message_id"] == f.t1[2]["id"]
+
+    async def test_the_subject_read_quotes_the_latest_note(self, api: AsyncClient) -> None:
+        f = await build(api)
+        await note(api, f.owner, f.t2[0]["id"], "First look.")
+        await note(api, f.reviewer, f.t2[0]["id"], "Agree it is urgent.")
+
+        response = await api.get(
+            f"/analytics/persons/{f.p1['id']}",
+            params={**SEPTEMBER, "tz": "Asia/Kolkata"},
+            headers=f.owner,
+        )
+        assert response.status_code == 200, response.text
+        flagged = response.json()["flagged"]
+        # Newest first: S2 turn 1 (12 Sept), then S1 turn 3 (10 Sept).
+        assert [x["message_id"] for x in flagged] == [f.t2[0]["id"], f.t1[2]["id"]]
+        reviewed, waiting = flagged
+        assert (reviewed["reviewed"], reviewed["note_count"]) == (True, 2)
+        assert reviewed["latest_note"]["excerpt"] == "Agree it is urgent."
+        assert reviewed["latest_note"]["author_name"].startswith("reviewer-")
+        assert (waiting["reviewed"], waiting["latest_note"]) == (False, None)
+        rows = by(response.json()["sessions"], "title")
+        assert (rows["S1"]["unreviewed_high_risk"], rows["S2"]["unreviewed_high_risk"]) == (1, 0)
+
+    async def test_the_list_is_the_callers_scope(self, api: AsyncClient) -> None:
+        f = await build(api)
+
+        second = await overview(api, f.second, **SEPTEMBER, tz="Asia/Kolkata")
+        reviewer = await overview(api, f.reviewer, **SEPTEMBER, tz="Asia/Kolkata")
+
+        assert second["attention"] == []
+        assert second["kpis"]["unreviewed_high_risk"] == 0
+        assert f.p1["code"] in [a["person_code"] for a in reviewer["attention"]]
+
+
+class TestWhichWayRiskIsGoing:
+    """The latest conversation's highest level against the one before it."""
+
+    async def test_steady_falling_and_rising_across_the_whole_history(
+        self, api: AsyncClient
+    ) -> None:
+        f = await build(api)
+
+        async def person_direction(person: dict[str, Any], **params: str) -> str | None:
+            response = await api.get(
+                f"/analytics/persons/{person['id']}",
+                params={**params, "tz": "Asia/Kolkata"},
+                headers=f.owner,
+            )
+            assert response.status_code == 200, response.text
+            value = response.json()["direction"]
+            return None if value is None else str(value)
+
+        # P1: S1 peaked High (10 Sept), S2 peaked High (12 Sept). P2: one conversation.
+        assert await person_direction(f.p1, **SEPTEMBER) == "steady"
+        assert await person_direction(f.p2, **SEPTEMBER) is None
+
+        # P1 again on 20 Sept, rated Low only: falling.
+        _, t4 = await conversation_at(
+            api, f.owner, f.p1["id"], "S4", [("SUBJECT", "A quiet week.", ist(20, 9))]
+        )
+        await rate(t4[0]["id"], "Low", 0.9, "Neutral", versions=f.versions)
+        assert await person_direction(f.p1, **SEPTEMBER) == "falling"
+
+        # P2 again on 21 Sept, rated High: rising from S3's Medium.
+        _, t5 = await conversation_at(
+            api, f.owner, f.p2["id"], "S5", [("SUBJECT", "It is worse.", ist(21, 22))]
+        )
+        await rate(t5[0]["id"], "High", 0.9, "Despair", versions=f.versions)
+        assert await person_direction(f.p2, **SEPTEMBER) == "rising"
+        body = await overview(api, f.owner, **SEPTEMBER, tz="Asia/Kolkata")
+        assert body["people_rising"] == 1
+
+        # A range holding only the last conversation still compares it with the
+        # one before: "compared with last time" means last time.
+        late = {"from": "2026-09-21", "to": "2026-09-30"}
+        assert await person_direction(f.p2, **late) == "rising"
+        body = await overview(api, f.owner, **late, tz="Asia/Kolkata")
+        (item,) = body["attention"]
+        assert (item["person_code"], item["direction"]) == (f.p2["code"], "rising")

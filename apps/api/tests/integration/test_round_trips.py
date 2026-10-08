@@ -181,3 +181,20 @@ class TestTheBatchBudget:
         body = await self._batch(60_000)
         assert body["attempted"] == 4
         assert body["progress"]["awaiting"] == 0
+
+
+async def test_the_database_does_not_jit_compile_statements() -> None:
+    """ADR-061: migration 0007 turns JIT off for the application's database.
+
+    The analytics statement's *estimated* cost passes ``jit_above_cost`` long
+    before its real cost matters, and compiling it cost more than running it
+    (280 ms against 104 ms on 99,000 turns). Asserted on a new connection,
+    because the setting applies to sessions started after the migration.
+    """
+    from sqlalchemy import text  # noqa: PLC0415 - one test's import
+
+    engine = get_engine()
+    async with engine.connect() as connection:
+        await connection.invalidate()
+    async with engine.connect() as connection:
+        assert (await connection.execute(text("SHOW jit"))).scalar_one() == "off"

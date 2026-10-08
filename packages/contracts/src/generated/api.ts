@@ -884,6 +884,11 @@ export interface components {
              * @description Every live turn in the range, all speakers
              */
             turns: number;
+            /**
+             * Unreviewed High Risk
+             * @description High-risk turns that no one has written a reviewer note on yet
+             */
+            unreviewed_high_risk: number;
         };
         /**
          * AnalyticsOverview
@@ -895,6 +900,11 @@ export interface components {
              * @description Every day of the range, oldest first
              */
             activity: components["schemas"]["ActivityDay"][];
+            /**
+             * Attention
+             * @description Subjects awaiting review, the most recent unreviewed turn first
+             */
+            attention: components["schemas"]["AttentionItem"][];
             /** Emotion Distribution */
             emotion_distribution: components["schemas"]["EmotionCount"][];
             /**
@@ -903,6 +913,16 @@ export interface components {
              */
             high_risk_sessions: components["schemas"]["SessionAnalyticsRow"][];
             kpis: components["schemas"]["AnalyticsKpis"];
+            /**
+             * People Awaiting Review
+             * @description Subjects with at least one unreviewed high-risk turn in the range
+             */
+            people_awaiting_review: number;
+            /**
+             * People Rising
+             * @description Subjects with turns in the range whose latest conversation peaked higher than the one before
+             */
+            people_rising: number;
             range: components["schemas"]["AnalyticsRange"];
             /**
              * Recent Sessions
@@ -996,6 +1016,31 @@ export interface components {
              */
             tagged_at: string;
             tagged_by: components["schemas"]["Annotator"];
+        };
+        /**
+         * AttentionItem
+         * @description A subject with high-risk turns no one has reviewed.
+         */
+        AttentionItem: {
+            /**
+             * Direction
+             * @description Their latest conversation's highest level against the one before; null with only one analysed conversation
+             */
+            direction: ("rising" | "steady" | "falling") | null;
+            /** @description The most recent of them */
+            latest: components["schemas"]["FlaggedMessage"];
+            /** Person Code */
+            person_code: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /**
+             * Unreviewed
+             * @description Their unreviewed high-risk turns in the range
+             */
+            unreviewed: number;
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -1226,6 +1271,64 @@ export interface components {
              * @example trapped
              */
             word: string;
+        };
+        /**
+         * FlaggedMessage
+         * @description A high-risk turn, quoted, with whether anyone has reviewed it.
+         */
+        FlaggedMessage: {
+            /**
+             * Excerpt
+             * @description The turn's opening characters
+             */
+            excerpt: string;
+            /** Excerpt Truncated */
+            excerpt_truncated: boolean;
+            latest_note: components["schemas"]["ReviewNote"] | null;
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            /**
+             * Note Count
+             * @description Live reviewer notes on the turn
+             */
+            note_count: number;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /**
+             * Primary Emotion
+             * @enum {string}
+             */
+            primary_emotion: "Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy";
+            /**
+             * Reviewed
+             * @description Whether it carries at least one reviewer note
+             */
+            reviewed: boolean;
+            /**
+             * Risk Level
+             * @enum {string}
+             */
+            risk_level: "High" | "Medium" | "Low";
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /** Sequence No */
+            sequence_no: number;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Session Title */
+            session_title: string;
         };
         /** ForgotPasswordRequest */
         ForgotPasswordRequest: {
@@ -1605,8 +1708,18 @@ export interface components {
         PersonAnalytics: {
             /** Activity */
             activity: components["schemas"]["ActivityDay"][];
+            /**
+             * Direction
+             * @description The latest conversation's highest level against the one before
+             */
+            direction: ("rising" | "steady" | "falling") | null;
             /** Emotion Distribution */
             emotion_distribution: components["schemas"]["EmotionCount"][];
+            /**
+             * Flagged
+             * @description High-risk turns in the range, the newest first (at most 50)
+             */
+            flagged: components["schemas"]["FlaggedMessage"][];
             kpis: components["schemas"]["AnalyticsKpis"];
             person: components["schemas"]["PersonReference"];
             range: components["schemas"]["AnalyticsRange"];
@@ -1916,6 +2029,23 @@ export interface components {
             /** Token */
             token: string;
         };
+        /**
+         * ReviewNote
+         * @description The latest live reviewer note on a turn, quoted.
+         */
+        ReviewNote: {
+            /** Author Name */
+            author_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Excerpt */
+            excerpt: string;
+            /** Excerpt Truncated */
+            excerpt_truncated: boolean;
+        };
         /** ReviewerNoteCreate */
         ReviewerNoteCreate: {
             /**
@@ -2103,6 +2233,11 @@ export interface components {
         SessionAnalytics: {
             /** Emotion Distribution */
             emotion_distribution: components["schemas"]["EmotionCount"][];
+            /**
+             * Flagged
+             * @description Its high-risk turns, in reading order
+             */
+            flagged: components["schemas"]["FlaggedMessage"][];
             kpis: components["schemas"]["AnalyticsKpis"];
             /** Risk Distribution */
             risk_distribution: components["schemas"]["RiskCount"][];
@@ -2216,6 +2351,11 @@ export interface components {
              * @description Every speaker's turns in the range
              */
             turns: number;
+            /**
+             * Unreviewed High Risk
+             * @description Its high-risk turns with no reviewer note
+             */
+            unreviewed_high_risk: number;
         };
         /**
          * SessionChannel
@@ -2640,6 +2780,7 @@ export type SchemaAnalyticsOverview = components['schemas']['AnalyticsOverview']
 export type SchemaAnalyticsRange = components['schemas']['AnalyticsRange'];
 export type SchemaAnnotator = components['schemas']['Annotator'];
 export type SchemaAppliedTag = components['schemas']['AppliedTag'];
+export type SchemaAttentionItem = components['schemas']['AttentionItem'];
 export type SchemaChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type SchemaConversationSessionCreate = components['schemas']['ConversationSessionCreate'];
 export type SchemaConversationSessionRead = components['schemas']['ConversationSessionRead'];
@@ -2650,6 +2791,7 @@ export type SchemaCursorPageTranscriptMessage = components['schemas']['CursorPag
 export type SchemaEmotionCount = components['schemas']['EmotionCount'];
 export type SchemaErrorDetail = components['schemas']['ErrorDetail'];
 export type SchemaExplanationToken = components['schemas']['ExplanationToken'];
+export type SchemaFlaggedMessage = components['schemas']['FlaggedMessage'];
 export type SchemaForgotPasswordRequest = components['schemas']['ForgotPasswordRequest'];
 export type SchemaGranularity = components['schemas']['Granularity'];
 export type SchemaHealthResponse = components['schemas']['HealthResponse'];
@@ -2692,6 +2834,7 @@ export type SchemaReadinessResponse = components['schemas']['ReadinessResponse']
 export type SchemaRefreshRequest = components['schemas']['RefreshRequest'];
 export type SchemaRegisterRequest = components['schemas']['RegisterRequest'];
 export type SchemaResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
+export type SchemaReviewNote = components['schemas']['ReviewNote'];
 export type SchemaReviewerNoteCreate = components['schemas']['ReviewerNoteCreate'];
 export type SchemaReviewerNoteRead = components['schemas']['ReviewerNoteRead'];
 export type SchemaReviewerNoteRevisionRead = components['schemas']['ReviewerNoteRevisionRead'];

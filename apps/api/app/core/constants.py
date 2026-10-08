@@ -45,3 +45,8 @@ ANALYTICS_MOVING_AVERAGE_POINTS: Final[int] = 7
 
 #: Characters of a turn quoted beside its highest or lowest risk.
 ANALYTICS_EXCERPT_CHARS: Final[int] = 160
+#: People on the dashboard's "needs attention" list, the most recent first. More
+#: than a screenful stops being a list someone works through.
+ANALYTICS_ATTENTION_LIMIT: Final[int] = 8
+#: Flagged turns listed for one subject or one conversation, the newest first.
+ANALYTICS_FLAGGED_LIMIT: Final[int] = 50
