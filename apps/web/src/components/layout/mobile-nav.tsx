@@ -29,7 +29,7 @@ export function MobileNav({ sections }: { sections: NavSection[] }) {
           <Brand />
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-4">
+        <div className="relative flex-1 overflow-y-auto px-3 py-4">
           <SidebarNav sections={sections} onNavigate={() => setOpen(false)} />
         </div>
       </SheetContent>

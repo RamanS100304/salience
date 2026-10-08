@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { DataTable, type DataTableColumn } from '@/components/shared/data-table';
 import { EmptyState } from '@/components/shared/empty-state';
 import { Badge } from '@/components/ui/badge';
+import { useReaderTimeZone } from '@/components/layout/reader-time-zone';
 import { formatDate, formatNumber } from '@/lib/format';
 import { readSearch } from '@/lib/table/search-params';
 import type { Person, PersonPage } from '@/types/api';
@@ -34,6 +35,7 @@ interface PersonsTableProps {
 }
 
 export function PersonsTable({ page, canWrite }: PersonsTableProps) {
+  const timeZone = useReaderTimeZone();
   const searchParams = useSearchParams();
   const search = readSearch(searchParams);
 
@@ -88,7 +90,7 @@ export function PersonsTable({ page, canWrite }: PersonsTableProps) {
       sortKey: 'created_at',
       width: 'w-36',
       cell: (person) => (
-        <span className="text-muted-foreground">{formatDate(person.created_at)}</span>
+        <span className="text-muted-foreground">{formatDate(person.created_at, timeZone)}</span>
       ),
     },
     {
@@ -98,7 +100,7 @@ export function PersonsTable({ page, canWrite }: PersonsTableProps) {
       width: 'w-36',
       defaultHidden: true,
       cell: (person) => (
-        <span className="text-muted-foreground">{formatDate(person.updated_at)}</span>
+        <span className="text-muted-foreground">{formatDate(person.updated_at, timeZone)}</span>
       ),
     },
   ];
@@ -132,7 +134,7 @@ export function PersonsTable({ page, canWrite }: PersonsTableProps) {
           // question they did not ask.
           <EmptyState
             icon={UsersRound}
-            title={`No subject matches “${search}”`}
+            title={`No person matches “${search}”`}
             description="Search covers the code and the description. Try a shorter term, or clear the search to see everything."
           />
         ) : (

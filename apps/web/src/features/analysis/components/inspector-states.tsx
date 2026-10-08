@@ -19,10 +19,11 @@ export function InspectorIdle() {
         <MousePointerClick className="text-muted-foreground size-5" aria-hidden />
       </span>
       <div className="space-y-1">
-        <p className="text-sm font-medium">Select a turn</p>
+        <p className="text-sm font-medium">Select a message</p>
         <p className="text-muted-foreground max-w-[18rem] text-sm leading-relaxed">
-          Choose a turn in the transcript to see its analysis, the words behind it, and any notes
-          and tags. <span className="whitespace-nowrap">Press J or K</span> to move between turns.
+          Choose a message in the transcript to see its analysis, the words behind it, and any notes
+          and tags. <span className="whitespace-nowrap">Press J or K</span> to move between
+          messages.
         </p>
       </div>
     </div>
@@ -31,10 +32,10 @@ export function InspectorIdle() {
 
 export function InspectorFinding({ sequence }: { sequence: number }) {
   return (
-    <div role="status" aria-label={`Finding turn ${sequence}`} className="space-y-4 px-4 py-4">
+    <div role="status" aria-label={`Finding message ${sequence}`} className="space-y-4 px-4 py-4">
       <div className="flex items-center gap-2 text-sm">
         <Compass className="text-muted-foreground size-4 animate-pulse" aria-hidden />
-        Finding turn {sequence}…
+        Finding message {sequence}…
       </div>
       <Skeleton className="h-24 rounded-lg" />
       <Skeleton className="h-32 rounded-lg" />
@@ -47,7 +48,7 @@ export function InspectorMissing({ sequence, onClear }: { sequence: number; onCl
     <div className="px-4 py-4">
       <InspectorNotice
         icon={SearchX}
-        title={`Turn ${sequence} is not in this conversation`}
+        title={`Message ${sequence} is not in this conversation`}
         action={
           <Button size="sm" variant="outline" onClick={onClear}>
             Clear selection

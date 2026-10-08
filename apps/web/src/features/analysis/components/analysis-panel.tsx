@@ -5,11 +5,15 @@ import * as React from 'react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ConfidenceMeter } from '@/components/shared/confidence-meter';
 import { ProgressBar } from '@/components/shared/progress-bar';
 import { SPEAKER_LABELS } from '@/components/shared/speaker-badge';
-import { formatDateTime, formatDuration } from '@/lib/format';
-import type { Prediction, TranscriptMessage } from '@/types/api';
+import { useReaderTimeZone } from '@/components/layout/reader-time-zone';
+import { formatConfidence, formatDateTime, formatDuration } from '@/lib/format';
+import type { AnalysisResult, Prediction, TranscriptMessage } from '@/types/api';
 
+import { certainty } from '../certainty';
+import { useAnalysis } from '../context';
 import { type AnalyseFailure } from '../errors';
 import { placeTokens } from '../highlight';
 import { useTurnState } from '../hooks/use-turn-state';
@@ -19,15 +23,21 @@ import { AnalysisSummary } from './analysis-summary';
 import { ExplainabilityHighlighter, HighlightLegend } from './explainability-highlighter';
 import { InspectorNotice } from './inspector-notice';
 import { PredictionHistory } from './prediction-history';
+import { TechnicalDetails, TechnicalGroup } from './technical-details';
 import { TokenWeightBar } from './token-weight-bar';
 
 /**
- * The analysis half of the inspector: whatever is true of this turn right now.
+ * The analysis half of the inspector: whatever is true of this message right now.
  *
  * One switch over `TurnAnalysis`, so every state has a branch and a new one is a
  * compile error. A failure from this tab's own request sits above whichever
- * state the turn is in — a failed *re*-analysis leaves the earlier result on
+ * state the message is in — a failed *re*-analysis leaves the earlier result on
  * screen, which is the useful thing, with the failure explained over it.
+ *
+ * Written for a clinician (M6 review): the finding as words, the words in the
+ * message that it rested on, and plain notices. No percentages, weights or model
+ * names in the default view; those are in `TechnicalDetails`, offered to the
+ * people who run the models.
  */
 export function AnalysisPanel({ message }: { message: TranscriptMessage }) {
   const { analysis, busy, elapsed, failure, canAnalyse, analyse, dismissFailure } =
@@ -78,9 +88,9 @@ function AnalysisBody({
           <PlainText text={message.content} />
           <InspectorNotice icon={Ban} title="Recorded for context, not analysed">
             <p>
-              Only the subject’s own turns are scored for distress. A{' '}
-              {SPEAKER_LABELS[analysis.speaker].toLowerCase()} turn is kept so the conversation
-              reads in full, and running a model over it would attribute its words to the subject.
+              Only the person’s own messages are analysed. A{' '}
+              {SPEAKER_LABELS[analysis.speaker].toLowerCase()} message is kept so the conversation
+              reads in full; analysing it would attribute its words to the person.
             </p>
           </InspectorNotice>
         </>
@@ -98,15 +108,15 @@ function AnalysisBody({
                 canAnalyse ? (
                   <Button size="sm" onClick={analyse}>
                     <Sparkles aria-hidden />
-                    Analyse this turn
+                    Analyse this message
                   </Button>
                 ) : undefined
               }
             >
               <p>
                 {canAnalyse
-                  ? 'Run the models over this turn to see its risk level, emotion and the words that drove them.'
-                  : 'Your role can read analyses but not run them. A researcher can analyse this turn, and you can still add notes and tags below.'}
+                  ? 'Analyse it to see its risk level, its main emotion and the words the rating rested on.'
+                  : 'A researcher can analyse it. You can still add notes and tags below.'}
               </p>
             </InspectorNotice>
           )}
@@ -124,7 +134,7 @@ function AnalysisBody({
           <InspectorNotice
             icon={AlertTriangle}
             tone="warning"
-            title="An analysis of this turn stopped responding"
+            title="The analysis of this message stopped responding"
             action={
               canAnalyse && !busy ? (
                 <Button size="sm" onClick={analyse}>
@@ -146,10 +156,12 @@ function AnalysisBody({
       return (
         <>
           <PlainText text={message.content} />
-          <InspectorNotice icon={Info} title="No result for this turn">
+          <InspectorNotice icon={Info} title="No result for this message">
             <p>The latest attempt failed, so there is nothing to show yet.</p>
           </InspectorNotice>
-          <PredictionHistory messageId={message.id} currentId={analysis.prediction.id} />
+          <TechnicalDetails>
+            <PredictionHistory messageId={message.id} currentId={analysis.prediction.id} />
+          </TechnicalDetails>
         </>
       );
 
@@ -191,7 +203,7 @@ function Analysing({ elapsed, reanalysing = false }: { elapsed: number; reanalys
       </div>
       <ProgressBar max={1} label="Analysis in progress" />
       <p className="text-muted-foreground text-xs">
-        A turn usually takes a couple of seconds. It can take longer while the model is busy.
+        A message usually takes a couple of seconds. It can take longer while the model is busy.
       </p>
     </div>
   );
@@ -219,6 +231,7 @@ function FailureAlert({
   onRetry?: () => void;
   onDismiss?: () => void;
 }) {
+  const { showTechnical } = useAnalysis();
   return (
     <Alert variant="destructive" className="items-start">
       <AlertTriangle aria-hidden />
@@ -226,7 +239,9 @@ function FailureAlert({
         <AlertTitle>{failure.title}</AlertTitle>
         <AlertDescription className="space-y-2">
           <p>{failure.detail}</p>
-          {failure.code ? <p className="font-mono text-[11px] opacity-80">{failure.code}</p> : null}
+          {failure.code && showTechnical ? (
+            <p className="font-mono text-[11px] opacity-80">{failure.code}</p>
+          ) : null}
           {onRetry ? (
             <Button size="sm" variant="outline" onClick={onRetry}>
               <RotateCcw aria-hidden />
@@ -264,6 +279,7 @@ function ReadyAnalysis({
   canAnalyse: boolean;
   analyse: () => void;
 }) {
+  const { riskThreshold } = useAnalysis();
   const { result, prediction, drift, textEdited } = analysis;
   const [activeToken, setActiveToken] = React.useState<number | null>(null);
 
@@ -273,21 +289,22 @@ function ReadyAnalysis({
     [message.content, result.explainability],
   );
   const placed = React.useMemo(() => new Set(placement.placed), [placement]);
+  const unplacedWords = placement.unplaced.map(({ token }) => token.word);
 
   return (
     <div className="space-y-4">
-      <AnalysisSummary result={result} />
+      <AnalysisSummary result={result} certainty={certainty(result, riskThreshold)} />
 
       <section aria-labelledby="why-heading" className="space-y-3">
         <h3 id="why-heading" className="text-sm font-medium">
-          What drove it
+          Words the rating rested on
         </h3>
 
         {result.explainability.length === 0 ? (
           <>
             <PlainText text={message.content} />
             <p className="text-muted-foreground text-sm">
-              The explainer did not single out any words for this turn.
+              No particular words stood out in this message.
             </p>
           </>
         ) : (
@@ -305,57 +322,73 @@ function ReadyAnalysis({
               <InspectorNotice
                 icon={AlertTriangle}
                 tone="warning"
-                title="Some words are not in the text"
+                title="Some words are no longer in the message"
               >
                 <p>
-                  {placement.unplaced.length === 1
-                    ? '1 explanation word was'
-                    : `${placement.unplaced.length} explanation words were`}{' '}
-                  not found in the turn as it reads now, so{' '}
-                  {placement.unplaced.length === 1 ? 'it is' : 'they are'} listed below but not
-                  highlighted. This usually means the turn was edited after it was analysed.
+                  The message was changed after it was analysed, so{' '}
+                  {unplacedWords.length === 1 ? 'this word' : 'these words'} could not be
+                  highlighted: {unplacedWords.map((word) => `“${word}”`).join(', ')}.
                 </p>
               </InspectorNotice>
             ) : null}
+          </>
+        )}
+      </section>
 
+      {drift.length > 0 ? (
+        <StaleNotice canAnalyse={canAnalyse} busy={busy} analyse={analyse} />
+      ) : null}
+
+      {textEdited ? (
+        <InspectorNotice icon={AlertTriangle} tone="warning" title="Edited since it was analysed">
+          <p>
+            The message changed after this analysis, so the rating may describe words that are no
+            longer there.
+          </p>
+        </InspectorNotice>
+      ) : null}
+
+      <TechnicalDetails>
+        <ConfidenceFigures result={result} threshold={riskThreshold} />
+        {result.explainability.length > 0 ? (
+          <TechnicalGroup title="Word weights">
             <TokenWeightBar
               tokens={result.explainability}
               placed={placed}
               activeIndex={activeToken}
               onActiveChange={setActiveToken}
             />
-          </>
-        )}
-      </section>
-
-      {drift.length > 0 ? (
-        <StaleNotice drift={drift} canAnalyse={canAnalyse} busy={busy} analyse={analyse} />
-      ) : null}
-
-      {textEdited ? (
-        <InspectorNotice icon={AlertTriangle} tone="warning" title="Edited since this analysis">
-          <p>
-            The turn’s text changed after this analysis began, so the result may describe words that
-            are no longer there. Analyses are kept one per model version, so this one cannot be
-            refreshed until the models change.
-          </p>
-        </InspectorNotice>
-      ) : null}
-
-      <ModelLine prediction={prediction} />
-
-      <PredictionHistory messageId={message.id} currentId={prediction.id} />
+          </TechnicalGroup>
+        ) : null}
+        <TechnicalGroup title="Models">
+          <ModelLine prediction={prediction} drift={drift} />
+        </TechnicalGroup>
+        <PredictionHistory messageId={message.id} currentId={prediction.id} />
+      </TechnicalDetails>
     </div>
   );
 }
 
+function ConfidenceFigures({ result, threshold }: { result: AnalysisResult; threshold: number }) {
+  return (
+    <TechnicalGroup title="Confidence">
+      <div className="grid grid-cols-2 gap-3">
+        <ConfidenceMeter value={result.risk_confidence} label="Risk" />
+        <ConfidenceMeter value={result.emotion_confidence} label="Emotion" />
+      </div>
+      <p className="text-muted-foreground text-xs leading-relaxed">
+        A risk rating below your high-risk threshold ({formatConfidence(threshold)}) is shown as
+        uncertain and is not counted as high risk; an emotion below 50% is shown as uncertain.
+      </p>
+    </TechnicalGroup>
+  );
+}
+
 function StaleNotice({
-  drift,
   canAnalyse,
   busy,
   analyse,
 }: {
-  drift: readonly ModelDrift[];
   canAnalyse: boolean;
   busy: boolean;
   analyse: () => void;
@@ -364,46 +397,54 @@ function StaleNotice({
     <InspectorNotice
       icon={AlertTriangle}
       tone="warning"
-      title="Analysed by an earlier model"
+      title="Analysed by an earlier version of the model"
       action={
         canAnalyse && !busy ? (
           <Button size="sm" variant="outline" onClick={analyse}>
             <RefreshCw aria-hidden />
-            Re-analyse with the current models
+            Analyse again
           </Button>
         ) : undefined
       }
     >
       <p>
-        This result is still a true record of what that model said, but a turn analysed by a
-        different model is not directly comparable with the rest.
+        The model has been updated since. This result is still what was said at the time, but it may
+        not compare with messages analysed since.
+        {canAnalyse ? '' : ' A researcher can analyse it again.'}
       </p>
-      <ul className="font-mono text-[11px]">
-        {drift.map((entry) => (
-          <li key={entry.slot}>
-            {MODEL_SLOT_LABELS[entry.slot]}: {describeModel(entry.used)} →{' '}
-            {describeModel(entry.running)}
-          </li>
-        ))}
-      </ul>
-      {!canAnalyse ? <p>A researcher can re-run it.</p> : null}
     </InspectorNotice>
   );
 }
 
-function ModelLine({ prediction }: { prediction: Prediction }) {
+function ModelLine({
+  prediction,
+  drift,
+}: {
+  prediction: Prediction;
+  drift: readonly ModelDrift[];
+}) {
+  const timeZone = useReaderTimeZone();
+  const changed = new Map(drift.map((entry) => [entry.slot, entry.running]));
   return (
     <div className="space-y-1.5">
       <dl className="text-muted-foreground grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-[11px]">
-        {MODEL_SLOTS.map((slot) => (
-          <React.Fragment key={slot}>
-            <dt>{MODEL_SLOT_LABELS[slot]}</dt>
-            <dd className="truncate">{describeModel(prediction.models[slot])}</dd>
-          </React.Fragment>
-        ))}
+        {MODEL_SLOTS.map((slot) => {
+          const running = changed.get(slot);
+          return (
+            <React.Fragment key={slot}>
+              <dt>{MODEL_SLOT_LABELS[slot]}</dt>
+              <dd className="truncate">
+                {describeModel(prediction.models[slot])}
+                {running ? (
+                  <span className="text-risk-medium"> → now {describeModel(running)}</span>
+                ) : null}
+              </dd>
+            </React.Fragment>
+          );
+        })}
       </dl>
       <p className="text-muted-foreground text-xs">
-        Analysed {prediction.completed_at ? formatDateTime(prediction.completed_at) : ''}
+        Analysed {prediction.completed_at ? formatDateTime(prediction.completed_at, timeZone) : ''}
         {prediction.latency_ms !== null ? ` · took ${formatDuration(prediction.latency_ms)}` : ''}
       </p>
     </div>

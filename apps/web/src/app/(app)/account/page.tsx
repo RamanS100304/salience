@@ -12,6 +12,7 @@ import { Separator } from '@/components/ui/separator';
 import { logoutAction, revokeSessionAction } from '@/features/auth/actions';
 import { RoleGate } from '@/features/auth/components/role-gate';
 import { getCurrentUser } from '@/features/auth/queries';
+import { readReaderTimeZone } from '@/lib/reader-time-zone';
 import { endpoints } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/problem';
 import { serverFetch } from '@/lib/api/server';
@@ -49,6 +50,7 @@ async function loadAccount(): Promise<{ user: CurrentUser; sessions: SessionSumm
 
 export default async function AccountPage() {
   const { user, sessions } = await loadAccount();
+  const timeZone = await readReaderTimeZone(user);
 
   return (
     <div className="space-y-10">
@@ -85,7 +87,9 @@ export default async function AccountPage() {
               <KeyRound className="text-primary size-5" aria-hidden />
               <CardTitle className="text-base">Last sign-in</CardTitle>
               <CardDescription>
-                {user.last_login_at ? formatDateTime(user.last_login_at) : 'This is your first.'}
+                {user.last_login_at
+                  ? formatDateTime(user.last_login_at, timeZone)
+                  : 'This is your first.'}
               </CardDescription>
             </CardHeader>
           </Card>

@@ -210,7 +210,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  *
  * Identifiers get shortened rather than printed: a full UUID in a breadcrumb is
  * forty characters of noise that pushes the useful labels off a phone screen.
- * Modules that own a detail page can register a better label above.
+ * This is only the fallback: the page that fetched the record names it (see
+ * `crumb-names.tsx`).
  */
 function humanizeSegment(segment: string): string {
   if (UUID_PATTERN.test(segment)) return `#${segment.slice(0, 8)}`;
@@ -222,8 +223,12 @@ function humanizeSegment(segment: string): string {
  *
  * Derived from the URL rather than passed down by each page, so a new route is
  * navigable the moment it exists and no page can forget to declare where it is.
+ * `names` carries what the current page called the ids in its address.
  */
-export function buildBreadcrumbs(pathname: string): Crumb[] {
+export function buildBreadcrumbs(
+  pathname: string,
+  names: ReadonlyMap<string, string> = new Map(),
+): Crumb[] {
   const segments = pathname.split('/').filter(Boolean);
 
   return segments.map((segment, index) => {
@@ -232,7 +237,7 @@ export function buildBreadcrumbs(pathname: string): Crumb[] {
     const current = index === segments.length - 1;
 
     return {
-      label: known?.label ?? humanizeSegment(segment),
+      label: known?.label ?? names.get(segment) ?? humanizeSegment(segment),
       href: current || known?.linkable === false ? null : path,
       current,
     };

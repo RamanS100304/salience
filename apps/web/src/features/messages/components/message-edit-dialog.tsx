@@ -133,9 +133,9 @@ export function MessageEditDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit turn {message.sequence_no}</DialogTitle>
+          <DialogTitle>Edit message {message.sequence_no}</DialogTitle>
           <DialogDescription>
-            A turn&rsquo;s position in the transcript is fixed. Everything a later report might
+            A message&rsquo;s position in the transcript is fixed. Everything a later report might
             quote about it — what was said, by whom, and when — can be corrected.
           </DialogDescription>
         </DialogHeader>
@@ -205,7 +205,7 @@ export function MessageEditDialog({
             </Button>
             <Button type="submit" disabled={pending} aria-busy={pending}>
               {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-              Save turn
+              Save message
             </Button>
           </DialogFooter>
         </form>

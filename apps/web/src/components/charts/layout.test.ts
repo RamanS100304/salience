@@ -1,22 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RiskLevel, RiskTransition } from '@/types/api';
-
 import { layoutHeatmap } from './heatmap-layout';
 import { INTENSITY_STEPS, intensity, intensityLegend } from './intensity';
-import { buildMatrix } from './matrix-layout';
-
-const LEVELS: RiskLevel[] = ['High', 'Medium', 'Low'];
-
-function transitions(counts: Partial<Record<`${RiskLevel}>${RiskLevel}`, number>>) {
-  return LEVELS.flatMap((from) =>
-    LEVELS.map((to): RiskTransition => ({
-      from_level: from,
-      to_level: to,
-      count: counts[`${from}>${to}`] ?? 0,
-    })),
-  );
-}
 
 function addDays(iso: string, n: number): string {
   const date = new Date(`${iso}T00:00:00Z`);
@@ -94,44 +79,5 @@ describe('layoutHeatmap', () => {
   it('copes with a range of one day and with none', () => {
     expect(layoutHeatmap(days('2026-09-06', [3])).weeks).toHaveLength(1);
     expect(layoutHeatmap([])).toMatchObject({ weeks: [], max: 0, total: 0 });
-  });
-});
-
-describe('buildMatrix', () => {
-  const matrix = buildMatrix(
-    transitions({ 'Low>High': 2, 'Medium>High': 1, 'High>High': 3, 'High>Low': 1 }),
-  );
-
-  it('lays rows and columns out High to Low', () => {
-    expect(matrix.rows.map((r) => r.from)).toEqual(LEVELS);
-    expect(matrix.rows[0]?.cells.map((c) => c.to)).toEqual(LEVELS);
-  });
-
-  it('names each step by direction, not only by position', () => {
-    const cell = (from: RiskLevel, to: RiskLevel) =>
-      matrix.rows.find((r) => r.from === from)!.cells.find((c) => c.to === to)!;
-    expect(cell('Low', 'High').direction).toBe('up');
-    expect(cell('High', 'Low').direction).toBe('down');
-    expect(cell('Medium', 'Medium').direction).toBe('same');
-  });
-
-  it('totals rows and directions, and shares within a row', () => {
-    expect(matrix).toMatchObject({ total: 7, up: 3, down: 1, same: 3 });
-    const high = matrix.rows[0]!;
-    expect(high.total).toBe(4);
-    expect(high.cells[0]?.rowShare).toBeCloseTo(0.75);
-    expect(matrix.rows[1]?.cells[1]?.rowShare).toBe(0);
-  });
-
-  it('a row with no transitions has no shares, not zeros', () => {
-    const empty = buildMatrix(transitions({ 'Low>High': 1 }));
-    expect(empty.rows[0]?.cells.every((c) => c.rowShare === null)).toBe(true);
-  });
-
-  it('counts the steps into High by where they came from', () => {
-    expect(matrix.intoHigh).toEqual([
-      { from: 'Medium', count: 1 },
-      { from: 'Low', count: 2 },
-    ]);
   });
 });

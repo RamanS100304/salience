@@ -33,7 +33,7 @@ export const SESSION_CHANNEL_LABELS: Record<SessionChannel, string> = {
 
 /** Shown under each option, because the three are not self-explanatory. */
 export const SESSION_CHANNEL_HINTS: Record<SessionChannel, string> = {
-  CHAT: 'Typed into the composer, one turn at a time',
+  CHAT: 'Typed into the composer, one message at a time',
   TRANSCRIPT: 'Pasted in as a whole conversation',
   IMPORT: 'Uploaded from a CSV or JSON file',
 };
@@ -48,8 +48,8 @@ export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = {
 
 export const SESSION_STATUS_HINTS: Record<SessionStatus, string> = {
   DRAFT: 'Being assembled; not yet the conversation as it happened',
-  ACTIVE: 'Open for new turns',
-  CLOSED: 'Finished and safe to report on. Refuses new turns until reopened',
+  ACTIVE: 'Open for new messages',
+  CLOSED: 'Finished and safe to report on. Refuses new messages until reopened',
 };
 
 export const sessionFormSchema = z

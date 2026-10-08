@@ -46,8 +46,11 @@ import { TurnInspector } from './turn-inspector';
  *
  * ## Layout
  *
- * Two columns from `lg`, the inspector sticky so it stays in view as the
- * transcript scrolls. Below that there is no room for two columns, so the
+ * Two columns from `lg`, filling the height the page gives them. The window does
+ * not scroll: the transcript and the inspector each scroll in their own column,
+ * so there is exactly one scroll bar beside each. (Until the M6 review the page
+ * scrolled and the inspector was sticky with its own scroll, which put two scroll
+ * bars side by side.) Below `lg` there is no room for two columns, so the
  * inspector is a sheet that opens over the page when a turn is selected.
  */
 
@@ -65,6 +68,8 @@ interface AnalysisWorkspaceProps {
   viewer: Viewer;
   /** The decision-support notice as the API words it. */
   disclaimer?: string;
+  /** The viewer's high-risk threshold, from their settings. */
+  riskThreshold: number;
   /** The transcript, composed by the page. */
   children: React.ReactNode;
 }
@@ -74,6 +79,7 @@ export function AnalysisWorkspace({
   initialPage,
   viewer,
   disclaimer,
+  riskThreshold,
   children,
 }: AnalysisWorkspaceProps) {
   const transcript = useTranscript(session.id, initialPage);
@@ -134,19 +140,33 @@ export function AnalysisWorkspace({
     enabled: isDesktop && sequence !== null,
   });
 
+  const canAnalyse = viewer.permissions.includes('analysis:run');
   const context = React.useMemo<AnalysisContextValue>(
     () => ({
       sessionId: session.id,
       viewer,
       annotator,
-      canAnalyse: viewer.permissions.includes('analysis:run'),
+      canAnalyse,
       activeModels: models.data,
       now,
       runs,
       tagging,
       disclaimer,
+      riskThreshold,
+      showTechnical: canAnalyse,
     }),
-    [session.id, viewer, annotator, models.data, now, runs, tagging, disclaimer],
+    [
+      session.id,
+      viewer,
+      annotator,
+      canAnalyse,
+      models.data,
+      now,
+      runs,
+      tagging,
+      disclaimer,
+      riskThreshold,
+    ],
   );
 
   const selection = React.useMemo(
@@ -155,8 +175,8 @@ export function AnalysisWorkspace({
   );
 
   const summary = React.useMemo(
-    () => summariseTurns(messages, models.data, now),
-    [messages, models.data, now],
+    () => summariseTurns(messages, models.data, now, riskThreshold),
+    [messages, models.data, now, riskThreshold],
   );
 
   const position = selected ? sequences.indexOf(selected.sequence_no) : -1;
@@ -183,7 +203,7 @@ export function AnalysisWorkspace({
   return (
     <AnalysisProvider value={context}>
       <TurnSelectionProvider value={selection}>
-        <div className="space-y-6">
+        <div className="space-y-6 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-4 lg:space-y-0">
           <AnalysisToolbar
             summary={summary}
             allLoaded={!hasNextPage}
@@ -191,8 +211,8 @@ export function AnalysisWorkspace({
             sessionStatus={session.status}
           />
 
-          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_30rem]">
-            <div className="min-w-0">{children}</div>
+          <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[minmax(0,1fr)] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_30rem]">
+            <div className="min-w-0 lg:flex lg:min-h-0 lg:flex-col">{children}</div>
 
             {/* The column is always in the markup so the transcript's width does
                 not change when the page hydrates; its contents mount only on a
@@ -202,9 +222,9 @@ export function AnalysisWorkspace({
                 note box) can scroll it by a few pixels and push the header out of
                 sight. Only the body, below the header, is meant to scroll. */}
             <aside
-              aria-label="Turn inspector"
+              aria-label="Message inspector"
               className={cn(
-                'border-border bg-surface/40 sticky top-20 hidden max-h-[calc(100dvh-6rem)] flex-col overflow-clip rounded-xl border lg:flex',
+                'border-border bg-surface/40 hidden min-h-0 flex-col overflow-clip rounded-xl border lg:flex',
               )}
             >
               {isDesktop ? (
@@ -226,10 +246,10 @@ export function AnalysisWorkspace({
               className="w-[min(30rem,100vw)] max-w-none"
             >
               <SheetTitle className="sr-only">
-                {sequence !== null ? `Turn ${sequence}` : 'Turn inspector'}
+                {sequence !== null ? `Message ${sequence}` : 'Message inspector'}
               </SheetTitle>
               <SheetDescription className="sr-only">
-                The analysis, notes and tags for the selected turn.
+                The analysis, notes and tags for the selected message.
               </SheetDescription>
               {inspector}
             </SheetContent>

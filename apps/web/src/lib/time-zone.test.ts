@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isPlausibleZone } from './time-zone';
+import { isPlausibleZone, resolveReaderZone } from './time-zone';
 
 describe('isPlausibleZone', () => {
   it.each(['Asia/Kolkata', 'Asia/Calcutta', 'UTC', 'America/Argentina/Buenos_Aires', 'Etc/GMT+5'])(
@@ -15,4 +15,16 @@ describe('isPlausibleZone', () => {
       expect(isPlausibleZone(zone)).toBe(false);
     },
   );
+});
+
+describe('resolveReaderZone', () => {
+  it('prefers the browser’s cookie, then the account, then UTC', () => {
+    expect(resolveReaderZone('Asia/Kolkata', 'Europe/London')).toBe('Asia/Kolkata');
+    expect(resolveReaderZone(undefined, 'Europe/London')).toBe('Europe/London');
+    expect(resolveReaderZone(null, null)).toBe('UTC');
+  });
+
+  it('ignores a cookie that is not shaped like a zone', () => {
+    expect(resolveReaderZone('"><script>', 'Europe/London')).toBe('Europe/London');
+  });
 });

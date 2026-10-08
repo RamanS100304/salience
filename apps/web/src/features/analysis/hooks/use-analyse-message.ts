@@ -60,7 +60,7 @@ export function useAnalyseMessage(sessionId: string): TurnRuns {
         if (!ran) {
           notify.info(
             'Already analysed',
-            'The current models have already analysed this turn, so nothing was run.',
+            'The current models have already analysed this message, so nothing was run.',
           );
         }
       } catch (error) {

@@ -40,7 +40,7 @@ export function Sidebar({ sections }: { sections: NavSection[] }) {
         <Brand showName={!collapsed} />
       </div>
 
-      <div className={cn('flex-1 overflow-y-auto py-4', collapsed ? 'px-3' : 'px-3')}>
+      <div className={cn('relative flex-1 overflow-y-auto py-4', collapsed ? 'px-3' : 'px-3')}>
         <SidebarNav sections={sections} collapsed={collapsed} />
       </div>
 

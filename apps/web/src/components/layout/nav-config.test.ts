@@ -73,6 +73,35 @@ describe('buildBreadcrumbs', () => {
     expect(crumbs[1]?.current).toBe(true);
   });
 
+  it('shows the name a page registered for an id, and the short id without one', () => {
+    const person = '01a116bd-1111-7000-8000-000000000000';
+    const session = '01a116bd-2222-7000-8000-000000000000';
+    const path = `/persons/${person}/sessions/${session}/analytics`;
+    const named = buildBreadcrumbs(
+      path,
+      new Map([
+        [person, 'Demo B'],
+        [session, 'Escalation'],
+      ]),
+    );
+    expect(named.map((c) => c.label)).toEqual([
+      'People',
+      'Demo B',
+      'Conversations',
+      'Escalation',
+      'Analytics',
+    ]);
+    expect(named[1]?.href).toBe(`/persons/${person}`);
+    // UUIDv7 ids share their time prefix: unnamed, both read the same.
+    expect(buildBreadcrumbs(path).map((c) => c.label)).toEqual([
+      'People',
+      '#01a116bd',
+      'Conversations',
+      '#01a116bd',
+      'Analytics',
+    ]);
+  });
+
   it('humanises an unregistered segment rather than printing the slug', () => {
     expect(buildBreadcrumbs('/persons/new-subject')[1]?.label).toBe('New Subject');
   });

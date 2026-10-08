@@ -21,7 +21,7 @@ import { PersonFormDialog } from './person-form-dialog';
  * user on a list to hunt for the row they just made is a step for nothing.
  */
 export function NewPersonButton({
-  label = 'New subject',
+  label = 'New person',
   ...props
 }: ButtonProps & { label?: string }) {
   const router = useRouter();

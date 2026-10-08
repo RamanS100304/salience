@@ -1,66 +1,101 @@
-import { BrainCircuit, Gauge, TriangleAlert, UsersRound } from 'lucide-react';
+import {
+  ArrowUpRight,
+  ClipboardCheck,
+  MessagesSquare,
+  TrendingUp,
+  TriangleAlert,
+  UsersRound,
+} from 'lucide-react';
 
 import { KpiCard } from '@/components/shared/kpi-card';
-import { formatConfidence, formatNumber } from '@/lib/format';
-import type { AnalyticsKpis } from '@/types/api';
+import { formatNumber } from '@/lib/format';
+import type { AnalyticsKpis, RiskTransition } from '@/types/api';
 
-import { formatConfidenceSpread, formatScore, plural, scoreWords } from '../describe';
+import { escalations, plural } from '../describe';
 
 /**
- * The four headline figures M2 laid out on the dashboard, now filled in.
+ * The headline counts on each analytics page, chosen for a clinician (M6 review).
  *
- * Each card says what its number counts — over which turns, against which
- * threshold — because a figure on a decision-support dashboard that has to be
- * guessed at is worse than none. A figure that cannot be computed shows an em
- * dash, never a zero (ADR-056): a mean of no values is unknown, not nothing.
+ * Every card is a count of people, conversations or messages that a reader can
+ * act on, and says what it counts in words. No means, no spreads, no confidence
+ * percentages: those belong to the model's evaluation, not to someone deciding
+ * who to call back. "High risk" is the reader's own threshold (ADR-056), which
+ * the conversation view explains where it matters.
  */
-export function AnalyticsKpiGrid({
+
+function Grid({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={label} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {children}
+    </section>
+  );
+}
+
+/** The dashboard: who is waiting, who is getting worse, how much happened. */
+export function DashboardKpis({
   kpis,
-  firstCard = 'people',
+  peopleAwaitingReview,
+  peopleRising,
 }: {
   kpis: AnalyticsKpis;
-  /** The subject and conversation pages replace "People" with mean risk. */
-  firstCard?: 'people' | 'risk';
+  peopleAwaitingReview: number;
+  peopleRising: number;
 }) {
-  const unknown = (
-    <span className="text-muted-foreground" title="Nothing to measure in this range">
-      —
-    </span>
+  return (
+    <Grid label="Key figures">
+      <KpiCard
+        label="Awaiting review"
+        icon={ClipboardCheck}
+        accentClassName={kpis.unreviewed_high_risk ? 'text-risk-high' : undefined}
+        value={kpis.unreviewed_high_risk}
+        description={
+          kpis.unreviewed_high_risk
+            ? `High-risk messages with no reviewer note, from ${plural(peopleAwaitingReview, 'person', 'people')}`
+            : 'Every high-risk message in this range has a reviewer note'
+        }
+      />
+      <KpiCard
+        label="Risk rising"
+        icon={TrendingUp}
+        value={peopleRising}
+        description={`${peopleRising === 1 ? 'Person' : 'People'} whose latest conversation reached a higher level than the one before`}
+      />
+      <KpiCard
+        label="Conversations"
+        icon={MessagesSquare}
+        value={kpis.sessions_active}
+        description={`With ${plural(kpis.people_active, 'person', 'people')} in this range`}
+      />
+    </Grid>
   );
-  const confidenceSpread = formatConfidenceSpread(kpis.confidence);
+}
 
+/** The caseload over time: how many people, how much was analysed, how much was high risk. */
+export function CaseloadKpis({
+  kpis,
+  transitions,
+}: {
+  kpis: AnalyticsKpis;
+  transitions: readonly RiskTransition[];
+}) {
+  const escalated = escalations(transitions);
   return (
     <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {firstCard === 'people' ? (
-        <KpiCard
-          label="People"
-          icon={UsersRound}
-          value={kpis.people}
-          description={`${plural(kpis.people_active, 'subject')} with turns in this range, in ${plural(kpis.sessions_active, 'conversation')}`}
-        />
-      ) : (
-        <KpiCard
-          label="Mean risk"
-          icon={Gauge}
-          value={kpis.risk.mean === null ? unknown : formatScore(kpis.risk.mean)}
-          description={
-            kpis.risk.mean === null
-              ? 'No analysed turns yet'
-              : `${scoreWords(kpis.risk.mean)} · Low 1, Medium 2, High 3${
-                  kpis.risk.sd === null ? '' : ` · SD ${formatScore(kpis.risk.sd)}`
-                }`
-          }
-        />
-      )}
+      <KpiCard
+        label="People"
+        icon={UsersRound}
+        value={kpis.people_active}
+        description={`With messages in this range, of ${formatNumber(kpis.people)} in your caseload`}
+      />
       <KpiCard
         label="Messages analysed"
-        icon={BrainCircuit}
+        icon={MessagesSquare}
         value={kpis.analysed}
         description={
           kpis.subject_turns === 0
-            ? 'No subject turns in this range'
-            : `of ${plural(kpis.subject_turns, 'subject turn')}${
-                kpis.awaiting ? ` · ${formatNumber(kpis.awaiting)} awaiting analysis` : ''
+            ? 'No messages from the people you support in this range'
+            : `Of ${plural(kpis.subject_turns, 'message')} from the people you support${
+                kpis.awaiting ? ` · ${formatNumber(kpis.awaiting)} not analysed yet` : ''
               }`
         }
       />
@@ -69,19 +104,50 @@ export function AnalyticsKpiGrid({
         icon={TriangleAlert}
         accentClassName="text-risk-high"
         value={kpis.high_risk}
-        description={`Rated High with at least ${formatConfidence(kpis.high_risk_threshold)} confidence, your threshold`}
-      />
-      <KpiCard
-        label="Average confidence"
-        icon={Gauge}
-        value={kpis.confidence.mean === null ? unknown : kpis.confidence.mean}
-        format="percent"
         description={
-          kpis.confidence.mean === null
-            ? 'No analysed turns yet'
-            : `The risk model's mean${confidenceSpread ? `, ${confidenceSpread} (one SD)` : ', one value so no spread'}`
+          kpis.high_risk
+            ? `${formatNumber(kpis.unreviewed_high_risk)} of them awaiting review`
+            : 'None in this range'
         }
       />
+      <KpiCard
+        label="Escalations to high"
+        icon={ArrowUpRight}
+        value={escalated}
+        description="Times a conversation moved up to high risk from a lower level"
+      />
     </section>
+  );
+}
+
+/** One person over the range: their conversations, and what is flagged and waiting. */
+export function PersonKpis({ kpis }: { kpis: AnalyticsKpis }) {
+  return (
+    <Grid label="Key figures">
+      <KpiCard
+        label="Conversations"
+        icon={MessagesSquare}
+        value={kpis.sessions_active}
+        description={`${plural(kpis.analysed, 'message')} analysed in this range`}
+      />
+      <KpiCard
+        label="High-risk messages"
+        icon={TriangleAlert}
+        accentClassName="text-risk-high"
+        value={kpis.high_risk}
+        description={kpis.high_risk ? 'Listed below, newest first' : 'None in this range'}
+      />
+      <KpiCard
+        label="Awaiting review"
+        icon={ClipboardCheck}
+        accentClassName={kpis.unreviewed_high_risk ? 'text-risk-high' : undefined}
+        value={kpis.unreviewed_high_risk}
+        description={
+          kpis.unreviewed_high_risk
+            ? 'High-risk messages with no reviewer note yet'
+            : 'Every high-risk message has a reviewer note'
+        }
+      />
+    </Grid>
   );
 }

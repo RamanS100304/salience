@@ -7,23 +7,14 @@ import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
 import { getDisclaimerText } from '@/features/analysis/queries';
 import { AnalyticsFilters } from '@/features/analytics/components/analytics-filters';
-import { AnalyticsKpiGrid } from '@/features/analytics/components/analytics-kpis';
+import { DashboardKpis } from '@/features/analytics/components/analytics-kpis';
 import { GettingStarted, RangeProblem } from '@/features/analytics/components/analytics-notices';
-import {
-  ActivityPanel,
-  ConfidencePanel,
-  EmotionPanel,
-  RiskDistributionPanel,
-  RiskTrendPanel,
-  TransitionsPanel,
-} from '@/features/analytics/components/analytics-panels';
 import {
   AnalyticsContent,
   AnalyticsTransition,
 } from '@/features/analytics/components/analytics-transition';
 import {
-  HighRiskConversations,
-  HighestRiskTurn,
+  NeedsAttention,
   RecentConversations,
 } from '@/features/analytics/components/conversation-lists';
 import { getOverview, rangeProblem, readAnalyticsRequest } from '@/features/analytics/queries';
@@ -38,8 +29,14 @@ interface DashboardPageProps {
 }
 
 /**
- * Conversation Intelligence: everything the signed-in user may read, at a
- * glance, over a range they choose.
+ * Who needs attention, and what happened recently, across everyone the signed-in
+ * user may read, over a range they choose.
+ *
+ * Designed for a clinician (M6 review): the page leads with the list
+ * of people with a high-risk message nobody has reviewed, each with the message
+ * quoted and a link straight to it, under three counts a reader acts on; then the
+ * latest conversations. The charts are on `/analytics`; the model's figures
+ * (confidence, means) are not on a clinical page at all.
  *
  * One analytics request (ADR-054), started before anything is awaited, beside
  * the user and the disclaimer wording: on Neon a request is a few round trips,
@@ -74,7 +71,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     if (!problem) throw error;
     return (
       <div className="space-y-8">
-        <PageHeader title={`Welcome back, ${firstName}`} />
+        <PageHeader title={`Welcome, ${firstName}`} />
         <RangeProblem detail={problem} resetHref="/dashboard" />
       </div>
     );
@@ -85,8 +82,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   return (
     <div className="space-y-8">
       <PageHeader
-        title={`Welcome back, ${firstName}`}
-        description="Conversation intelligence across every subject and conversation you have access to."
+        title={`Welcome, ${firstName}`}
+        description="Who needs attention, and what happened recently with the people you support."
         actions={
           canAddPeople ? (
             <Button asChild variant={kpis.people ? 'outline' : 'default'}>
@@ -102,44 +99,20 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       <AnalyticsTransition>
         <AnalyticsFilters range={range} />
         <AnalyticsContent>
-          <AnalyticsKpiGrid kpis={kpis} />
-
           {kpis.people === 0 ? (
             <GettingStarted />
           ) : (
             <>
-              <div className="grid gap-6 lg:grid-cols-3">
-                <RiskTrendPanel
-                  className="lg:col-span-2"
-                  trend={overview.trend}
-                  granularity={range.granularity}
-                  risk={kpis.risk}
-                />
-                <RiskDistributionPanel
-                  distribution={overview.risk_distribution}
-                  analysed={kpis.analysed}
-                />
-              </div>
-              <div className="grid gap-6 lg:grid-cols-2">
-                <EmotionPanel distribution={overview.emotion_distribution} />
-                <ConfidencePanel
-                  trend={overview.trend}
-                  granularity={range.granularity}
-                  confidence={kpis.confidence}
-                />
-              </div>
-              <ActivityPanel activity={overview.activity} />
-              <div className="grid gap-6 lg:grid-cols-2">
-                <TransitionsPanel transitions={overview.transitions} />
-                <div className="space-y-6">
-                  <HighestRiskTurn turn={kpis.highest} timeZone={range.timezone} />
-                  <HighRiskConversations
-                    rows={overview.high_risk_sessions}
-                    threshold={kpis.high_risk_threshold}
-                    timeZone={range.timezone}
-                  />
-                </div>
-              </div>
+              <DashboardKpis
+                kpis={kpis}
+                peopleAwaitingReview={overview.people_awaiting_review}
+                peopleRising={overview.people_rising}
+              />
+              <NeedsAttention
+                items={overview.attention}
+                total={overview.people_awaiting_review}
+                timeZone={range.timezone}
+              />
               <RecentConversations rows={overview.recent_sessions} timeZone={range.timezone} />
             </>
           )}

@@ -65,7 +65,7 @@ export async function createPersonAction(values: PersonFormValues): Promise<Acti
     revalidatePath('/persons');
     return { ok: true, data: person };
   } catch (error) {
-    return toActionFailure(error, 'The subject could not be created.');
+    return toActionFailure(error, 'The person could not be added.');
   }
 }
 
@@ -86,7 +86,7 @@ export async function updatePersonAction(
     revalidatePath(`/persons/${personId}`);
     return { ok: true, data: person };
   } catch (error) {
-    return toActionFailure(error, 'The subject could not be updated.');
+    return toActionFailure(error, 'The person could not be updated.');
   }
 }
 
@@ -106,6 +106,6 @@ export async function deletePersonAction(personId: string): Promise<ActionOutcom
     revalidatePath(`/persons/${personId}`);
     return { ok: true, data: null };
   } catch (error) {
-    return toActionFailure(error, 'The subject could not be deleted.');
+    return toActionFailure(error, 'The person could not be deleted.');
   }
 }

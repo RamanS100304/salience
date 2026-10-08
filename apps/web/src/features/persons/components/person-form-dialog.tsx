@@ -130,7 +130,7 @@ export function PersonFormDialog({ open, onOpenChange, person, onSaved }: Person
       return;
     }
 
-    notify.success(isEdit ? 'Subject updated' : 'Subject created', result.data.code);
+    notify.success(isEdit ? 'Person updated' : 'Person added', result.data.code);
     onOpenChange(false);
     onSaved?.(result.data);
   }
@@ -144,7 +144,7 @@ export function PersonFormDialog({ open, onOpenChange, person, onSaved }: Person
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit subject' : 'New subject'}</DialogTitle>
+          <DialogTitle>{isEdit ? 'Edit person' : 'New person'}</DialogTitle>
           <DialogDescription>
             Subjects are pseudonymous by design. There is no name, email or contact field anywhere
             in this system — identify them by a code such as “Person A”.
@@ -242,7 +242,7 @@ export function PersonFormDialog({ open, onOpenChange, person, onSaved }: Person
             </Button>
             <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
-              {isEdit ? 'Save changes' : 'Create subject'}
+              {isEdit ? 'Save changes' : 'Add person'}
             </Button>
           </DialogFooter>
         </form>

@@ -131,15 +131,24 @@ export interface TurnSummary {
   readonly failed: number;
   /** Analysable turns with no result and nothing running. */
   readonly awaiting: number;
+  /**
+   * Analysed turns per level. High counts only ratings at or above the reader's
+   * threshold, as the analytics do (ADR-056), so the toolbar and the figures
+   * page never disagree; the rest are `uncertainHigh`.
+   */
   readonly risk: Readonly<Record<RiskLevel, number>>;
+  /** High ratings below the threshold: shown as uncertain and not counted as high. */
+  readonly uncertainHigh: number;
 }
 
 export function summariseTurns(
   messages: readonly TranscriptMessage[],
   active: ActiveModels | undefined,
   now: number,
+  riskThreshold = 0,
 ): TurnSummary {
   const risk: Record<RiskLevel, number> = { High: 0, Medium: 0, Low: 0 };
+  let uncertainHigh = 0;
   let analysable = 0;
   let analysed = 0;
   let needAttentionCount = 0;
@@ -155,7 +164,11 @@ export function summariseTurns(
     switch (state.kind) {
       case 'ready':
         analysed += 1;
-        risk[state.result.risk_level] += 1;
+        if (state.result.risk_level === 'High' && state.result.risk_confidence < riskThreshold) {
+          uncertainHigh += 1;
+        } else {
+          risk[state.result.risk_level] += 1;
+        }
         if (needsAttention(state)) needAttentionCount += 1;
         // A stale result is still a result, but the turn is owed a new one.
         if (state.drift.length > 0) awaiting += 1;
@@ -182,5 +195,6 @@ export function summariseTurns(
     failed,
     awaiting,
     risk,
+    uncertainHigh,
   };
 }

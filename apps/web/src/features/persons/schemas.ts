@@ -81,7 +81,7 @@ export const personFormSchema = z.object({
   code: z
     .string()
     .trim()
-    .min(1, 'Give the subject a pseudonym, such as “Person A”.')
+    .min(1, 'Give the person a pseudonym, such as “Person A”.')
     .max(MAX_PERSON_CODE_LENGTH, `Keep the code under ${MAX_PERSON_CODE_LENGTH} characters.`),
   description: z
     .string()

@@ -130,12 +130,12 @@ export function useAppendMessage(sessionId: string) {
       if (error instanceof ApiError && error.code === 'SESSION_CLOSED') {
         notify.error(
           'This conversation is closed',
-          'Reopen it to add turns. Closing is what makes its metrics final.',
+          'Reopen it to add messages. Closing is what makes its figures final.',
         );
         return;
       }
       notify.error(
-        'That turn was not saved',
+        'That message was not saved',
         error instanceof ApiError ? error.detailOrMessage : 'Try sending it again.',
       );
     },
@@ -222,7 +222,7 @@ export function useDeleteMessage(sessionId: string) {
     onError(error, _messageId, context) {
       if (context?.previous) client.setQueryData(queryKey, context.previous);
       notify.error(
-        'That turn was not deleted',
+        'That message was not deleted',
         error instanceof ApiError ? error.detailOrMessage : undefined,
       );
     },

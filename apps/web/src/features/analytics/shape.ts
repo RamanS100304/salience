@@ -1,14 +1,15 @@
-import type { ConfidenceDatum } from '@/components/charts/confidence-plot';
-import type { EmotionDatum } from '@/components/charts/emotion-donut-plot';
+import type { EmotionColumnDatum } from '@/components/charts/emotion-columns-plot';
+import type { HighRiskShareDatum } from '@/components/charts/high-risk-share-plot';
+import type { MessageRiskDatum } from '@/components/charts/risk-by-message-plot';
 import type { RiskColumnDatum } from '@/components/charts/risk-columns-plot';
-import type { TurnDatum } from '@/components/charts/risk-by-turn-plot';
-import type { RiskTrendDatum } from '@/components/charts/risk-trend-plot';
 import { EMOTION_ORDER, RISK_ORDER } from '@/lib/design/tokens';
 import type {
+  Emotion,
   EmotionCount,
   Granularity,
-  RiskCount,
   RiskLevel,
+  RiskCount,
+  SessionAnalyticsRow,
   TrendPoint,
   TurnPoint,
 } from '@/types/api';
@@ -16,12 +17,12 @@ import type {
 import { bucketLabel, bucketLongLabel } from './range';
 
 /**
- * API responses, shaped for the charts.
+ * API responses, shaped for the charts and lists.
  *
  * The charts in `components/charts` know nothing of the API; these functions
  * are the only place a `TrendPoint` becomes something a chart draws, so each
- * rule — what an empty bucket looks like, how a band is clipped — is decided
- * once and tested here.
+ * rule — what an empty period looks like, which emotions are stacked — is
+ * decided once and tested here.
  */
 
 function riskCounts(risk: readonly RiskCount[]): Record<RiskLevel, number> {
@@ -30,38 +31,10 @@ function riskCounts(risk: readonly RiskCount[]): Record<RiskLevel, number> {
   return counts;
 }
 
-export function toRiskTrend(
-  trend: readonly TrendPoint[],
-  granularity: Granularity,
-): RiskTrendDatum[] {
-  return trend.map((point) => ({
-    key: point.bucket,
-    label: bucketLabel(point.bucket, granularity),
-    longLabel: bucketLongLabel(point.bucket, granularity),
-    mean: point.risk_mean,
-    average: point.risk_moving_average,
-    analysed: point.analysed,
-    counts: riskCounts(point.risk),
-  }));
-}
-
-/** The band is one SD either side of the mean, clipped to 0–1; none without an SD. */
-export function toConfidence(
-  trend: readonly TrendPoint[],
-  granularity: Granularity,
-): ConfidenceDatum[] {
-  return trend.map((point) => {
-    const { mean, sd } = point.confidence;
-    return {
-      key: point.bucket,
-      label: bucketLabel(point.bucket, granularity),
-      longLabel: bucketLongLabel(point.bucket, granularity),
-      mean,
-      sd,
-      band: mean === null || sd === null ? null : [Math.max(0, mean - sd), Math.min(1, mean + sd)],
-      analysed: point.analysed,
-    };
-  });
+function emotionCounts(emotions: readonly EmotionCount[]): Record<Emotion, number> {
+  const counts = Object.fromEntries(EMOTION_ORDER.map((e) => [e, 0])) as Record<Emotion, number>;
+  for (const row of emotions) counts[row.emotion] = row.count;
+  return counts;
 }
 
 export function toRiskColumns(
@@ -80,21 +53,52 @@ export function toRiskColumns(
   });
 }
 
-/** Emotions with a count, in the palette's fixed order: the ring's segments. */
-export function toEmotionRing(distribution: readonly EmotionCount[]): EmotionDatum[] {
-  const byEmotion = new Map(distribution.map((e) => [e.emotion, e]));
-  return EMOTION_ORDER.flatMap((emotion) => {
-    const row = byEmotion.get(emotion);
-    return row && row.count > 0 ? [{ emotion, count: row.count, share: row.share }] : [];
+/**
+ * The share of analysed messages that counted as high risk, per period. A period
+ * with nothing analysed is null, a gap in the line, not 0%: nothing was measured.
+ */
+export function toHighRiskShare(
+  trend: readonly TrendPoint[],
+  granularity: Granularity,
+): HighRiskShareDatum[] {
+  return trend.map((point) => ({
+    key: point.bucket,
+    label: bucketLabel(point.bucket, granularity),
+    longLabel: bucketLongLabel(point.bucket, granularity),
+    share: point.analysed ? point.high_risk / point.analysed : null,
+    highRisk: point.high_risk,
+    analysed: point.analysed,
+  }));
+}
+
+/** Emotions that occur anywhere in the trend, in the palette's fixed order. */
+export function emotionsPresent(trend: readonly TrendPoint[]): Emotion[] {
+  return EMOTION_ORDER.filter((emotion) =>
+    trend.some((point) => point.emotions.some((e) => e.emotion === emotion && e.count > 0)),
+  );
+}
+
+export function toEmotionColumns(
+  trend: readonly TrendPoint[],
+  granularity: Granularity,
+): EmotionColumnDatum[] {
+  return trend.map((point) => {
+    const counts = emotionCounts(point.emotions);
+    return {
+      key: point.bucket,
+      label: bucketLabel(point.bucket, granularity),
+      longLabel: bucketLongLabel(point.bucket, granularity),
+      counts,
+      ...counts,
+    };
   });
 }
 
-export function toTurns(turns: readonly TurnPoint[]): TurnDatum[] {
+export function toMessageRisk(turns: readonly TurnPoint[]): MessageRiskDatum[] {
   return turns.map((turn) => ({
     sequenceNo: turn.sequence_no,
     score: turn.risk_score,
     level: turn.risk_level,
-    confidence: turn.risk_confidence,
     emotion: turn.primary_emotion,
   }));
 }
@@ -104,4 +108,33 @@ export function levelsPresent(trend: readonly TrendPoint[]): RiskLevel[] {
   return RISK_ORDER.filter((level) =>
     trend.some((point) => point.risk.some((r) => r.level === level && r.count > 0)),
   );
+}
+
+const LEVEL_RANK: Record<RiskLevel, number> = { Low: 1, Medium: 2, High: 3 };
+
+export type ConversationStep = 'higher' | 'same' | 'lower';
+
+export interface TimelineEntry {
+  row: SessionAnalyticsRow;
+  /** Against the conversation before it in time; null for the first or when either is unrated. */
+  step: ConversationStep | null;
+}
+
+/**
+ * A person's conversations, newest first, each compared with the one before it
+ * by the highest level reached — the rule the API's own direction uses
+ * (`analytics_service.direction`), so the arrows on the timeline and the badge
+ * above it cannot disagree.
+ */
+export function toTimeline(rows: readonly SessionAnalyticsRow[]): TimelineEntry[] {
+  const oldestFirst = [...rows].sort(
+    (a, b) => a.started_at.localeCompare(b.started_at) || a.session_id.localeCompare(b.session_id),
+  );
+  const entries = oldestFirst.map((row, index): TimelineEntry => {
+    const before = oldestFirst[index - 1];
+    if (!before || !row.peak_risk || !before.peak_risk) return { row, step: null };
+    const change = LEVEL_RANK[row.peak_risk] - LEVEL_RANK[before.peak_risk];
+    return { row, step: change > 0 ? 'higher' : change < 0 ? 'lower' : 'same' };
+  });
+  return entries.reverse();
 }

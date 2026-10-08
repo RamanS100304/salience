@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { DataTable, type DataTableColumn } from '@/components/shared/data-table';
 import { EmptyState } from '@/components/shared/empty-state';
 import { Badge } from '@/components/ui/badge';
+import { useReaderTimeZone } from '@/components/layout/reader-time-zone';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import type { ConversationSession, ConversationSessionPage } from '@/types/api';
 
@@ -35,6 +36,7 @@ interface SessionsTableProps {
 }
 
 export function SessionsTable({ personId, page, canWrite }: SessionsTableProps) {
+  const timeZone = useReaderTimeZone();
   const searchParams = useSearchParams();
   const statusFilter = toSessionStatusFilter(searchParams.get(SESSION_STATUS_PARAM));
 
@@ -60,7 +62,7 @@ export function SessionsTable({ personId, page, canWrite }: SessionsTableProps) 
     },
     {
       id: 'message_count',
-      header: 'Turns',
+      header: 'Messages',
       sortKey: 'message_count',
       align: 'right',
       width: 'w-24',
@@ -73,7 +75,9 @@ export function SessionsTable({ personId, page, canWrite }: SessionsTableProps) 
       sortKey: 'started_at',
       width: 'w-44',
       cell: (session) => (
-        <span className="text-muted-foreground">{formatDateTime(session.started_at)}</span>
+        <span className="text-muted-foreground">
+          {formatDateTime(session.started_at, timeZone)}
+        </span>
       ),
     },
     {
@@ -83,7 +87,9 @@ export function SessionsTable({ personId, page, canWrite }: SessionsTableProps) 
       defaultHidden: true,
       cell: (session) =>
         session.ended_at ? (
-          <span className="text-muted-foreground">{formatDateTime(session.ended_at)}</span>
+          <span className="text-muted-foreground">
+            {formatDateTime(session.ended_at, timeZone)}
+          </span>
         ) : (
           <span className="text-muted-foreground/60">—</span>
         ),
@@ -95,7 +101,9 @@ export function SessionsTable({ personId, page, canWrite }: SessionsTableProps) 
       width: 'w-44',
       defaultHidden: true,
       cell: (session) => (
-        <span className="text-muted-foreground">{formatDateTime(session.created_at)}</span>
+        <span className="text-muted-foreground">
+          {formatDateTime(session.created_at, timeZone)}
+        </span>
       ),
     },
   ];

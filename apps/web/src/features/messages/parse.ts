@@ -259,7 +259,7 @@ function validate(
   if (content.length > MAX_MESSAGE_LENGTH) {
     issues.push({
       line: row.line,
-      message: `That turn is ${content.length.toLocaleString()} characters; the limit is ${MAX_MESSAGE_LENGTH.toLocaleString()}.`,
+      message: `That message is ${content.length.toLocaleString()} characters; the limit is ${MAX_MESSAGE_LENGTH.toLocaleString()}.`,
     });
     return null;
   }
@@ -329,7 +329,7 @@ function parseJson(input: string, issues: ParseIssue[]): DraftRow[] {
   if (items === null) {
     issues.push({
       line: 1,
-      message: 'Expected an array of turns, or an object with a "messages" array.',
+      message: 'Expected an array of messages, or an object with a "messages" array.',
     });
     return [];
   }
@@ -435,7 +435,7 @@ export function parseTranscript(
     if (messages.length >= MAX_IMPORT_MESSAGES) {
       issues.push({
         line: row.line,
-        message: `This import stops at ${MAX_IMPORT_MESSAGES.toLocaleString()} turns. Split the transcript and import it in parts.`,
+        message: `This import stops at ${MAX_IMPORT_MESSAGES.toLocaleString()} messages. Split the transcript and import it in parts.`,
       });
       break;
     }

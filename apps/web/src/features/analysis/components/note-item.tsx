@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useReaderTimeZone } from '@/components/layout/reader-time-zone';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { ReviewerNote } from '@/types/api';
@@ -46,6 +47,7 @@ export function NoteItem({
   /** Author or moderator. When false the menu is not drawn at all (invariant 10). */
   canManage: boolean;
 }) {
+  const timeZone = useReaderTimeZone();
   const [editing, setEditing] = React.useState(false);
   const [startedAt, setStartedAt] = React.useState(note.revision);
   const [confirming, setConfirming] = React.useState(false);
@@ -85,10 +87,10 @@ export function NoteItem({
             </Badge>
           </p>
           <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
-            <time dateTime={note.created_at}>{formatDateTime(note.created_at)}</time>
+            <time dateTime={note.created_at}>{formatDateTime(note.created_at, timeZone)}</time>
             {isEdited(note) && note.edited_at ? (
-              <span title={formatDateTime(note.edited_at)}>
-                edited {formatDateTime(note.edited_at)}
+              <span title={formatDateTime(note.edited_at, timeZone)}>
+                edited {formatDateTime(note.edited_at, timeZone)}
               </span>
             ) : null}
           </p>

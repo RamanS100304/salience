@@ -13,29 +13,33 @@ import {
 import { ChartTooltip } from '@/components/charts/chart-tooltip';
 import { AXIS_TICK, CHART_COLORS, MARKS } from '@/components/charts/theme';
 import { useChartMotion } from '@/components/charts/use-chart-motion';
-import { formatConfidence } from '@/lib/format';
 import type { Emotion, RiskLevel } from '@/types/api';
 
 /**
- * One conversation's risk, turn by turn, in reading order.
+ * One conversation's risk, message by message, in reading order.
  *
- * The x axis is the turn's number, not its time: turns a minute apart and turns
- * a day apart are the same distance in a conversation. Straight segments, never
- * smoothed, because between two analysed turns there is no level to
- * interpolate. Only analysed turns are plotted; the line joins across a turn
- * that was not, as the transition matrix does (ADR-056).
+ * The x axis is the message's number, not its time: messages a minute apart and
+ * messages a day apart are the same distance in a conversation. Straight
+ * segments, never smoothed, because between two analysed messages there is no
+ * level to interpolate. Only the person's analysed messages are plotted; the
+ * line joins across one that was not (ADR-056). The y axis is the level in words.
  */
-export interface TurnDatum {
+export interface MessageRiskDatum {
   sequenceNo: number;
   score: number;
   level: RiskLevel;
-  confidence: number;
   emotion: Emotion;
 }
 
 const LEVEL_TICKS: Record<number, string> = { 1: 'Low', 2: 'Medium', 3: 'High' };
 
-export function RiskByTurnPlot({ data, height }: { data: readonly TurnDatum[]; height: number }) {
+export function RiskByMessagePlot({
+  data,
+  height,
+}: {
+  data: readonly MessageRiskDatum[];
+  height: number;
+}) {
   const motion = useChartMotion();
 
   return (
@@ -47,7 +51,7 @@ export function RiskByTurnPlot({ data, height }: { data: readonly TurnDatum[]; h
           type="number"
           domain={['dataMin', 'dataMax']}
           allowDecimals={false}
-          tickFormatter={(value: number) => `Turn ${value}`}
+          tickFormatter={(value: number) => `Message ${value}`}
           tick={AXIS_TICK}
           tickLine={false}
           axisLine={{ stroke: CHART_COLORS.grid }}
@@ -65,14 +69,15 @@ export function RiskByTurnPlot({ data, height }: { data: readonly TurnDatum[]; h
         <Tooltip
           cursor={{ stroke: CHART_COLORS.grid, strokeWidth: 1 }}
           content={({ active, payload }) => {
-            const datum = active ? (payload?.[0]?.payload as TurnDatum | undefined) : undefined;
+            const datum = active
+              ? (payload?.[0]?.payload as MessageRiskDatum | undefined)
+              : undefined;
             if (!datum) return null;
             return (
               <ChartTooltip
-                title={`Turn ${datum.sequenceNo}`}
+                title={`Message ${datum.sequenceNo}`}
                 rows={[
                   { label: 'risk', value: datum.level, color: CHART_COLORS.accent },
-                  { label: 'confidence', value: formatConfidence(datum.confidence) },
                   { label: 'emotion', value: datum.emotion },
                 ]}
               />

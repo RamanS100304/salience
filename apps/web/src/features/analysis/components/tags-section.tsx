@@ -60,7 +60,9 @@ export function TagsSection({ message }: { message: TranscriptMessage }) {
               />
             ))}
             {mine.length === 0 ? (
-              <span className="text-muted-foreground text-sm">You have not tagged this turn.</span>
+              <span className="text-muted-foreground text-sm">
+                You have not tagged this message.
+              </span>
             ) : null}
             {!picking ? (
               <Button
@@ -84,7 +86,7 @@ export function TagsSection({ message }: { message: TranscriptMessage }) {
       <div className="space-y-2">
         <p className="text-muted-foreground text-xs">Applied by others</p>
         {others.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No one else has tagged this turn.</p>
+          <p className="text-muted-foreground text-sm">No one else has tagged this message.</p>
         ) : (
           <ul className="space-y-1.5">
             {others.map((tag) => (

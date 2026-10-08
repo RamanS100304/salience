@@ -1,10 +1,9 @@
 'use client';
 
 import {
-  Area,
   CartesianGrid,
-  ComposedChart,
   Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,38 +13,55 @@ import {
 import { ChartTooltip } from '@/components/charts/chart-tooltip';
 import { AXIS_TICK, CHART_COLORS, MARKS } from '@/components/charts/theme';
 import { useChartMotion } from '@/components/charts/use-chart-motion';
-import { formatConfidence } from '@/lib/format';
+import { formatConfidence, formatNumber } from '@/lib/format';
 
 /**
- * The risk model's mean confidence over time, with its spread (§9: a mean
- * confidence without its spread is misleading).
+ * The share of analysed messages rated high risk, per day, week or month.
  *
- * One series and its band: the mean as the line, and one sample standard
- * deviation either side as a 10% wash, clipped to 0–100%. A bucket with one
- * analysed turn has no spread, and draws no band, rather than a band of zero.
+ * A share rather than a count, so a busy week does not read as a worse one, and
+ * a percentage axis from 0 to 100% so the line's height means the same on every
+ * page. One series in the accent colour; a period with nothing analysed is a gap
+ * in the line, never a drop to zero (ADR-056). The tooltip gives the count behind
+ * the percentage, so a reader never mistakes one high-risk message out of two for
+ * a crisis.
  */
-export interface ConfidenceDatum {
+export interface HighRiskShareDatum {
   key: string;
   label: string;
   longLabel: string;
-  mean: number | null;
-  sd: number | null;
-  band: [number, number] | null;
+  /** 0–1, or null when nothing in the period was analysed. */
+  share: number | null;
+  highRisk: number;
   analysed: number;
 }
 
-export function ConfidencePlot({
+function Marker(props: { cx?: number; cy?: number; value?: number | null }) {
+  const { cx, cy, value } = props;
+  if (cx === undefined || cy === undefined || value === null || value === undefined) return null;
+  return (
+    <circle
+      cx={cx}
+      cy={cy}
+      r={MARKS.markerRadius}
+      fill={CHART_COLORS.accent}
+      stroke={CHART_COLORS.surface}
+      strokeWidth={MARKS.ring}
+    />
+  );
+}
+
+export function HighRiskSharePlot({
   data,
   height,
 }: {
-  data: readonly ConfidenceDatum[];
+  data: readonly HighRiskShareDatum[];
   height: number;
 }) {
   const motion = useChartMotion();
 
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <ComposedChart data={[...data]} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+      <LineChart data={[...data]} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} stroke={CHART_COLORS.grid} strokeWidth={1} />
         <XAxis
           dataKey="label"
@@ -68,7 +84,7 @@ export function ConfidencePlot({
           cursor={{ stroke: CHART_COLORS.grid, strokeWidth: 1 }}
           content={({ active, payload }) => {
             const datum = active
-              ? (payload?.[0]?.payload as ConfidenceDatum | undefined)
+              ? (payload?.[0]?.payload as HighRiskShareDatum | undefined)
               : undefined;
             if (!datum) return null;
             return (
@@ -76,56 +92,37 @@ export function ConfidencePlot({
                 title={datum.longLabel}
                 rows={[
                   {
-                    label: 'Mean confidence',
-                    value: datum.mean === null ? '—' : formatConfidence(datum.mean),
+                    label: 'rated high risk',
+                    value: datum.share === null ? '—' : formatConfidence(datum.share),
                     color: CHART_COLORS.accent,
-                  },
-                  {
-                    label: 'Standard deviation',
-                    value: datum.sd === null ? '—' : `± ${formatConfidence(datum.sd)}`,
-                    color: CHART_COLORS.accent,
-                    key: 'band',
                   },
                 ]}
-                footer={`${datum.analysed} analysed`}
+                footer={
+                  datum.analysed
+                    ? `${formatNumber(datum.highRisk)} of ${formatNumber(datum.analysed)} analysed messages`
+                    : 'Nothing analysed'
+                }
               />
             );
           }}
         />
-        <Area
-          type="monotone"
-          dataKey="band"
-          stroke="none"
-          fill={CHART_COLORS.accentWash}
-          fillOpacity={1}
-          connectNulls={false}
-          activeDot={false}
-          {...motion}
-        />
         <Line
-          type="monotone"
-          dataKey="mean"
+          type="linear"
+          dataKey="share"
           stroke={CHART_COLORS.accent}
           strokeWidth={MARKS.line}
           strokeLinecap="round"
           strokeLinejoin="round"
-          // Every bucket gets a marker: one with empty neighbours would
-          // otherwise draw nothing at all, since a line needs two points.
-          dot={{
-            r: MARKS.markerRadius,
-            fill: CHART_COLORS.accent,
-            stroke: CHART_COLORS.surface,
-            strokeWidth: MARKS.ring,
-          }}
+          dot={<Marker />}
           activeDot={{
-            r: MARKS.markerRadius,
+            r: MARKS.markerRadius + 1,
             stroke: CHART_COLORS.surface,
             strokeWidth: MARKS.ring,
           }}
           connectNulls={false}
           {...motion}
         />
-      </ComposedChart>
+      </LineChart>
     </ResponsiveContainer>
   );
 }

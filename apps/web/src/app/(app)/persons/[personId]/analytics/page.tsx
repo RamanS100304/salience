@@ -5,25 +5,24 @@ import { notFound } from 'next/navigation';
 
 import { DisclaimerBanner } from '@/components/shared/disclaimer-banner';
 import { PageHeader } from '@/components/shared/page-header';
+import { CrumbName } from '@/components/layout/crumb-names';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getDisclaimerText } from '@/features/analysis/queries';
 import { AnalyticsFilters } from '@/features/analytics/components/analytics-filters';
-import { AnalyticsKpiGrid } from '@/features/analytics/components/analytics-kpis';
+import { PersonKpis } from '@/features/analytics/components/analytics-kpis';
 import { RangeProblem } from '@/features/analytics/components/analytics-notices';
-import {
-  ActivityPanel,
-  ConfidencePanel,
-  EmotionPanel,
-  RiskDistributionPanel,
-  RiskTrendPanel,
-  TransitionsPanel,
-} from '@/features/analytics/components/analytics-panels';
+import { EmotionSummary } from '@/features/analytics/components/analytics-panels';
 import {
   AnalyticsContent,
   AnalyticsTransition,
 } from '@/features/analytics/components/analytics-transition';
-import { PersonConversations } from '@/features/analytics/components/conversation-lists';
+import {
+  DirectionBadge,
+  FlaggedMessages,
+  PersonTimeline,
+} from '@/features/analytics/components/conversation-lists';
+import { directionSentence } from '@/features/analytics/describe';
 import {
   getPersonAnalytics,
   rangeProblem,
@@ -38,15 +37,17 @@ interface PersonAnalyticsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export const metadata: Metadata = { title: 'Subject analytics' };
+export const metadata: Metadata = { title: 'Person timeline' };
 
 /**
- * One subject over time: the dashboard's figures for their conversations
- * alone, and one row per conversation.
+ * One person over time, as a clinician reads them (M6 review): which way their
+ * risk is going compared with last time, each conversation with the highest
+ * level it reached, the high-risk messages quoted with whether someone has
+ * reviewed them, and the emotions that came up.
  *
- * The read finds the subject under the caller's scope in the same statement
- * (ADR-054), so a subject that is not theirs and one that does not exist are the
- * same 404 here as on the subject's own page — the page has nothing to tell
+ * The read finds the person under the caller's scope in the same statement
+ * (ADR-054), so a person who is not theirs and one that does not exist are the
+ * same 404 here as on the person's own page — the page has nothing to tell
  * apart, and calls `notFound()` for both. No `loading.tsx`, for the reason the
  * dashboard page gives.
  */
@@ -68,7 +69,7 @@ export default async function PersonAnalyticsPage({
     if (!problem) throw error;
     return (
       <div className="space-y-8">
-        <PageHeader title="Subject analytics" />
+        <PageHeader title="Person timeline" />
         <RangeProblem detail={problem} resetHref={`/persons/${personId}/analytics`} />
       </div>
     );
@@ -78,10 +79,11 @@ export default async function PersonAnalyticsPage({
 
   return (
     <div className="space-y-8">
+      <CrumbName id={person.id} label={person.code} />
       <PageHeader
         title={person.code}
-        description="This subject's analysed turns over time, and each of their conversations."
-        eyebrow={<Badge variant="outline">Subject analytics</Badge>}
+        description="Their conversations over time, and the messages that were flagged."
+        eyebrow={<Badge variant="outline">Person timeline</Badge>}
         actions={
           <Button asChild variant="outline">
             <Link href={`/persons/${person.id}`}>
@@ -92,39 +94,34 @@ export default async function PersonAnalyticsPage({
         }
       />
 
+      <section
+        aria-label="Direction"
+        className="border-border bg-surface/40 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3"
+      >
+        <DirectionBadge direction={analytics.direction} className="text-sm" />
+        <p className="text-muted-foreground text-sm">{directionSentence(analytics.direction)}</p>
+      </section>
+
       <AnalyticsTransition>
-        <AnalyticsFilters range={range} showGranularity />
+        <AnalyticsFilters range={range} />
         <AnalyticsContent>
-          <AnalyticsKpiGrid kpis={kpis} firstCard="risk" />
+          <PersonKpis kpis={kpis} />
           <div className="grid gap-6 lg:grid-cols-3">
-            <RiskTrendPanel
-              className="lg:col-span-2"
-              trend={analytics.trend}
-              granularity={range.granularity}
-              risk={kpis.risk}
-            />
-            <RiskDistributionPanel
-              distribution={analytics.risk_distribution}
-              analysed={kpis.analysed}
-            />
+            <div className="space-y-6 lg:col-span-2">
+              <PersonTimeline
+                personId={person.id}
+                rows={analytics.sessions}
+                timeZone={range.timezone}
+              />
+              <FlaggedMessages
+                items={analytics.flagged}
+                timeZone={range.timezone}
+                showConversation
+                emptyText="No message from this person was rated high risk in this range."
+              />
+            </div>
+            <EmotionSummary distribution={analytics.emotion_distribution} />
           </div>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <EmotionPanel distribution={analytics.emotion_distribution} />
-            <ConfidencePanel
-              trend={analytics.trend}
-              granularity={range.granularity}
-              confidence={kpis.confidence}
-            />
-          </div>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <TransitionsPanel transitions={analytics.transitions} />
-            <ActivityPanel activity={analytics.activity} />
-          </div>
-          <PersonConversations
-            personId={person.id}
-            rows={analytics.sessions}
-            timeZone={range.timezone}
-          />
         </AnalyticsContent>
       </AnalyticsTransition>
 

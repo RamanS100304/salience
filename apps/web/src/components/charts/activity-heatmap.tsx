@@ -131,7 +131,7 @@ export function ActivityHeatmap({ days, label }: { days: readonly ActivityDay[];
               title={dayLabel(hover.cell.day)}
               rows={[
                 {
-                  label: hover.cell.turns === 1 ? 'turn' : 'turns',
+                  label: hover.cell.turns === 1 ? 'message' : 'messages',
                   value: formatNumber(hover.cell.turns),
                 },
               ]}
@@ -161,7 +161,7 @@ export function ActivityHeatmap({ days, label }: { days: readonly ActivityDay[];
               {entry.label}
             </span>
           ))}
-          <span>turns a day</span>
+          <span>messages a day</span>
         </div>
       ) : null}
     </div>

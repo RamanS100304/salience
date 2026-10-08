@@ -4,7 +4,7 @@ import { TOKEN_TYPE_TOKENS } from '@/lib/design/tokens';
 import { cn } from '@/lib/utils';
 import type { ExplanationToken, ExplanationTokenType } from '@/types/api';
 
-import { formatWeight, highlightStrength, weightLabel, type HighlightResult } from '../highlight';
+import { highlightStrength, weightLabel, type HighlightResult } from '../highlight';
 
 /**
  * Which words moved the prediction, drawn in the message itself.
@@ -17,6 +17,10 @@ import { formatWeight, highlightStrength, weightLabel, type HighlightResult } fr
  *
  * The placement itself is `placeTokens` (`../highlight.ts`), which is the
  * server's own scan rule. This component only draws what it is given.
+ *
+ * Strength is said in words ("strong", "slight"), never as the weight itself:
+ * this is the clinical view (M6 review), and the numbers are in the word-weight
+ * list under "Technical details".
  */
 
 /** Underline shape per type — the non-colour cue. */
@@ -27,9 +31,16 @@ const TYPE_UNDERLINE: Record<ExplanationTokenType, string> = {
 };
 
 const TYPE_ACCESSIBLE_LABEL: Record<ExplanationTokenType, string> = {
-  risk_driver: 'raises risk',
-  protective: 'lowers risk',
-  emotion_driver: 'supports the emotion',
+  risk_driver: 'raised the risk rating',
+  protective: 'lowered the risk rating',
+  emotion_driver: 'pointed to the emotion',
+};
+
+/** The legend's words: what the word did to the finding, not what the explainer calls it. */
+const TYPE_LEGEND: Record<ExplanationTokenType, string> = {
+  risk_driver: 'Raised the risk rating',
+  protective: 'Lowered it',
+  emotion_driver: 'Pointed to the emotion',
 };
 
 function hue(type: ExplanationTokenType, alpha: number): string {
@@ -68,6 +79,7 @@ export function ExplainabilityHighlighter({
             key={`t-${tokenIndex}`}
             data-token-index={tokenIndex}
             data-active={active || undefined}
+            title={`${TYPE_LEGEND[token.type]} (${weightLabel(token.weight)})`}
             onMouseEnter={() => onActiveChange(tokenIndex)}
             style={{
               backgroundColor: hue(token.type, highlightStrength(token.weight)),
@@ -83,8 +95,7 @@ export function ExplainabilityHighlighter({
             {segment.text}
             <span className="sr-only">
               {' '}
-              ({TYPE_ACCESSIBLE_LABEL[token.type]}, {weightLabel(token.weight)},{' '}
-              {formatWeight(token.weight)})
+              ({TYPE_ACCESSIBLE_LABEL[token.type]}, {weightLabel(token.weight)})
             </span>
           </mark>
         );
@@ -93,7 +104,7 @@ export function ExplainabilityHighlighter({
   );
 }
 
-/** What the three hues and underline shapes mean, and that brightness is strength. */
+/** What the three hues and underline shapes mean, and that a stronger highlight counted more. */
 export function HighlightLegend({ className }: { className?: string }) {
   const types = Object.keys(TOKEN_TYPE_TOKENS) as ExplanationTokenType[];
 
@@ -112,10 +123,10 @@ export function HighlightLegend({ className }: { className?: string }) {
             }}
             className={cn('h-3.5 w-5 rounded-sm underline decoration-2', TYPE_UNDERLINE[type])}
           />
-          {TOKEN_TYPE_TOKENS[type].label}
+          {TYPE_LEGEND[type]}
         </li>
       ))}
-      <li className="text-muted-foreground/80">Brighter means a stronger weight.</li>
+      <li className="text-muted-foreground/80">A stronger highlight counted for more.</li>
     </ul>
   );
 }

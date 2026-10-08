@@ -7,8 +7,8 @@ import type { Emotion, RiskLevel } from '@/types/api';
  * `var()`, which is what lets Recharts take these strings directly.
  *
  * The accent is the brand indigo, used for the one series a chart is about
- * (the moving average, mean confidence, risk by turn): emphasis, not identity.
- * Everything that is context — individual bucket means, axes, gridlines — is
+ * (the share rated high risk, risk by message): emphasis, not identity.
+ * Everything that is context — axes, gridlines — is
  * in the muted inks, so the data is the only loud thing on the card.
  */
 export const CHART_COLORS = {
@@ -46,5 +46,4 @@ export const MARKS = {
  */
 export const PLOT_HEIGHT = {
   line: 240,
-  donut: 200,
 } as const;

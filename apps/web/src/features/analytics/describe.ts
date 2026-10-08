@@ -1,4 +1,3 @@
-import type { TransitionMatrix } from '@/components/charts/matrix-layout';
 import { EMOTION_ORDER } from '@/lib/design/tokens';
 import { formatConfidence, formatNumber } from '@/lib/format';
 import type {
@@ -6,8 +5,8 @@ import type {
   Emotion,
   EmotionCount,
   Granularity,
-  RiskLevel,
-  Spread,
+  RiskDirection,
+  RiskTransition,
   TrendPoint,
   TurnPoint,
 } from '@/types/api';
@@ -17,39 +16,13 @@ import { bucketLongLabel } from './range';
 /**
  * How the analytics figures are put into words.
  *
- * Every chart carries a text alternative (§8.2), and the KPI cards describe
- * their numbers, so the wording is decided once, here, and unit-tested. The
- * vocabulary is the model's own — levels, emotions, confidence — and never says
- * what a person has or is (§11).
+ * Written for a clinician reading a caseload, not for someone studying a model
+ * (M6 review): messages and people, levels as words, counts rather than means,
+ * and no statistics a reader would need to interpret. Every chart carries a text
+ * alternative (§8.2) built here, so the wording is decided once and unit-tested.
+ * It describes what the model output and never says what a person has or is
+ * (§11).
  */
-
-export const RISK_SCALE_NOTE = 'Low 1 · Medium 2 · High 3';
-
-const SCORE_WORDS: Record<1 | 2 | 3, RiskLevel> = { 1: 'Low', 2: 'Medium', 3: 'High' };
-
-/** A mean ordinal risk to two places: "2.14". */
-export function formatScore(value: number): string {
-  return value.toFixed(2);
-}
-
-/**
- * Where a mean sits on the scale, in words: "Medium" when it is within a
- * twentieth of a whole level, otherwise "between Medium and High". A mean is
- * never rounded into a level (ADR-056): 2.4 is not "Medium".
- */
-export function scoreWords(value: number): string {
-  const nearest = Math.round(value);
-  if (Math.abs(value - nearest) <= 0.05 && nearest >= 1 && nearest <= 3) {
-    return SCORE_WORDS[nearest as 1 | 2 | 3];
-  }
-  const low = Math.min(Math.max(Math.floor(value), 1), 2) as 1 | 2;
-  return `between ${SCORE_WORDS[low]} and ${SCORE_WORDS[(low + 1) as 2 | 3]}`;
-}
-
-/** "± 12%" for a confidence spread, or null when there is none to show. */
-export function formatConfidenceSpread(spread: Spread): string | null {
-  return spread.sd === null ? null : `± ${formatConfidence(spread.sd)}`;
-}
 
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${formatNumber(count)} ${count === 1 ? one : many}`;
@@ -57,57 +30,97 @@ export function plural(count: number, one: string, many = `${one}s`): string {
 
 const GRANULARITY_NOUN: Record<Granularity, string> = { day: 'day', week: 'week', month: 'month' };
 
-/** The bucket with the highest mean risk, earliest first on a tie. */
-function peakRisk(trend: readonly TrendPoint[]): TrendPoint | undefined {
-  return trend.reduce<TrendPoint | undefined>((best, point) => {
-    if (point.risk_mean === null) return best;
-    if (!best || best.risk_mean === null || point.risk_mean > best.risk_mean) return point;
-    return best;
-  }, undefined);
+export function periodNoun(granularity: Granularity): string {
+  return GRANULARITY_NOUN[granularity];
 }
 
-export function describeRiskTrend(trend: readonly TrendPoint[], granularity: Granularity): string {
-  const filled = trend.filter((p) => p.risk_mean !== null);
-  const noun = GRANULARITY_NOUN[granularity];
-  if (filled.length === 0) {
-    return `Mean risk per ${noun}: no analysed turns in this range.`;
+/** Steps into High from a lower level between consecutive analysed messages. */
+export function escalations(transitions: readonly RiskTransition[]): number {
+  return transitions
+    .filter((t) => t.to_level === 'High' && t.from_level !== 'High')
+    .reduce((sum, t) => sum + t.count, 0);
+}
+
+export const DIRECTION_WORDS: Record<RiskDirection, string> = {
+  rising: 'Rising',
+  steady: 'Steady',
+  falling: 'Falling',
+};
+
+/** One line under a direction badge: what it was compared with. */
+export function directionSentence(direction: RiskDirection | null): string {
+  switch (direction) {
+    case 'rising':
+      return 'Their latest conversation reached a higher level than the one before.';
+    case 'falling':
+      return 'Their latest conversation stayed at a lower level than the one before.';
+    case 'steady':
+      return 'Their latest conversation reached the same level as the one before.';
+    default:
+      return 'Not enough analysed conversations to compare yet.';
   }
-  const peak = peakRisk(trend);
-  const averages = trend.filter((p) => p.risk_moving_average !== null);
-  const first = averages.at(0)?.risk_moving_average;
-  const last = averages.at(-1)?.risk_moving_average;
+}
+
+export function describeRiskColumns(
+  trend: readonly TrendPoint[],
+  granularity: Granularity,
+): string {
+  const analysed = trend.reduce((a, p) => a + p.analysed, 0);
+  if (analysed === 0) return 'No messages were analysed in this range.';
+  const noun = periodNoun(granularity);
+  const high = trend.reduce((a, p) => a + (p.risk.find((r) => r.level === 'High')?.count ?? 0), 0);
+  // The columns show every High rating; the "High-risk messages" figure counts
+  // only those at or above the reader's threshold. Say both, or the two numbers
+  // on one page disagree with no explanation.
+  const counted = trend.reduce((a, p) => a + p.high_risk, 0);
+  const uncertain = high - counted;
+  const lead =
+    `Messages rated high, medium and low risk in each ${noun}, stacked with high on top. ` +
+    `${formatNumber(high)} of the ${formatNumber(analysed)} analysed ${high === 1 ? 'was' : 'were'} rated high`;
+  return uncertain > 0
+    ? `${lead}; ${formatNumber(counted)} of those ${counted === 1 ? 'counts' : 'count'} as high risk, and ${formatNumber(uncertain)} ${uncertain === 1 ? 'was' : 'were'} uncertain.`
+    : `${lead}.`;
+}
+
+/** "on 3 Oct 2026", "in the week starting 14 Sept 2026", "in September 2026". */
+function periodPhrase(bucket: string, granularity: Granularity): string {
+  const label = bucketLongLabel(bucket, granularity);
+  if (granularity === 'day') return `on ${label}`;
+  return `in ${label.replace(/^Week/, 'the week')}`;
+}
+
+/** The period where the share of high-risk messages was greatest, earliest first on a tie. */
+function peakShare(trend: readonly TrendPoint[]): TrendPoint | undefined {
+  let best: TrendPoint | undefined;
+  for (const point of trend) {
+    if (!point.analysed) continue;
+    if (!best || point.high_risk / point.analysed > best.high_risk / best.analysed) best = point;
+  }
+  return best;
+}
+
+export function describeHighRiskShare(
+  trend: readonly TrendPoint[],
+  granularity: Granularity,
+): string {
+  const noun = periodNoun(granularity);
+  const measured = trend.filter((p) => p.analysed > 0);
+  if (measured.length === 0) return `Share of high-risk messages per ${noun}: nothing analysed.`;
+  const peak = peakShare(trend);
   const parts = [
-    `Mean risk per ${noun}, on a scale of ${RISK_SCALE_NOTE}.`,
-    `${filled.length} of ${plural(trend.length, noun)} have analysed turns.`,
+    `The share of analysed messages rated high risk in each ${noun}; ` +
+      `${measured.length} of ${plural(trend.length, noun)} had analysed messages.`,
   ];
-  if (peak?.risk_mean != null) {
+  if (peak && peak.high_risk > 0) {
     parts.push(
-      `The highest is ${formatScore(peak.risk_mean)} (${scoreWords(peak.risk_mean)}), ` +
-        `${bucketLongLabel(peak.bucket, granularity)}.`,
+      `It was highest ${periodPhrase(peak.bucket, granularity)}: ` +
+        `${formatNumber(peak.high_risk)} of ${formatNumber(peak.analysed)} ` +
+        `(${formatConfidence(peak.high_risk / peak.analysed)}).`,
     );
-  }
-  if (first != null && last != null && averages.length > 1) {
-    parts.push(
-      `The 7-point moving average went from ${formatScore(first)} to ${formatScore(last)}.`,
-    );
+  } else {
+    parts.push('No message was rated high risk.');
   }
   return parts.join(' ');
-}
-
-export function describeConfidence(trend: readonly TrendPoint[], granularity: Granularity): string {
-  const filled = trend.filter((p) => p.confidence.mean !== null);
-  const noun = GRANULARITY_NOUN[granularity];
-  if (filled.length === 0) {
-    return `Mean confidence per ${noun}: no analysed turns in this range.`;
-  }
-  const means = filled.map((p) => p.confidence.mean as number);
-  const low = Math.min(...means);
-  const high = Math.max(...means);
-  return (
-    `The risk model's mean confidence per ${noun}, with a band of one standard ` +
-    `deviation either side. It ranged from ${formatConfidence(low)} to ` +
-    `${formatConfidence(high)} across ${plural(filled.length, noun)} with analysed turns.`
-  );
 }
 
 /** Emotions with a count, most frequent first, ties in the palette's order. */
@@ -120,52 +133,53 @@ export function rankEmotions(distribution: readonly EmotionCount[]): EmotionCoun
 
 export function describeEmotions(distribution: readonly EmotionCount[]): string {
   const ranked = rankEmotions(distribution);
-  if (ranked.length === 0) return 'Emotion distribution: no analysed turns in this range.';
+  if (ranked.length === 0) return 'No messages were analysed.';
   const total = ranked.reduce((a, e) => a + e.count, 0);
-  const listed = ranked
-    .map((e) => `${e.emotion} ${formatNumber(e.count)} (${formatConfidence(e.share)})`)
+  const listed = ranked.map((e) => `${e.emotion} ${formatNumber(e.count)}`).join(', ');
+  return `The main emotion of ${plural(total, 'analysed message')}: ${listed}.`;
+}
+
+export function describeEmotionTrend(
+  trend: readonly TrendPoint[],
+  granularity: Granularity,
+): string {
+  const totals = new Map<Emotion, number>();
+  for (const point of trend) {
+    for (const e of point.emotions) totals.set(e.emotion, (totals.get(e.emotion) ?? 0) + e.count);
+  }
+  const ranked = rankEmotions(
+    [...totals].map(([emotion, count]) => ({ emotion, count, share: 0 })),
+  );
+  if (ranked.length === 0) return 'No messages were analysed in this range.';
+  const top = ranked
+    .slice(0, 3)
+    .map((e) => `${e.emotion} (${formatNumber(e.count)})`)
     .join(', ');
-  return `Primary emotion of ${plural(total, 'analysed turn')}: ${listed}.`;
+  return `The main emotion of each analysed message, stacked per ${periodNoun(granularity)}. Most common: ${top}.`;
 }
 
 export function describeActivity(days: readonly ActivityDay[]): string {
   const total = days.reduce((a, d) => a + d.turns, 0);
   if (total === 0) {
-    return days.length === 1 ? 'No turns on this day.' : `No turns in these ${days.length} days.`;
+    return days.length === 1
+      ? 'No messages on this day.'
+      : `No messages in these ${days.length} days.`;
   }
   const active = days.filter((d) => d.turns > 0);
   const busiest = active.reduce((best, d) => (d.turns > best.turns ? d : best));
   return (
-    `${plural(total, 'turn')} on ${plural(active.length, 'day')} of ${days.length}. ` +
-    `The busiest day was ${bucketLongLabel(busiest.day, 'day')}, with ${plural(busiest.turns, 'turn')}.`
+    `${plural(total, 'message')} on ${plural(active.length, 'day')} of ${days.length}. ` +
+    `The busiest day was ${bucketLongLabel(busiest.day, 'day')}, with ${plural(busiest.turns, 'message')}.`
   );
 }
 
-export function describeRiskByTurn(turns: readonly TurnPoint[]): string {
-  if (turns.length === 0) return 'Risk by turn: no turn of this conversation has been analysed.';
-  const levels = turns.map((t) => `turn ${t.sequence_no} ${t.risk_level}`).join(', ');
-  return `Risk level of each analysed turn, in reading order: ${levels}.`;
+export function describeMessageRisk(turns: readonly TurnPoint[]): string {
+  if (turns.length === 0) return 'None of the person’s messages has been analysed yet.';
+  const levels = turns.map((t) => `message ${t.sequence_no} ${t.risk_level}`).join(', ');
+  return `Risk level of each of the person’s analysed messages, in order: ${levels}.`;
 }
 
-/** One sentence for screen readers and the chart's caption. */
-export function describeMatrix(matrix: TransitionMatrix): string {
-  if (matrix.total === 0) {
-    return 'No transitions: no conversation in this range has two consecutive analysed turns.';
-  }
-  const steps = (n: number) => (n === 1 ? '1 step' : `${n} steps`);
-  const into = matrix.intoHigh
-    .filter((i) => i.count > 0)
-    .map((i) => `${i.count} from ${i.from}`)
-    .join(' and ');
-  const intoHigh = matrix.intoHigh.reduce((a, i) => a + i.count, 0);
-  return (
-    `${steps(matrix.total)} between consecutive analysed turns: ${matrix.up} up, ` +
-    `${matrix.down} down, ${matrix.same} level. ` +
-    (intoHigh ? `${steps(intoHigh)} rose into High (${into}).` : 'None rose into High.')
-  );
-}
-
-/** "3 h 20 min", "12 min", "45 s" — a session's length. */
+/** "3 h 20 min", "12 min", "45 s" — a conversation's length. */
 export function formatSeconds(seconds: number): string {
   if (seconds < 60) return `${Math.round(seconds)} s`;
   const minutes = Math.round(seconds / 60);

@@ -1,4 +1,5 @@
 import { formatDateTime, formatNumber } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { ConversationSession } from '@/types/api';
 
 import { SESSION_CHANNEL_LABELS } from '../schemas';
@@ -15,22 +16,36 @@ import { SESSION_CHANNEL_LABELS } from '../schemas';
  * nobody is talking, which is exactly the kind of provisional metric closing a
  * session exists to prevent.
  */
-export function SessionFacts({ session }: { session: ConversationSession }) {
+export function SessionFacts({
+  session,
+  timeZone,
+  className,
+}: {
+  session: ConversationSession;
+  /** The reader's zone (`readReaderTimeZone`), the one the transcript's times use. */
+  timeZone: string;
+  className?: string;
+}) {
   const duration =
     session.ended_at === null
       ? null
       : new Date(session.ended_at).getTime() - new Date(session.started_at).getTime();
 
   return (
-    <dl className="border-border grid gap-6 rounded-xl border px-6 py-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Fact label="Started" value={formatDateTime(session.started_at)} />
+    <dl
+      className={cn(
+        'border-border grid gap-6 rounded-xl border px-6 py-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4 lg:py-3',
+        className,
+      )}
+    >
+      <Fact label="Started" value={formatDateTime(session.started_at, timeZone)} />
       <Fact
         label="Ended"
-        value={session.ended_at ? formatDateTime(session.ended_at) : 'Still open'}
+        value={session.ended_at ? formatDateTime(session.ended_at, timeZone) : 'Still open'}
       />
       <Fact label="Duration" value={duration === null ? '—' : formatDurationLong(duration)} />
       <Fact
-        label="Turns"
+        label="Messages"
         value={`${formatNumber(session.message_count)} · ${SESSION_CHANNEL_LABELS[session.channel]}`}
       />
     </dl>

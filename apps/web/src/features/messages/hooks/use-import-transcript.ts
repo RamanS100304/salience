@@ -84,7 +84,7 @@ export function useImportTranscript(sessionId: string) {
           const message =
             error instanceof ApiError
               ? error.code === 'SESSION_CLOSED'
-                ? 'This conversation is closed and refuses new turns. Reopen it and try again.'
+                ? 'This conversation is closed and refuses new messages. Reopen it and try again.'
                 : error.detailOrMessage
               : 'The import could not be completed.';
 

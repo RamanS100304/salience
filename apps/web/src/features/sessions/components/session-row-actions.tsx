@@ -59,7 +59,9 @@ export function SessionRowActions({
       }
       notify.success(
         isClosed ? 'Conversation reopened' : 'Conversation closed',
-        isClosed ? 'It accepts new turns again.' : 'It refuses new turns and is safe to report on.',
+        isClosed
+          ? 'It accepts new messages again.'
+          : 'It refuses new messages and is safe to report on.',
       );
     } finally {
       setBusy(false);
@@ -123,9 +125,9 @@ export function SessionRowActions({
         description={
           <>
             This archives the conversation and its {session.message_count}{' '}
-            {session.message_count === 1 ? 'turn' : 'turns'}. Nothing is destroyed — the records
-            keep their audit trail — but the conversation stops appearing in lists, analytics and
-            reports.
+            {session.message_count === 1 ? 'message' : 'messages'}. Nothing is destroyed — the
+            records keep their audit trail — but the conversation stops appearing in lists,
+            analytics and reports.
           </>
         }
         confirmLabel="Delete conversation"

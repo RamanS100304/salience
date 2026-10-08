@@ -56,9 +56,9 @@ export function describeAnalyseFailure(error: unknown): AnalyseFailure {
       return {
         ...base,
         kind: 'provider',
-        title: 'The model could not analyse this turn',
+        title: 'The model could not analyse this message',
         detail:
-          'The model provider failed on this turn. The failed attempt is on record, and trying again starts a new one.',
+          'The model failed on this message. The failed attempt is on record, and trying again starts a new one.',
         retryable: true,
         refreshAttempt: true,
       };
@@ -75,7 +75,7 @@ export function describeAnalyseFailure(error: unknown): AnalyseFailure {
       return {
         ...base,
         kind: 'in_progress',
-        title: 'This turn is already being analysed',
+        title: 'This message is already being analysed',
         detail: 'Another request started it first. The result will appear here when it finishes.',
         retryable: false,
         refreshAttempt: true,
@@ -93,8 +93,8 @@ export function describeAnalyseFailure(error: unknown): AnalyseFailure {
       return {
         ...base,
         kind: 'not_analysable',
-        title: 'Only the subject’s turns are analysed',
-        detail: 'A counsellor’s or system turn is recorded for context and never scored.',
+        title: 'Only the person’s messages are analysed',
+        detail: 'A counsellor’s or system message is recorded for context and never analysed.',
         retryable: false,
         refreshAttempt: false,
       };
@@ -108,7 +108,7 @@ export function describeAnalyseFailure(error: unknown): AnalyseFailure {
       kind: 'timeout',
       title: 'The analysis is taking longer than expected',
       detail:
-        'It may still finish on the server. The latest state of the turn is being checked; try again if it does not appear.',
+        'It may still finish on the server. The latest state of the message is being checked; try again if it does not appear.',
       retryable: true,
       refreshAttempt: true,
     };
@@ -117,7 +117,7 @@ export function describeAnalyseFailure(error: unknown): AnalyseFailure {
     return {
       ...base,
       kind: 'forbidden',
-      title: 'You can’t analyse this turn',
+      title: 'You can’t analyse this message',
       detail: 'Your role can read this conversation but not run analyses on it.',
       retryable: false,
       refreshAttempt: false,
@@ -127,7 +127,7 @@ export function describeAnalyseFailure(error: unknown): AnalyseFailure {
     return {
       ...base,
       kind: 'not_found',
-      title: 'This turn no longer exists',
+      title: 'This message no longer exists',
       detail: 'It may have been deleted. Reload the conversation.',
       retryable: false,
       refreshAttempt: false,

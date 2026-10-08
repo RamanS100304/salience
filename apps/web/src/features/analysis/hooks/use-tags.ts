@@ -150,7 +150,7 @@ export function useSetMessageTags(sessionId: string, viewer: Annotator) {
       if (!result.ok) {
         notify.error(
           'Tag limit reached',
-          `A turn can carry ${MAX_TAGS_PER_TURN} of your tags. Remove one to add another.`,
+          `A message can carry ${MAX_TAGS_PER_TURN} of your tags. Remove one to add another.`,
         );
         return;
       }

@@ -48,6 +48,16 @@ export interface AnalysisContextValue {
   readonly tagging: ReturnType<typeof useSetMessageTags>;
   /** The notice as the API words it; the constant is used when absent. */
   readonly disclaimer: string | undefined;
+  /** The reader's high-risk threshold: below it a risk rating is shown as uncertain. */
+  readonly riskThreshold: number;
+  /**
+   * Whether the viewer is offered "Technical details" — confidences, word
+   * weights, model versions, analysis history (M6 review). The people who run
+   * the models (`analysis:run`) need them to judge the models; the default view
+   * is the clinical one. A presentation choice, not access control: the same
+   * figures are in every role's API responses.
+   */
+  readonly showTechnical: boolean;
 }
 
 const AnalysisContext = React.createContext<AnalysisContextValue | null>(null);

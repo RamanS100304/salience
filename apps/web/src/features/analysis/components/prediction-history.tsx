@@ -9,6 +9,7 @@ import { RiskBadge } from '@/components/shared/risk-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useReaderTimeZone } from '@/components/layout/reader-time-zone';
 import { formatDateTime, formatDuration } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Prediction } from '@/types/api';
@@ -82,7 +83,7 @@ export function PredictionHistory({
               }
             />
           ) : history.predictions.length === 0 ? (
-            <p className="text-muted-foreground text-sm">This turn has not been analysed yet.</p>
+            <p className="text-muted-foreground text-sm">This message has not been analysed yet.</p>
           ) : (
             <>
               <ol className="space-y-2">
@@ -118,6 +119,7 @@ export function PredictionHistory({
 }
 
 function HistoryRow({ prediction, current }: { prediction: Prediction; current: boolean }) {
+  const timeZone = useReaderTimeZone();
   const { result } = prediction;
 
   return (
@@ -142,9 +144,9 @@ function HistoryRow({ prediction, current }: { prediction: Prediction; current: 
         <time
           dateTime={prediction.created_at}
           className="text-muted-foreground ml-auto text-xs"
-          title={formatDateTime(prediction.created_at)}
+          title={formatDateTime(prediction.created_at, timeZone)}
         >
-          {formatDateTime(prediction.created_at)}
+          {formatDateTime(prediction.created_at, timeZone)}
         </time>
       </div>
 

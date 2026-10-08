@@ -60,3 +60,24 @@ export function writeTimeZoneCookie(zone: string): void {
     `${TIME_ZONE_COOKIE}=${encodeURIComponent(zone)}; Path=/; ` +
     `Max-Age=${TIME_ZONE_COOKIE_MAX_AGE}; SameSite=Lax`;
 }
+
+/**
+ * The zone every timestamp on a page is drawn in.
+ *
+ * The cookie when the browser has written one, else the account's settings
+ * zone, else UTC. Resolved once on the server and handed to the client
+ * (`ReaderTimeZoneProvider`), so a server-rendered time and a client-rendered
+ * one are always the same text: before this, client components formatted in
+ * the browser's zone and server ones in the server's, so the workspace said a
+ * conversation started at 17:10 above a first message sent at 22:40, and React
+ * reported a hydration mismatch on every page that showed a time (M6 review;
+ * the M5b record had deferred it to M10).
+ */
+export function resolveReaderZone(
+  cookieValue: string | null | undefined,
+  accountZone: string | null | undefined,
+): string {
+  if (isPlausibleZone(cookieValue)) return cookieValue;
+  if (isPlausibleZone(accountZone)) return accountZone;
+  return 'UTC';
+}

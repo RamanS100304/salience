@@ -5,7 +5,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatDateTime, formatNumber } from '@/lib/format';
-import type { SessionAnalyticsHeader, Spread } from '@/types/api';
+import type { AnalyticsKpis, SessionAnalyticsHeader } from '@/types/api';
 
 import { formatSeconds } from '../describe';
 
@@ -29,7 +29,7 @@ const GETTING_STARTED = [
   {
     step: '01',
     title: 'Add a person',
-    body: 'Create a pseudonymous subject. No name, email, or contact field exists anywhere in the schema — that is enforced by the database, not by policy.',
+    body: 'Each person is recorded under a code, never a name. No name, email or contact field exists anywhere in the database.',
   },
   {
     step: '02',
@@ -38,8 +38,8 @@ const GETTING_STARTED = [
   },
   {
     step: '03',
-    title: 'Analyse and read the explanation',
-    body: 'Every subject turn gets a risk level, an emotion, a confidence score, and the per-word weights that drove them. The figures here fill in as turns are analysed.',
+    title: 'Analyse and review',
+    body: "Each of the person's messages gets a risk level and an emotion, with the words that drove them highlighted. High-risk messages appear here until someone adds a reviewer note.",
   },
 ] as const;
 
@@ -68,44 +68,48 @@ export function GettingStarted() {
   );
 }
 
-/** One conversation's length and shape, beside its figures. */
+/** One conversation at a glance: when, how long, who spoke, and what was flagged. */
 export function SessionFigures({
   session,
-  wordsPerTurn,
+  kpis,
   timeZone,
 }: {
   session: SessionAnalyticsHeader;
-  wordsPerTurn: Spread;
+  kpis: AnalyticsKpis;
   timeZone?: string;
 }) {
+  const others = Math.max(kpis.turns - kpis.subject_turns, 0);
   const facts = [
+    {
+      label: 'When',
+      value: formatDateTime(session.started_at, timeZone),
+      note: session.ended_at === null ? 'Still open' : 'Closed',
+    },
     {
       label: 'Length',
       value: session.duration_seconds === null ? '—' : formatSeconds(session.duration_seconds),
       note:
         session.ended_at === null
-          ? 'Still open: the length is set when it is closed'
-          : `${formatDateTime(session.started_at, timeZone)} to ${formatDateTime(session.ended_at, timeZone)}`,
+          ? 'Set when the conversation is closed'
+          : `Until ${formatDateTime(session.ended_at, timeZone)}`,
     },
     {
-      label: 'First to last turn',
-      value: session.turn_span_seconds === null ? '—' : formatSeconds(session.turn_span_seconds),
-      note: session.first_turn_at
-        ? `From ${formatDateTime(session.first_turn_at, timeZone)}`
-        : 'No turns',
+      label: 'Messages',
+      value: formatNumber(kpis.turns),
+      note: `${formatNumber(kpis.subject_turns)} from the person · ${formatNumber(others)} from others`,
     },
     {
-      label: 'Words per turn',
-      value:
-        wordsPerTurn.mean === null ? '—' : formatNumber(Math.round(wordsPerTurn.mean * 10) / 10),
-      note:
-        wordsPerTurn.sd === null
-          ? 'Every speaker'
-          : `Every speaker · SD ${formatNumber(Math.round(wordsPerTurn.sd * 10) / 10)}`,
+      label: 'High-risk messages',
+      value: formatNumber(kpis.high_risk),
+      note: kpis.high_risk
+        ? kpis.unreviewed_high_risk
+          ? `${formatNumber(kpis.unreviewed_high_risk)} awaiting review`
+          : 'All reviewed'
+        : 'None',
     },
   ];
   return (
-    <dl className="grid gap-4 sm:grid-cols-3">
+    <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {facts.map((fact) => (
         <div key={fact.label} className="border-border bg-surface/40 rounded-xl border px-4 py-3">
           <dt className="text-muted-foreground text-xs">{fact.label}</dt>

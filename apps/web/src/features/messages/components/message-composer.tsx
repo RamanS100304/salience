@@ -98,7 +98,7 @@ export function MessageComposer({ session, canWrite, closedAction }: MessageComp
     return (
       <p className="border-border text-muted-foreground rounded-xl border border-dashed px-4 py-3 text-sm">
         Your role can read this transcript but not add to it. You can still add notes and tags to
-        any turn from the inspector.
+        any message from the inspector.
       </p>
     );
   }
@@ -108,7 +108,7 @@ export function MessageComposer({ session, canWrite, closedAction }: MessageComp
       <div className="border-border bg-surface/60 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3">
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
           <Lock className="size-4 shrink-0" aria-hidden />
-          This conversation is closed, so its metrics are final. Reopen it to add turns.
+          This conversation is closed, so its figures are final. Reopen it to add messages.
         </p>
         {/* The action gets its own slot rather than sitting beside the notice as
             a bare sibling. It is a node handed in from a page that knows nothing
@@ -125,7 +125,7 @@ export function MessageComposer({ session, canWrite, closedAction }: MessageComp
     <div className="border-border bg-surface/40 space-y-3 rounded-xl border p-3">
       <div>
         <Label htmlFor="composer-content" className="sr-only">
-          New turn
+          New message
         </Label>
         <Textarea
           id="composer-content"

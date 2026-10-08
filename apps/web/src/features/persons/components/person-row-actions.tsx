@@ -42,13 +42,13 @@ export function PersonRowActions({ person, afterDelete = 'stay' }: PersonRowActi
     const result = await deletePersonAction(person.id);
 
     if (!result.ok) {
-      notify.error('Could not delete this subject', result.message);
+      notify.error('Could not delete this person', result.message);
       // Thrown so `ConfirmDialog` keeps itself open: the failure is reported
       // where the user is looking rather than behind a dismissed dialog.
       throw new Error(result.message);
     }
 
-    notify.success('Subject deleted', `${person.code} and its conversations were archived.`);
+    notify.success('Person deleted', `${person.code} and its conversations were archived.`);
     if (afterDelete === 'navigate') router.push('/persons');
   }
 
@@ -83,7 +83,7 @@ export function PersonRowActions({ person, afterDelete = 'stay' }: PersonRowActi
         title={`Delete ${person.code}?`}
         description={
           <>
-            This archives the subject and every conversation under it. Nothing is destroyed — the
+            This archives the person and every conversation under them. Nothing is destroyed — the
             records keep their audit trail — and the code “{person.code}” becomes available to use
             again.
           </>

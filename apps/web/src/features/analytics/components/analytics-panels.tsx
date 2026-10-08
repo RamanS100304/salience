@@ -5,150 +5,60 @@ import Link from 'next/link';
 import { ActivityHeatmap } from '@/components/charts/activity-heatmap';
 import { ChartCard, ChartTable, Legend } from '@/components/charts/chart-card';
 import {
-  LazyConfidencePlot,
-  LazyEmotionDonutPlot,
-  LazyRiskByTurnPlot,
+  LazyEmotionColumnsPlot,
+  LazyHighRiskSharePlot,
+  LazyRiskByMessagePlot,
   LazyRiskColumnsPlot,
-  LazyRiskTrendPlot,
 } from '@/components/charts/lazy-plots';
-import { buildMatrix } from '@/components/charts/matrix-layout';
-import { RiskDistribution } from '@/components/charts/risk-distribution';
-import { RiskTransitionMatrix } from '@/components/charts/risk-transition-matrix';
-import { CHART_COLORS, PLOT_HEIGHT, riskColor } from '@/components/charts/theme';
+import { CHART_COLORS, PLOT_HEIGHT, emotionColor, riskColor } from '@/components/charts/theme';
 import { EmotionChip } from '@/components/shared/emotion-chip';
+import { ProgressBar } from '@/components/shared/progress-bar';
 import { RiskBadge } from '@/components/shared/risk-badge';
+import { Card } from '@/components/ui/card';
 import { RISK_ORDER } from '@/lib/design/tokens';
 import { formatConfidence, formatNumber } from '@/lib/format';
-import type {
-  ActivityDay,
-  EmotionCount,
-  Granularity,
-  RiskCount,
-  RiskTransition,
-  Spread,
-  TrendPoint,
-  TurnPoint,
-} from '@/types/api';
+import { cn } from '@/lib/utils';
+import type { ActivityDay, EmotionCount, Granularity, TrendPoint, TurnPoint } from '@/types/api';
 
 import {
   describeActivity,
-  describeConfidence,
+  describeEmotionTrend,
   describeEmotions,
-  describeMatrix,
-  describeRiskByTurn,
-  describeRiskTrend,
-  formatScore,
+  describeHighRiskShare,
+  describeMessageRisk,
+  describeRiskColumns,
+  periodNoun,
   plural,
   rankEmotions,
-  scoreWords,
 } from '../describe';
 import { bucketLongLabel } from '../range';
 import {
+  emotionsPresent,
   levelsPresent,
-  toConfidence,
-  toEmotionRing,
+  toEmotionColumns,
+  toHighRiskShare,
+  toMessageRisk,
   toRiskColumns,
-  toRiskTrend,
-  toTurns,
 } from '../shape';
 
 /**
- * Every analytics chart, as a finished card: the plot (loaded lazily), its
- * legend, its text alternative, its table and its empty state. The pages only
- * choose which cards to show and where.
+ * The analytics charts, each a finished card: the plot (loaded lazily), its
+ * legend, its text alternative, its table and its empty state (ADR-058). The
+ * pages only choose which cards to show and where.
+ *
+ * Chosen for a clinician reading a caseload (M6 review): counts of messages at
+ * each level, the share that was high risk, the emotions, and when people were
+ * talking. The research views — mean risk on a 1–3 scale, confidence bands, the
+ * transition matrix — are gone from the clinical pages.
  */
-
-const GRANULARITY_NOUN: Record<Granularity, string> = { day: 'day', week: 'week', month: 'month' };
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-muted-foreground max-w-xs text-center text-sm">{children}</p>;
 }
 
-const NOTHING_ANALYSED = 'No analysed turns in this range.';
+const NOTHING_ANALYSED = 'No messages were analysed in this range.';
 
-const dash = (value: number | null, format: (n: number) => string) =>
-  value === null ? '—' : format(value);
-
-// ----------------------------------------------------------- risk over time --
-export function RiskTrendPanel({
-  className,
-  trend,
-  granularity,
-  risk,
-}: {
-  className?: string;
-  trend: readonly TrendPoint[];
-  granularity: Granularity;
-  risk: Spread;
-}) {
-  const data = toRiskTrend(trend, granularity);
-  const noun = GRANULARITY_NOUN[granularity];
-  const averageLabel = '7-point moving average';
-  const meanLabel = `Mean of each ${noun}`;
-  const hasData = data.some((d) => d.mean !== null);
-
-  return (
-    <ChartCard
-      className={className}
-      title="Risk over time"
-      description={`Mean risk level of analysed turns per ${noun} · Low 1, Medium 2, High 3`}
-      headline={
-        risk.mean === null ? null : (
-          <>
-            <span className="font-semibold tabular-nums">{formatScore(risk.mean)}</span>
-            <span className="text-muted-foreground block text-xs">{scoreWords(risk.mean)}</span>
-          </>
-        )
-      }
-      legend={
-        <Legend
-          items={[
-            { label: averageLabel, color: CHART_COLORS.accent, kind: 'line' },
-            { label: meanLabel, color: CHART_COLORS.context, kind: 'dot' },
-          ]}
-        />
-      }
-      summary={describeRiskTrend(trend, granularity)}
-      plotHeight={PLOT_HEIGHT.line}
-      empty={hasData ? undefined : <Empty>{NOTHING_ANALYSED}</Empty>}
-      table={
-        <ChartTable
-          caption="Mean risk per bucket"
-          columns={[
-            { label: 'Period' },
-            { label: 'Analysed', numeric: true },
-            { label: 'High', numeric: true },
-            { label: 'Medium', numeric: true },
-            { label: 'Low', numeric: true },
-            { label: 'Mean', numeric: true },
-            { label: 'Moving average', numeric: true },
-          ]}
-          rows={data.map((d) => ({
-            key: d.key,
-            cells: [
-              d.longLabel,
-              formatNumber(d.analysed),
-              formatNumber(d.counts.High),
-              formatNumber(d.counts.Medium),
-              formatNumber(d.counts.Low),
-              dash(d.mean, formatScore),
-              dash(d.average, formatScore),
-            ],
-          }))}
-        />
-      }
-    >
-      <LazyRiskTrendPlot
-        data={data}
-        height={PLOT_HEIGHT.line}
-        averageLabel={averageLabel}
-        meanLabel={meanLabel}
-      />
-    </ChartCard>
-  );
-}
-
-// ------------------------------------------------------ levels per bucket --
+// ------------------------------------------------------ levels per period --
 export function RiskColumnsPanel({
   className,
   trend,
@@ -164,8 +74,8 @@ export function RiskColumnsPanel({
   return (
     <ChartCard
       className={className}
-      title="Risk levels per period"
-      description={`Analysed turns at each level, per ${GRANULARITY_NOUN[granularity]}`}
+      title="Risk levels over time"
+      description={`Analysed messages at each level, per ${periodNoun(granularity)}`}
       legend={
         <Legend
           items={RISK_ORDER.map((level) => ({
@@ -175,16 +85,12 @@ export function RiskColumnsPanel({
           }))}
         />
       }
-      summary={
-        present.length
-          ? `Stacked counts of analysed turns rated ${RISK_ORDER.join(', ')} in each ${GRANULARITY_NOUN[granularity]}; High is the top segment.`
-          : NOTHING_ANALYSED
-      }
+      summary={describeRiskColumns(trend, granularity)}
       plotHeight={PLOT_HEIGHT.line}
       empty={present.length ? undefined : <Empty>{NOTHING_ANALYSED}</Empty>}
       table={
         <ChartTable
-          caption="Risk levels per bucket"
+          caption="Risk levels per period"
           columns={[
             { label: 'Period' },
             { label: 'High', numeric: true },
@@ -203,185 +109,102 @@ export function RiskColumnsPanel({
   );
 }
 
-// --------------------------------------------------------------- confidence --
-export function ConfidencePanel({
+// --------------------------------------------------------- high-risk share --
+export function HighRiskSharePanel({
   className,
   trend,
   granularity,
-  confidence,
 }: {
   className?: string;
   trend: readonly TrendPoint[];
   granularity: Granularity;
-  confidence: Spread;
 }) {
-  const data = toConfidence(trend, granularity);
-  const hasData = data.some((d) => d.mean !== null);
+  const data = toHighRiskShare(trend, granularity);
+  const measured = data.filter((d) => d.share !== null);
 
   return (
     <ChartCard
       className={className}
-      title="Model confidence"
-      description={`The risk model's mean confidence per ${GRANULARITY_NOUN[granularity]}, with its spread`}
-      headline={
-        confidence.mean === null ? null : (
-          <>
-            <span className="font-semibold tabular-nums">{formatConfidence(confidence.mean)}</span>
-            <span className="text-muted-foreground block text-xs">
-              {confidence.sd === null ? 'no spread' : `± ${formatConfidence(confidence.sd)}`}
-            </span>
-          </>
-        )
-      }
+      title="Share rated high risk"
+      description={`Of the messages analysed each ${periodNoun(granularity)}, how many were high risk`}
       legend={
         <Legend
-          items={[
-            { label: 'Mean confidence', color: CHART_COLORS.accent, kind: 'line' },
-            { label: '± one standard deviation', color: CHART_COLORS.accent, kind: 'band' },
-          ]}
+          items={[{ label: 'Share rated high risk', color: CHART_COLORS.accent, kind: 'line' }]}
         />
       }
-      summary={describeConfidence(trend, granularity)}
+      summary={describeHighRiskShare(trend, granularity)}
       plotHeight={PLOT_HEIGHT.line}
-      empty={hasData ? undefined : <Empty>{NOTHING_ANALYSED}</Empty>}
+      empty={measured.length ? undefined : <Empty>{NOTHING_ANALYSED}</Empty>}
       table={
         <ChartTable
-          caption="Mean confidence per bucket"
+          caption="Share of messages rated high risk per period"
           columns={[
             { label: 'Period' },
+            { label: 'High risk', numeric: true },
             { label: 'Analysed', numeric: true },
-            { label: 'Mean', numeric: true },
-            { label: 'SD', numeric: true },
+            { label: 'Share', numeric: true },
           ]}
           rows={data.map((d) => ({
             key: d.key,
             cells: [
               d.longLabel,
+              formatNumber(d.highRisk),
               formatNumber(d.analysed),
-              dash(d.mean, (n) => formatConfidence(n)),
-              dash(d.sd, (n) => formatConfidence(n)),
+              d.share === null ? '—' : formatConfidence(d.share),
             ],
           }))}
         />
       }
     >
-      <LazyConfidencePlot data={data} height={PLOT_HEIGHT.line} />
+      <LazyHighRiskSharePlot data={data} height={PLOT_HEIGHT.line} />
     </ChartCard>
   );
 }
 
-// ------------------------------------------------------------------ emotion --
-export function EmotionPanel({
+// ----------------------------------------------------------- emotions over time --
+export function EmotionTrendPanel({
   className,
-  distribution,
+  trend,
+  granularity,
 }: {
   className?: string;
-  distribution: readonly EmotionCount[];
+  trend: readonly TrendPoint[];
+  granularity: Granularity;
 }) {
-  const ring = toEmotionRing(distribution);
-  const ranked = rankEmotions(distribution);
-  const dominant = ranked[0];
-  const total = ranked.reduce((a, e) => a + e.count, 0);
+  const data = toEmotionColumns(trend, granularity);
+  const present = emotionsPresent(trend);
 
   return (
     <ChartCard
       className={className}
-      title="Emotion distribution"
-      description="The primary emotion of each analysed turn"
-      summary={describeEmotions(distribution)}
-      plotHeight={PLOT_HEIGHT.donut}
-      empty={ring.length ? undefined : <Empty>{NOTHING_ANALYSED}</Empty>}
+      title="Emotions over time"
+      description={`The main emotion of each analysed message, per ${periodNoun(granularity)}`}
+      legend={
+        present.length ? (
+          <Legend
+            items={present.map((emotion) => ({
+              label: emotion,
+              color: emotionColor(emotion),
+              kind: 'bar' as const,
+            }))}
+          />
+        ) : undefined
+      }
+      summary={describeEmotionTrend(trend, granularity)}
+      plotHeight={PLOT_HEIGHT.line}
+      empty={present.length ? undefined : <Empty>{NOTHING_ANALYSED}</Empty>}
       table={
         <ChartTable
-          caption="Emotion distribution"
-          columns={[
-            { label: 'Emotion' },
-            { label: 'Turns', numeric: true },
-            { label: 'Share', numeric: true },
-          ]}
-          rows={distribution.map((e) => ({
-            key: e.emotion,
-            cells: [e.emotion, formatNumber(e.count), formatConfidence(e.share)],
+          caption="Emotions per period"
+          columns={[{ label: 'Period' }, ...present.map((e) => ({ label: e, numeric: true }))]}
+          rows={data.map((d) => ({
+            key: d.key,
+            cells: [d.longLabel, ...present.map((e) => formatNumber(d.counts[e]))],
           }))}
         />
       }
     >
-      <div className="grid items-center gap-5 sm:grid-cols-[minmax(0,11rem)_1fr]">
-        <LazyEmotionDonutPlot
-          data={ring}
-          height={PLOT_HEIGHT.donut}
-          center={
-            dominant ? (
-              <>
-                <span className="text-muted-foreground text-[11px]">Most frequent</span>
-                <span className="text-sm font-semibold">{dominant.emotion}</span>
-                <span className="text-muted-foreground text-[11px] tabular-nums">
-                  {formatConfidence(dominant.share)}
-                </span>
-              </>
-            ) : null
-          }
-        />
-        <ul className="space-y-1.5" aria-label={`Emotions of ${plural(total, 'analysed turn')}`}>
-          {ranked.map((e) => (
-            <li
-              key={e.emotion}
-              className="grid grid-cols-[1fr_auto_3rem] items-center gap-3 text-sm"
-            >
-              <EmotionChip emotion={e.emotion} size="sm" />
-              <span className="tabular-nums">{formatNumber(e.count)}</span>
-              <span className="text-muted-foreground text-right text-xs tabular-nums">
-                {formatConfidence(e.share)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </ChartCard>
-  );
-}
-
-// ---------------------------------------------------------- risk distribution --
-export function RiskDistributionPanel({
-  className,
-  distribution,
-  analysed,
-}: {
-  className?: string;
-  distribution: readonly RiskCount[];
-  analysed: number;
-}) {
-  const summary = analysed
-    ? `Of ${plural(analysed, 'analysed turn')}: ` +
-      distribution
-        .map((r) => `${r.level} ${formatNumber(r.count)} (${formatConfidence(r.share)})`)
-        .join(', ') +
-      '.'
-    : NOTHING_ANALYSED;
-
-  return (
-    <ChartCard
-      className={className}
-      title="Risk distribution"
-      description="How the analysed turns split across the three levels"
-      summary={summary}
-      empty={analysed ? undefined : <Empty>{NOTHING_ANALYSED}</Empty>}
-      table={
-        <ChartTable
-          caption="Risk distribution"
-          columns={[
-            { label: 'Level' },
-            { label: 'Turns', numeric: true },
-            { label: 'Share', numeric: true },
-          ]}
-          rows={distribution.map((r) => ({
-            key: r.level,
-            cells: [r.level, formatNumber(r.count), formatConfidence(r.share)],
-          }))}
-        />
-      }
-    >
-      <RiskDistribution distribution={distribution} />
+      <LazyEmotionColumnsPlot data={data} present={present} height={PLOT_HEIGHT.line} />
     </ChartCard>
   );
 }
@@ -401,22 +224,22 @@ export function ActivityPanel({
   return (
     <ChartCard
       className={className}
-      title="Activity"
-      description="Turns per day, every speaker, in your time zone"
+      title="When people were talking"
+      description="Messages per day, from everyone in the conversation, in your time zone"
       summary={summary}
-      empty={total ? undefined : <Empty>No turns in this range.</Empty>}
+      empty={total ? undefined : <Empty>No messages in this range.</Empty>}
       table={
         <>
           <ChartTable
-            caption="Turns per day"
-            columns={[{ label: 'Day' }, { label: 'Turns', numeric: true }]}
+            caption="Messages per day"
+            columns={[{ label: 'Day' }, { label: 'Messages', numeric: true }]}
             rows={active.map((d) => ({
               key: d.day,
               cells: [bucketLongLabel(d.day, 'day'), formatNumber(d.turns)],
             }))}
           />
           <p className="text-muted-foreground mt-2 text-xs">
-            Days not listed had no turns ({formatNumber(activity.length - active.length)} of{' '}
+            Days not listed had no messages ({formatNumber(activity.length - active.length)} of{' '}
             {formatNumber(activity.length)}).
           </p>
         </>
@@ -427,68 +250,8 @@ export function ActivityPanel({
   );
 }
 
-// -------------------------------------------------------------- transitions --
-export function TransitionsPanel({
-  className,
-  transitions,
-}: {
-  className?: string;
-  transitions: readonly RiskTransition[];
-}) {
-  const matrix = buildMatrix(transitions);
-  const summary = describeMatrix(matrix);
-
-  return (
-    <ChartCard
-      className={className}
-      title="Risk transitions"
-      description="From one analysed turn to the next, within a conversation"
-      headline={
-        matrix.total ? (
-          <>
-            <span className="font-semibold tabular-nums">{formatNumber(matrix.up)}</span>
-            <span className="text-muted-foreground block text-xs">
-              {matrix.up === 1 ? 'step up' : 'steps up'}
-            </span>
-          </>
-        ) : null
-      }
-      summary={summary}
-      empty={
-        matrix.total ? undefined : (
-          <Empty>No conversation in this range has two consecutive analysed turns.</Empty>
-        )
-      }
-      table={
-        <ChartTable
-          caption="Risk transitions"
-          columns={[
-            { label: 'From' },
-            { label: 'To' },
-            { label: 'Steps', numeric: true },
-            { label: 'Share of row', numeric: true },
-          ]}
-          rows={matrix.rows.flatMap((row) =>
-            row.cells.map((cell) => ({
-              key: `${cell.from}-${cell.to}`,
-              cells: [
-                cell.from,
-                cell.to,
-                formatNumber(cell.count),
-                cell.rowShare === null ? '—' : formatConfidence(cell.rowShare),
-              ],
-            })),
-          )}
-        />
-      }
-    >
-      <RiskTransitionMatrix matrix={matrix} />
-    </ChartCard>
-  );
-}
-
-// ------------------------------------------------------------- risk by turn --
-export function RiskByTurnPanel({
+// ------------------------------------------------------- risk by message --
+export function MessageRiskPanel({
   className,
   turns,
   workspaceHref,
@@ -497,46 +260,98 @@ export function RiskByTurnPanel({
   turns: readonly TurnPoint[];
   workspaceHref: string;
 }) {
-  const data = toTurns(turns);
+  const data = toMessageRisk(turns);
 
   return (
     <ChartCard
       className={className}
-      title="Risk by turn"
-      description="Each analysed turn's risk level, in reading order · Low 1, Medium 2, High 3"
-      summary={describeRiskByTurn(turns)}
+      title="Risk through the conversation"
+      description="The level of each of the person's analysed messages, in order"
+      summary={describeMessageRisk(turns)}
       plotHeight={PLOT_HEIGHT.line}
       empty={
-        data.length ? undefined : <Empty>No turn of this conversation has been analysed yet.</Empty>
+        data.length ? undefined : (
+          <Empty>None of the person&apos;s messages has been analysed yet.</Empty>
+        )
       }
       table={
         <ChartTable
-          caption="Risk by turn"
-          columns={[
-            { label: 'Turn' },
-            { label: 'Risk' },
-            { label: 'Confidence', numeric: true },
-            { label: 'Emotion' },
-          ]}
+          caption="Risk by message"
+          columns={[{ label: 'Message' }, { label: 'Risk' }, { label: 'Emotion' }]}
           rows={turns.map((turn) => ({
             key: turn.message_id,
             cells: [
               <Link
-                key="turn"
+                key="message"
                 href={`${workspaceHref}?turn=${turn.sequence_no}`}
                 className="text-primary underline-offset-2 hover:underline"
               >
-                Turn {turn.sequence_no}
+                Message {turn.sequence_no}
               </Link>,
               <RiskBadge key="risk" level={turn.risk_level} size="sm" bare />,
-              formatConfidence(turn.risk_confidence),
               <EmotionChip key="emotion" emotion={turn.primary_emotion} size="sm" />,
             ],
           }))}
         />
       }
     >
-      <LazyRiskByTurnPlot data={data} height={PLOT_HEIGHT.line} />
+      <LazyRiskByMessagePlot data={data} height={PLOT_HEIGHT.line} />
     </ChartCard>
+  );
+}
+
+// ------------------------------------------------------------ emotion summary --
+/**
+ * The main emotions, as a short ranked list with a bar each: no chart library,
+ * nothing to switch. For one person or one conversation, where the counts are
+ * small enough that a list reads faster than a picture.
+ */
+export function EmotionSummary({
+  className,
+  distribution,
+}: {
+  className?: string;
+  distribution: readonly EmotionCount[];
+}) {
+  const ranked = rankEmotions(distribution);
+  const total = ranked.reduce((a, e) => a + e.count, 0);
+  const top = ranked[0]?.count ?? 0;
+
+  return (
+    // Its own height beside a taller chart: stretched, a three-row list sat on
+    // top of a card of empty space.
+    <Card className={cn('lg:self-start', className)}>
+      <div className="space-y-4 p-5">
+        <header className="space-y-1">
+          <h2 className="text-sm font-medium">Emotions</h2>
+          <p className="text-muted-foreground text-xs">The main emotion of each analysed message</p>
+        </header>
+        {ranked.length ? (
+          <ul className="space-y-2.5" aria-label={describeEmotions(distribution)}>
+            {ranked.map((e) => (
+              <li
+                key={e.emotion}
+                className="grid grid-cols-[7rem_minmax(0,1fr)_3.5rem] items-center gap-3"
+              >
+                <EmotionChip emotion={e.emotion} size="sm" className="justify-self-start" />
+                <ProgressBar
+                  value={e.count}
+                  max={top}
+                  label={`${e.emotion}: ${plural(e.count, 'message')}`}
+                />
+                <span className="text-right text-sm tabular-nums">
+                  {formatNumber(e.count)}
+                  <span className="text-muted-foreground ml-1 text-xs">
+                    {total ? formatConfidence(e.count / total) : ''}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground text-sm">{NOTHING_ANALYSED}</p>
+        )}
+      </div>
+    </Card>
   );
 }

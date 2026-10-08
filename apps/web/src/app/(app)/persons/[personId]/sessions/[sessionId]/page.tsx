@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { PageHeader } from '@/components/shared/page-header';
+import { CrumbNames } from '@/components/layout/crumb-names';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DEFAULT_HIGH_RISK_THRESHOLD } from '@/features/analysis/certainty';
 import { AnalysisWorkspace } from '@/features/analysis/components/analysis-workspace';
 import { TurnFooter, TurnMeta } from '@/features/analysis/components/turn-signals';
 import { getDisclaimerText } from '@/features/analysis/queries';
@@ -20,6 +22,7 @@ import { SessionStatusBadge } from '@/features/sessions/components/session-statu
 import { getConversationSession } from '@/features/sessions/queries';
 import { eager } from '@/lib/api/eager';
 import { ApiError } from '@/lib/api/problem';
+import { readReaderTimeZone } from '@/lib/reader-time-zone';
 
 interface SessionPageProps {
   params: Promise<{ personId: string; sessionId: string }>;
@@ -92,8 +95,13 @@ export default async function SessionPage({ params }: SessionPageProps) {
     permissions: user.permissions,
   };
 
+  // From `lg` the page fills the window exactly (100dvh less the 3.5rem top bar
+  // and the shell's 2rem of padding above and below), so the window never
+  // scrolls: the transcript and the inspector each scroll in their own column.
+  // Below `lg` the inspector is a sheet and the page scrolls as one.
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 lg:flex lg:h-[calc(100dvh-7.5rem)] lg:flex-col lg:gap-4 lg:space-y-0">
+      <CrumbNames names={{ [person.id]: person.code, [session.id]: session.title }} />
       <PageHeader
         title={session.title}
         description={session.notes ?? undefined}
@@ -106,7 +114,7 @@ export default async function SessionPage({ params }: SessionPageProps) {
               {person.code}
             </Link>
             <SessionStatusBadge status={session.status} />
-            {session.status === 'CLOSED' ? <Badge variant="outline">Metrics final</Badge> : null}
+            {session.status === 'CLOSED' ? <Badge variant="outline">Figures final</Badge> : null}
           </>
         }
         actions={
@@ -129,13 +137,18 @@ export default async function SessionPage({ params }: SessionPageProps) {
         }
       />
 
-      <SessionFacts session={session} />
+      <SessionFacts
+        session={session}
+        timeZone={await readReaderTimeZone(user)}
+        className="lg:shrink-0"
+      />
 
       <AnalysisWorkspace
         session={session}
         initialPage={transcript}
         viewer={viewer}
         disclaimer={await disclaimer}
+        riskThreshold={user.settings?.high_risk_threshold ?? DEFAULT_HIGH_RISK_THRESHOLD}
       >
         <Transcript
           session={session}

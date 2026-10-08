@@ -18,7 +18,7 @@ import type { Speaker } from '@/types/api';
  */
 
 export const SPEAKER_LABELS: Record<Speaker, string> = {
-  SUBJECT: 'Subject',
+  SUBJECT: 'Person',
   COUNSELOR: 'Counsellor',
   SYSTEM: 'System',
 };

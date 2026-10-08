@@ -79,7 +79,7 @@ export function NotesSection({ message }: { message: TranscriptMessage }) {
       ) : thread.notes.length === 0 ? (
         <p className="border-border text-muted-foreground flex items-center gap-2 rounded-lg border border-dashed px-4 py-3 text-sm">
           <NotebookPen className="size-4 shrink-0" aria-hidden />
-          No notes on this turn yet.
+          No notes on this message yet.
         </p>
       ) : (
         <>

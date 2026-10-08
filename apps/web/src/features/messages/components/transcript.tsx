@@ -55,14 +55,19 @@ export function Transcript({
   const total = Math.max(session.message_count, loaded);
 
   return (
-    <section aria-label="Transcript" className="space-y-4">
+    // From `lg` the workspace gives this section a fixed height: the list scrolls
+    // inside it and the composer stays in view at its foot.
+    <section
+      aria-label="Transcript"
+      className="space-y-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:space-y-0"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-medium">
           Transcript
           <span className="text-muted-foreground ml-2 text-xs tabular-nums">
             {hasNextPage
-              ? `${formatNumber(loaded)} of ${formatNumber(total)} turns`
-              : `${formatNumber(loaded)} ${loaded === 1 ? 'turn' : 'turns'}`}
+              ? `${formatNumber(loaded)} of ${formatNumber(total)} messages`
+              : `${formatNumber(loaded)} ${loaded === 1 ? 'message' : 'messages'}`}
           </span>
           {isFetching && !isFetchingNextPage ? (
             <Loader2
@@ -80,68 +85,70 @@ export function Transcript({
         ) : null}
       </div>
 
-      {isError ? (
-        <ErrorState
-          title="This transcript could not be loaded"
-          error={error}
-          action={
-            <Button variant="outline" onClick={() => void fetchNextPage()}>
-              Try again
-            </Button>
-          }
-        />
-      ) : messages.length === 0 ? (
-        <EmptyState
-          icon={MessagesSquare}
-          title="No turns yet"
-          description={
-            canWrite
-              ? 'Type the first turn below, or import a transcript from a CSV, JSON or pasted text.'
-              : 'Nothing has been recorded in this conversation yet.'
-          }
-          action={
-            canWrite && session.status !== 'CLOSED' ? (
-              <Button variant="outline" onClick={() => setImporting(true)}>
-                <Upload aria-hidden />
-                Import transcript
+      <div className="space-y-4 lg:relative lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-2">
+        {isError ? (
+          <ErrorState
+            title="This transcript could not be loaded"
+            error={error}
+            action={
+              <Button variant="outline" onClick={() => void fetchNextPage()}>
+                Try again
               </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <>
-          <ol className="divide-border/50 divide-y">
-            {messages.map((message) => (
-              <MessageBubble
-                key={message.id}
-                message={message}
-                sessionId={session.id}
-                canWrite={canWrite}
-                slots={turnSlots}
-              />
-            ))}
-          </ol>
+            }
+          />
+        ) : messages.length === 0 ? (
+          <EmptyState
+            icon={MessagesSquare}
+            title="No turns yet"
+            description={
+              canWrite
+                ? 'Type the first message below, or import a transcript from a CSV, JSON or pasted text.'
+                : 'Nothing has been recorded in this conversation yet.'
+            }
+            action={
+              canWrite && session.status !== 'CLOSED' ? (
+                <Button variant="outline" onClick={() => setImporting(true)}>
+                  <Upload aria-hidden />
+                  Import transcript
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <>
+            <ol className="divide-border/50 divide-y">
+              {messages.map((message) => (
+                <MessageBubble
+                  key={message.id}
+                  message={message}
+                  sessionId={session.id}
+                  canWrite={canWrite}
+                  slots={turnSlots}
+                />
+              ))}
+            </ol>
 
-          {hasNextPage ? (
-            <div className="flex justify-center">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void fetchNextPage()}
-                disabled={isFetchingNextPage}
-                aria-busy={isFetchingNextPage}
-              >
-                {isFetchingNextPage ? (
-                  <Loader2 className="animate-spin" aria-hidden />
-                ) : (
-                  <ChevronDown aria-hidden />
-                )}
-                Load the next {formatNumber(Math.min(50, total - loaded))} turns
-              </Button>
-            </div>
-          ) : null}
-        </>
-      )}
+            {hasNextPage ? (
+              <div className="flex justify-center">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void fetchNextPage()}
+                  disabled={isFetchingNextPage}
+                  aria-busy={isFetchingNextPage}
+                >
+                  {isFetchingNextPage ? (
+                    <Loader2 className="animate-spin" aria-hidden />
+                  ) : (
+                    <ChevronDown aria-hidden />
+                  )}
+                  Load the next {formatNumber(Math.min(50, total - loaded))} turns
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
 
       <MessageComposer session={session} canWrite={canWrite} closedAction={closedAction} />
 

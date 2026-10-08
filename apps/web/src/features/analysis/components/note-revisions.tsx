@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { ErrorState } from '@/components/shared/error-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useReaderTimeZone } from '@/components/layout/reader-time-zone';
 import { formatDateTime } from '@/lib/format';
 
 import { useNoteRevisions } from '../hooks/use-notes';
@@ -19,6 +20,7 @@ import { ROLE_LABELS } from '../notes';
  * also when it fetches.
  */
 export function NoteRevisions({ noteId }: { noteId: string }) {
+  const timeZone = useReaderTimeZone();
   const history = useNoteRevisions(noteId, true);
 
   if (history.isPending) {
@@ -63,8 +65,8 @@ export function NoteRevisions({ noteId }: { noteId: string }) {
               <span>
                 {revision.written_by.full_name} ({ROLE_LABELS[revision.written_by.role]})
               </span>
-              <span>written {formatDateTime(revision.written_at)}</span>
-              <span>replaced {formatDateTime(revision.superseded_at)}</span>
+              <span>written {formatDateTime(revision.written_at, timeZone)}</span>
+              <span>replaced {formatDateTime(revision.superseded_at, timeZone)}</span>
             </p>
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
               {revision.body}

@@ -1,35 +1,79 @@
-import { ConfidenceMeter } from '@/components/shared/confidence-meter';
+import { CircleHelp, TriangleAlert } from 'lucide-react';
+
 import { EmotionChip } from '@/components/shared/emotion-chip';
 import { RiskBadge } from '@/components/shared/risk-badge';
 import type { AnalysisResult } from '@/types/api';
 
-/**
- * The finding: a risk level and an emotion, each with how sure the model was.
- *
- * Two cards side by side. The confidence is printed as a number and drawn as a
- * bar, in the brand colour rather than a risk hue — a long red bar under a "Low"
- * badge would say the opposite of what the number means.
- */
-export function AnalysisSummary({ result }: { result: AnalysisResult }) {
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      <section
-        aria-label="Risk"
-        className="border-border bg-surface/40 space-y-3 rounded-lg border p-3"
-      >
-        <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Risk</p>
-        <RiskBadge level={result.risk_level} />
-        <ConfidenceMeter value={result.risk_confidence} label="Risk confidence" />
-      </section>
+import type { Certainty } from '../certainty';
 
-      <section
-        aria-label="Emotion"
-        className="border-border bg-surface/40 space-y-3 rounded-lg border p-3"
-      >
-        <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Emotion</p>
-        <EmotionChip emotion={result.primary_emotion} />
-        <ConfidenceMeter value={result.emotion_confidence} label="Emotion confidence" />
-      </section>
+/**
+ * The finding, as a clinician reads it (M6 review): a risk level and an
+ * emotion, as words.
+ *
+ * No percentages. A finding the model was sure of is shown plainly; one it was
+ * not is marked "Uncertain", and an uncertain risk rating adds a note saying to
+ * read the message itself (see `certainty.ts` for where the lines are). The
+ * confidences are under "Technical details" for the people who run the models.
+ */
+export function AnalysisSummary({
+  result,
+  certainty,
+}: {
+  result: AnalysisResult;
+  certainty: Certainty;
+}) {
+  const { riskUncertain, emotionUncertain } = certainty;
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <section
+          aria-label="Risk"
+          className="border-border bg-surface/40 space-y-2.5 rounded-lg border p-3"
+        >
+          <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Risk</p>
+          <RiskBadge level={result.risk_level} />
+          {riskUncertain ? <UncertainMark /> : null}
+        </section>
+
+        <section
+          aria-label="Emotion"
+          className="border-border bg-surface/40 space-y-2.5 rounded-lg border p-3"
+        >
+          <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+            Emotion
+          </p>
+          <EmotionChip emotion={result.primary_emotion} />
+          {emotionUncertain ? <UncertainMark /> : null}
+        </section>
+      </div>
+
+      {riskUncertain ? (
+        <div
+          role="note"
+          className="border-risk-medium/30 bg-risk-medium/5 flex gap-3 rounded-lg border px-4 py-3"
+        >
+          <TriangleAlert className="text-risk-medium mt-0.5 size-4 shrink-0" aria-hidden />
+          <div className="space-y-1">
+            <p className="text-sm font-medium">Uncertain — read carefully</p>
+            <p className="text-muted-foreground text-sm leading-relaxed">
+              The model was not sure of this rating. Read the message itself rather than rely on it.
+              {result.risk_level === 'High'
+                ? ' It is not counted as high risk in the figures.'
+                : ''}
+            </p>
+          </div>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+function UncertainMark() {
+  return (
+    <p className="text-risk-medium flex items-center gap-1 text-xs font-medium">
+      <CircleHelp className="size-3.5" aria-hidden />
+      Uncertain
+    </p>
   );
 }

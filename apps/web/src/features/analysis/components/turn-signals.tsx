@@ -1,6 +1,13 @@
 'use client';
 
-import { AlertTriangle, Loader2, MessageSquareText, RotateCcw, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  CircleHelp,
+  Loader2,
+  MessageSquareText,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import * as React from 'react';
 
 import { EmotionChip } from '@/components/shared/emotion-chip';
@@ -13,6 +20,8 @@ import { cn } from '@/lib/utils';
 import type { TurnSlotProps } from '@/types/domain';
 import type { RiskLevel } from '@/types/api';
 
+import { certainty } from '../certainty';
+import { useAnalysis } from '../context';
 import { useTurnState } from '../hooks/use-turn-state';
 import { needsAttention, turnRisk } from '../status';
 import { TagChips } from './tag-chip';
@@ -26,7 +35,9 @@ import { TagChips } from './tag-chip';
  * row with nothing to say renders nothing for either.
  *
  * Every state is words as well as colour. The coloured stripe down the row's
- * edge is the glance; the badge beside the turn number is the finding.
+ * edge is the glance; the badge beside the message number is the finding. A
+ * risk rating the model was unsure of says "Uncertain" beside it, so the row
+ * agrees with the figures, which do not count it (see `certainty.ts`).
  */
 
 /** The stripe down a row's edge. Written out in full so Tailwind can see each class. */
@@ -37,8 +48,11 @@ const RISK_STRIPE: Record<RiskLevel, string> = {
 };
 
 export function TurnMeta({ message }: TurnSlotProps) {
+  const { riskThreshold } = useAnalysis();
   const { analysis, busy, elapsed, failure } = useTurnState(message);
   const risk = turnRisk(analysis);
+  const uncertain =
+    analysis.kind === 'ready' && certainty(analysis.result, riskThreshold).riskUncertain;
 
   return (
     <>
@@ -55,6 +69,15 @@ export function TurnMeta({ message }: TurnSlotProps) {
       {analysis.kind === 'ready' ? (
         <>
           <RiskBadge level={analysis.result.risk_level} size="sm" />
+          {uncertain ? (
+            <span
+              className="text-risk-medium inline-flex items-center gap-1 text-[11px] font-medium"
+              title="The model was not sure of this rating. Read the message carefully."
+            >
+              <CircleHelp className="size-3" aria-hidden />
+              Uncertain
+            </span>
+          ) : null}
           <EmotionChip emotion={analysis.result.primary_emotion} size="sm" />
           {needsAttention(analysis) ? (
             <Badge
@@ -62,12 +85,12 @@ export function TurnMeta({ message }: TurnSlotProps) {
               className="px-1.5 py-0.5 text-[11px]"
               title={
                 analysis.drift.length > 0
-                  ? 'Analysed by an earlier model version'
-                  : 'The turn was edited after it was analysed'
+                  ? 'Analysed by an earlier version of the model'
+                  : 'The message was edited after it was analysed'
               }
             >
               <AlertTriangle className="size-3" aria-hidden />
-              {analysis.drift.length > 0 ? 'Stale' : 'Edited'}
+              {analysis.drift.length > 0 ? 'Earlier model' : 'Edited'}
             </Badge>
           ) : null}
         </>
@@ -128,7 +151,7 @@ export function TurnFooter({ message }: TurnSlotProps) {
         >
           {analysis.kind === 'unanalysed' ? <Sparkles aria-hidden /> : <RotateCcw aria-hidden />}
           {analysis.kind === 'unanalysed' ? 'Analyse' : 'Try again'}
-          <span className="sr-only"> turn {message.sequence_no}</span>
+          <span className="sr-only"> message {message.sequence_no}</span>
         </Button>
       ) : null}
 

@@ -148,8 +148,8 @@ export function SessionFormDialog({
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit conversation' : 'New conversation'}</DialogTitle>
           <DialogDescription>
-            A conversation holds the turns of one session with this subject. Its start and end are
-            the conversation&rsquo;s own clock — every metric is computed against them.
+            A conversation holds the messages of one session with this person. Its start and end are
+            the conversation&rsquo;s own clock — every figure is computed against them.
           </DialogDescription>
         </DialogHeader>
 

@@ -5,7 +5,7 @@ import type { Person } from '@/types/api';
 import { formatAgeBand } from '../schemas';
 
 /**
- * Everything recorded about a subject, on one card.
+ * Everything recorded about a person, on one card.
  *
  * A server component: it renders text and holds no state, so making it a client
  * component would ship JavaScript to display a definition list.
@@ -14,7 +14,7 @@ import { formatAgeBand } from '../schemas';
  * of labelled values — and a screen reader then reads "Age band, 25 to 34"
  * instead of two unrelated strings.
  */
-export function PersonFacts({ person }: { person: Person }) {
+export function PersonFacts({ person, timeZone }: { person: Person; timeZone: string }) {
   const attributes = Object.entries(person.attributes ?? {});
 
   return (
@@ -24,7 +24,7 @@ export function PersonFacts({ person }: { person: Person }) {
           <Fact label="Age band" value={formatAgeBand(person.age_band)} />
           <Fact label="Conversations" value={formatNumber(person.session_count)} />
           <Fact label="Messages" value={formatNumber(person.message_count)} />
-          <Fact label="Created" value={formatDateTime(person.created_at)} />
+          <Fact label="Created" value={formatDateTime(person.created_at, timeZone)} />
         </dl>
 
         {person.description ? (

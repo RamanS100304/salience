@@ -5,18 +5,14 @@ import { notFound } from 'next/navigation';
 
 import { DisclaimerBanner } from '@/components/shared/disclaimer-banner';
 import { PageHeader } from '@/components/shared/page-header';
+import { CrumbNames } from '@/components/layout/crumb-names';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { getDisclaimerText } from '@/features/analysis/queries';
-import { AnalyticsKpiGrid } from '@/features/analytics/components/analytics-kpis';
 import { SessionFigures } from '@/features/analytics/components/analytics-notices';
-import {
-  EmotionPanel,
-  RiskByTurnPanel,
-  RiskDistributionPanel,
-  TransitionsPanel,
-} from '@/features/analytics/components/analytics-panels';
+import { EmotionSummary, MessageRiskPanel } from '@/features/analytics/components/analytics-panels';
+import { FlaggedMessages } from '@/features/analytics/components/conversation-lists';
 import { getSessionAnalytics, readTimeZone } from '@/features/analytics/queries';
 import { eager } from '@/lib/api/eager';
 import { ApiError } from '@/lib/api/problem';
@@ -28,8 +24,9 @@ interface SessionAnalyticsPageProps {
 export const metadata: Metadata = { title: 'Conversation analytics' };
 
 /**
- * One conversation, whole: its figures, its risk turn by turn, and a summary
- * composed from them.
+ * One conversation, whole, as a clinician reads it (M6 review): a summary in
+ * plain words, when it happened and who spoke, its risk message by message, the
+ * high-risk messages with whether anyone has reviewed them, and the emotions.
  *
  * A separate route from the workspace on purpose. The workspace is the page
  * people spend their time on and is already 249 kB (START-HERE §0); its charts
@@ -61,6 +58,9 @@ export default async function SessionAnalyticsPage({ params }: SessionAnalyticsP
 
   return (
     <div className="space-y-8">
+      <CrumbNames
+        names={{ [session.person_id]: session.person_code, [session.id]: session.title }}
+      />
       <PageHeader
         title={session.title}
         eyebrow={
@@ -88,34 +88,28 @@ export default async function SessionAnalyticsPage({ params }: SessionAnalyticsP
         <h2 className="text-sm font-medium">Summary</h2>
         <p className="text-sm leading-relaxed">{analytics.summary}</p>
         <p className="text-muted-foreground text-xs">
-          Composed from the figures on this page by a fixed template. It describes what the models
-          output, not the person.
+          Written from the figures on this page by a fixed template. It describes what the model
+          rated, not the person.
         </p>
       </Card>
 
-      <SessionFigures
-        session={session}
-        wordsPerTurn={analytics.words_per_turn}
-        timeZone={timeZone}
-      />
-
-      <AnalyticsKpiGrid kpis={kpis} firstCard="risk" />
+      <SessionFigures session={session} kpis={kpis} timeZone={timeZone} />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <RiskByTurnPanel
+        <MessageRiskPanel
           className="lg:col-span-2"
           turns={analytics.turns}
           workspaceHref={workspaceHref}
         />
-        <RiskDistributionPanel
-          distribution={analytics.risk_distribution}
-          analysed={kpis.analysed}
-        />
+        <EmotionSummary distribution={analytics.emotion_distribution} />
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <EmotionPanel distribution={analytics.emotion_distribution} />
-        <TransitionsPanel transitions={analytics.transitions} />
-      </div>
+
+      <FlaggedMessages
+        items={analytics.flagged}
+        timeZone={timeZone}
+        showConversation={false}
+        emptyText="No message in this conversation was rated high risk."
+      />
 
       <DisclaimerBanner text={await pendingDisclaimer} />
     </div>

@@ -29,8 +29,8 @@ export { SPEAKER_LABELS } from '@/components/shared/speaker-badge';
  * failure that reaches all the way to a prediction, not a display preference.
  */
 export const SPEAKER_HINTS: Record<Speaker, string> = {
-  SUBJECT: 'The person being supported. Only these turns are analysed for distress.',
-  COUNSELOR: 'The practitioner. Recorded for context; never scored as the subject.',
+  SUBJECT: 'The person being supported. Only their messages are analysed.',
+  COUNSELOR: 'The practitioner. Recorded for context; never analysed.',
   SYSTEM: 'A note, a prompt, or an automated event in the transcript.',
 };
 
@@ -41,7 +41,7 @@ export const messageFormSchema = z.object({
     .min(1, 'Write something before sending.')
     .max(
       MAX_MESSAGE_LENGTH,
-      `Keep a turn under ${MAX_MESSAGE_LENGTH.toLocaleString()} characters.`,
+      `Keep a message under ${MAX_MESSAGE_LENGTH.toLocaleString()} characters.`,
     ),
   speaker: z.enum(['SUBJECT', 'COUNSELOR', 'SYSTEM']).default('SUBJECT'),
   sentAt: z

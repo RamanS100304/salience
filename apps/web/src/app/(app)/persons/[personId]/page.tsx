@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { PageHeader } from '@/components/shared/page-header';
+import { CrumbName } from '@/components/layout/crumb-names';
 import { SkeletonTable } from '@/components/shared/skeletons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ import {
 } from '@/features/sessions/schemas';
 import { eager } from '@/lib/api/eager';
 import { ApiError } from '@/lib/api/problem';
+import { readReaderTimeZone } from '@/lib/reader-time-zone';
 import { toSearchParams } from '@/lib/table/search-params';
 import { readTableState } from '@/lib/table/state';
 
@@ -44,7 +46,7 @@ export async function generateMetadata({ params }: PersonPageProps): Promise<Met
     const person = await getPerson(personId);
     return { title: person.code };
   } catch {
-    return { title: 'Subject' };
+    return { title: 'Person' };
   }
 }
 
@@ -83,13 +85,14 @@ export default async function PersonPage({ params, searchParams }: PersonPagePro
 
   return (
     <div className="space-y-8">
+      <CrumbName id={person.id} label={person.code} />
       <PageHeader
         title={person.code}
         description={
           person.description ??
-          'No description recorded. Add cohort or study context so this subject is recognisable later.'
+          'No description recorded. Add some context so this person is recognisable later.'
         }
-        eyebrow={<Badge variant="outline">Subject</Badge>}
+        eyebrow={<Badge variant="outline">Person</Badge>}
         actions={
           <>
             {/* Every role may read a subject's figures (M6); only the writes are gated. */}
@@ -109,7 +112,7 @@ export default async function PersonPage({ params, searchParams }: PersonPagePro
         }
       />
 
-      <PersonFacts person={person} />
+      <PersonFacts person={person} timeZone={await readReaderTimeZone(user)} />
 
       <section className="space-y-4" aria-label="Conversations">
         <h2 className="text-sm font-medium">Conversations</h2>

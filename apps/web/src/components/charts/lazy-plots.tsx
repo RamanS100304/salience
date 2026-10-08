@@ -26,27 +26,22 @@ function placeholder(height: number) {
   return PlotPlaceholder;
 }
 
-export const LazyRiskTrendPlot = dynamic(
-  () => import('./risk-trend-plot').then((m) => m.RiskTrendPlot),
-  { ssr: false, loading: placeholder(PLOT_HEIGHT.line) },
-);
-
-export const LazyConfidencePlot = dynamic(
-  () => import('./confidence-plot').then((m) => m.ConfidencePlot),
-  { ssr: false, loading: placeholder(PLOT_HEIGHT.line) },
-);
-
-export const LazyEmotionDonutPlot = dynamic(
-  () => import('./emotion-donut-plot').then((m) => m.EmotionDonutPlot),
-  { ssr: false, loading: placeholder(PLOT_HEIGHT.donut) },
-);
-
-export const LazyRiskByTurnPlot = dynamic(
-  () => import('./risk-by-turn-plot').then((m) => m.RiskByTurnPlot),
-  { ssr: false, loading: placeholder(PLOT_HEIGHT.line) },
-);
-
 export const LazyRiskColumnsPlot = dynamic(
   () => import('./risk-columns-plot').then((m) => m.RiskColumnsPlot),
+  { ssr: false, loading: placeholder(PLOT_HEIGHT.line) },
+);
+
+export const LazyHighRiskSharePlot = dynamic(
+  () => import('./high-risk-share-plot').then((m) => m.HighRiskSharePlot),
+  { ssr: false, loading: placeholder(PLOT_HEIGHT.line) },
+);
+
+export const LazyEmotionColumnsPlot = dynamic(
+  () => import('./emotion-columns-plot').then((m) => m.EmotionColumnsPlot),
+  { ssr: false, loading: placeholder(PLOT_HEIGHT.line) },
+);
+
+export const LazyRiskByMessagePlot = dynamic(
+  () => import('./risk-by-message-plot').then((m) => m.RiskByMessagePlot),
   { ssr: false, loading: placeholder(PLOT_HEIGHT.line) },
 );

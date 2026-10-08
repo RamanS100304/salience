@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Loader2, Sparkles, Square, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, CircleHelp, Loader2, Sparkles, Square, TriangleAlert } from 'lucide-react';
 import * as React from 'react';
 
 import { DisclaimerBanner } from '@/components/shared/disclaimer-banner';
@@ -21,9 +21,9 @@ import type { TurnSummary } from '../status';
  * Conversation-level analysis: how much is done, and the button to do the rest.
  *
  * The full decision-support notice is here, at the top of every analysis surface
- * (§11); the inspector carries it again beneath each turn's result, because the
- * toolbar scrolls out of view long before a reviewer reaches the end of a long
- * transcript.
+ * (§11). From `lg` the page does not scroll (M6 review), so it stays in view
+ * beside the inspector; on a phone the inspector is a sheet over it, and the
+ * sheet carries a copy.
  *
  * ## The run display
  *
@@ -58,7 +58,7 @@ export function AnalysisToolbar({
             <Button onClick={start} size="sm">
               <Sparkles aria-hidden />
               {summary.awaiting > 0 && allLoaded
-                ? `Analyse ${formatNumber(summary.awaiting)} ${summary.awaiting === 1 ? 'turn' : 'turns'}`
+                ? `Analyse ${formatNumber(summary.awaiting)} ${summary.awaiting === 1 ? 'message' : 'messages'}`
                 : 'Analyse conversation'}
             </Button>
           ) : null}
@@ -85,12 +85,13 @@ export function AnalysisToolbar({
         {!canAnalyse ? (
           <p className="text-muted-foreground text-sm">
             Analyses are run by researchers. You can read every result, and add notes and tags to
-            any turn{sessionStatus === 'CLOSED' ? ', including in this closed conversation' : ''}.
+            any message{sessionStatus === 'CLOSED' ? ', including in this closed conversation' : ''}
+            .
           </p>
         ) : null}
       </div>
 
-      <DisclaimerBanner text={disclaimer} />
+      <DisclaimerBanner text={disclaimer} className="lg:py-2" />
     </section>
   );
 }
@@ -99,7 +100,7 @@ function Counts({ summary, allLoaded }: { summary: TurnSummary; allLoaded: boole
   if (summary.analysable === 0) {
     return (
       <p className="text-muted-foreground text-sm">
-        No subject turns to analyse{allLoaded ? ' yet' : ' in the turns loaded so far'}.
+        No messages from the person to analyse{allLoaded ? ' yet' : ' in those loaded so far'}.
       </p>
     );
   }
@@ -111,13 +112,16 @@ function Counts({ summary, allLoaded }: { summary: TurnSummary; allLoaded: boole
           {formatNumber(summary.analysed)} of {formatNumber(summary.analysable)}
         </span>{' '}
         <span className="text-muted-foreground">
-          subject {summary.analysable === 1 ? 'turn' : 'turns'} analysed
+          {summary.analysable === 1 ? 'message' : 'messages'} from the person analysed
           {allLoaded ? '' : ' (loaded so far)'}
         </span>
       </p>
 
       {summary.analysed > 0 ? (
-        <ul aria-label="Risk of the analysed turns" className="flex flex-wrap items-center gap-1.5">
+        <ul
+          aria-label="Risk of the analysed messages"
+          className="flex flex-wrap items-center gap-1.5"
+        >
           {RISK_ORDER.map((level) =>
             summary.risk[level] > 0 ? (
               <li key={level} className="inline-flex items-center gap-1">
@@ -128,13 +132,22 @@ function Counts({ summary, allLoaded }: { summary: TurnSummary; allLoaded: boole
               </li>
             ) : null,
           )}
+          {summary.uncertainHigh > 0 ? (
+            <li
+              className="text-risk-medium inline-flex items-center gap-1 text-xs"
+              title="Rated high, but the model was not sure, so not counted as high risk"
+            >
+              <CircleHelp className="size-3.5" aria-hidden />
+              {formatNumber(summary.uncertainHigh)} uncertain
+            </li>
+          ) : null}
         </ul>
       ) : null}
 
       {summary.needAttention > 0 ? (
         <span className="text-risk-medium inline-flex items-center gap-1 text-xs">
           <TriangleAlert className="size-3.5" aria-hidden />
-          {formatNumber(summary.needAttention)} stale or edited
+          {formatNumber(summary.needAttention)} need another look
         </span>
       ) : null}
     </div>
@@ -165,7 +178,7 @@ function RunProgress({
         <span className="text-foreground inline-flex items-center gap-1.5 font-medium">
           <Loader2 className="size-3 animate-spin" aria-hidden />
           {progress && fraction !== null
-            ? `${formatNumber(progress.up_to_date)} of ${formatNumber(progress.subject_messages)} turns up to date`
+            ? `${formatNumber(progress.up_to_date)} of ${formatNumber(progress.subject_messages)} messages up to date`
             : 'Starting…'}
         </span>
         {progress ? <span>{formatNumber(progress.awaiting)} to go</span> : null}
@@ -181,8 +194,8 @@ function RunProgress({
 
 const RESULT_COPY: Record<BatchRunSummary['reason'], string> = {
   done: 'Finished.',
-  stalled: 'Stopped: no further turn could be completed.',
-  contended: 'Nothing to run: the remaining turns are already being analysed.',
+  stalled: 'Stopped: no further message could be completed.',
+  contended: 'Nothing to run: the remaining messages are already being analysed.',
   aborted: 'Stopped.',
   error: 'Could not continue.',
   limit: 'Stopped at its safety limit.',
@@ -204,9 +217,10 @@ function RunResult({ summary, onDismiss }: { summary: BatchRunSummary; onDismiss
         <p>
           <span className="font-medium">{RESULT_COPY[summary.reason]}</span>{' '}
           <span className="text-muted-foreground">
-            {formatNumber(summary.completed)} {summary.completed === 1 ? 'turn' : 'turns'} analysed
+            {formatNumber(summary.completed)} {summary.completed === 1 ? 'message' : 'messages'}{' '}
+            analysed
             {summary.failed.length > 0
-              ? `, ${formatNumber(summary.failed.length)} failed (turn${summary.failed.length === 1 ? '' : 's'} ${summary.failed
+              ? `, ${formatNumber(summary.failed.length)} failed (message${summary.failed.length === 1 ? '' : 's'} ${summary.failed
                   .slice(0, 8)
                   .map((outcome) => outcome.sequence_no)
                   .join(', ')}${summary.failed.length > 8 ? '…' : ''})`
@@ -219,7 +233,7 @@ function RunResult({ summary, onDismiss }: { summary: BatchRunSummary; onDismiss
             {summary.reason === 'aborted'
               ? 'A batch already under way may have finished; the counts above are read back from the server. '
               : ''}
-            Running it again continues where this stopped; finished turns are skipped.
+            Running it again continues where this stopped; finished messages are skipped.
           </p>
         ) : null}
       </div>

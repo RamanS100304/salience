@@ -1,141 +1,199 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildMatrix } from '@/components/charts/matrix-layout';
 import type { EmotionCount, RiskLevel, RiskTransition, TrendPoint } from '@/types/api';
 
 import {
   describeActivity,
-  describeConfidence,
+  describeEmotionTrend,
   describeEmotions,
-  describeMatrix,
-  describeRiskByTurn,
-  describeRiskTrend,
-  formatConfidenceSpread,
+  describeHighRiskShare,
+  describeMessageRisk,
+  describeRiskColumns,
+  directionSentence,
+  escalations,
   formatSeconds,
   rankEmotions,
-  scoreWords,
 } from './describe';
 
-function point(bucket: string, risk: number | null, average: number | null): TrendPoint {
+function point(
+  bucket: string,
+  analysed: number,
+  highRisk: number,
+  risk: Partial<Record<RiskLevel, number>> = {},
+  emotions: Partial<Record<EmotionCount['emotion'], number>> = {},
+): TrendPoint {
   return {
     bucket,
-    turns: risk === null ? 0 : 2,
-    analysed: risk === null ? 0 : 2,
-    high_risk: 0,
-    risk_mean: risk,
-    risk_moving_average: average,
-    risk: [],
-    confidence: { mean: risk === null ? null : 0.8, sd: null },
+    turns: analysed,
+    analysed,
+    high_risk: highRisk,
+    risk_mean: null,
+    risk_moving_average: null,
+    risk: (['High', 'Medium', 'Low'] as const).map((level) => ({
+      level,
+      count: risk[level] ?? 0,
+      share: 0,
+    })),
+    confidence: { mean: null, sd: null },
     confidence_moving_average: null,
-    emotions: [],
+    emotions: Object.entries(emotions).map(([emotion, count]) => ({
+      emotion: emotion as EmotionCount['emotion'],
+      count: count ?? 0,
+      share: 0,
+    })),
   };
 }
 
-const emotion = (name: EmotionCount['emotion'], count: number, share: number): EmotionCount => ({
+const emotion = (name: EmotionCount['emotion'], count: number): EmotionCount => ({
   emotion: name,
   count,
-  share,
+  share: 0,
 });
 
-describe('scoreWords', () => {
-  it('names a whole level only when the mean is at it', () => {
-    expect(scoreWords(1)).toBe('Low');
-    expect(scoreWords(2.04)).toBe('Medium');
-    expect(scoreWords(3)).toBe('High');
+function transitions(counts: Partial<Record<`${RiskLevel}>${RiskLevel}`, number>>) {
+  const levels: RiskLevel[] = ['High', 'Medium', 'Low'];
+  return levels.flatMap((from) =>
+    levels.map((to): RiskTransition => ({
+      from_level: from,
+      to_level: to,
+      count: counts[`${from}>${to}`] ?? 0,
+    })),
+  );
+}
+
+describe('escalations', () => {
+  it('counts steps into High from a lower level, and nothing else', () => {
+    expect(
+      escalations(
+        transitions({ 'Low>High': 2, 'Medium>High': 1, 'High>High': 5, 'Low>Medium': 3 }),
+      ),
+    ).toBe(3);
+    expect(escalations(transitions({}))).toBe(0);
   });
-  it('never rounds a mean into a level (ADR-056)', () => {
-    expect(scoreWords(2.4)).toBe('between Medium and High');
-    expect(scoreWords(1.6)).toBe('between Low and Medium');
-    expect(scoreWords(2.94)).toBe('between Medium and High');
+});
+
+describe('the direction sentence', () => {
+  it('says what was compared, and says so when nothing could be', () => {
+    expect(directionSentence('rising')).toMatch(/higher level than the one before/);
+    expect(directionSentence('falling')).toMatch(/lower level/);
+    expect(directionSentence('steady')).toMatch(/same level/);
+    expect(directionSentence(null)).toBe('Not enough analysed conversations to compare yet.');
   });
 });
 
 describe('descriptions', () => {
-  it('describes a risk trend: coverage, its peak and where the average went', () => {
-    const text = describeRiskTrend(
-      [point('2026-10-01', 1.5, 1.5), point('2026-10-02', null, 1.5), point('2026-10-03', 2.5, 2)],
-      'day',
+  it('describes the levels per period by how many were high', () => {
+    expect(
+      describeRiskColumns(
+        [point('2026-10-01', 3, 1, { High: 1, Low: 2 }), point('2026-10-02', 2, 0, { Low: 2 })],
+        'day',
+      ),
+    ).toBe(
+      'Messages rated high, medium and low risk in each day, stacked with high on top. ' +
+        '1 of the 5 analysed was rated high.',
     );
-    expect(text).toBe(
-      'Mean risk per day, on a scale of Low 1 · Medium 2 · High 3. 2 of 3 days have analysed ' +
-        'turns. The highest is 2.50 (between Medium and High), 3 Oct 2026. The 7-point moving ' +
-        'average went from 1.50 to 2.00.',
+    expect(describeRiskColumns([point('2026-10-01', 0, 0)], 'day')).toBe(
+      'No messages were analysed in this range.',
     );
   });
 
-  it('says so when there is nothing to describe', () => {
-    expect(describeRiskTrend([point('2026-10-01', null, null)], 'week')).toBe(
-      'Mean risk per week: no analysed turns in this range.',
+  it('says how many High ratings were uncertain, so it agrees with the high-risk figure', () => {
+    expect(describeRiskColumns([point('2026-10-01', 4, 1, { High: 3, Low: 1 })], 'day')).toMatch(
+      /3 of the 4 analysed were rated high; 1 of those counts as high risk, and 2 were uncertain\.$/,
     );
-    expect(describeConfidence([], 'month')).toMatch(/no analysed turns/);
-    expect(describeEmotions([emotion('Joy', 0, 0)])).toMatch(/no analysed turns/);
-    expect(describeActivity([{ day: '2026-10-01', turns: 0 }])).toBe('No turns on this day.');
-    expect(
-      describeActivity([
-        { day: '2026-10-01', turns: 0 },
-        { day: '2026-10-02', turns: 0 },
-      ]),
-    ).toBe('No turns in these 2 days.');
-    expect(describeRiskByTurn([])).toMatch(/no turn/);
+  });
+
+  it('reads a week as a phrase, not a title', () => {
+    expect(describeHighRiskShare([point('2026-09-14', 4, 3)], 'week')).toMatch(
+      /It was highest in the week starting /,
+    );
+  });
+
+  it('names the period with the greatest share of high-risk messages', () => {
+    const trend = [point('2026-10-01', 4, 1), point('2026-10-02', 0, 0), point('2026-10-03', 2, 1)];
+    expect(describeHighRiskShare(trend, 'day')).toBe(
+      'The share of analysed messages rated high risk in each day; 2 of 3 days had analysed ' +
+        'messages. It was highest on 3 Oct 2026: 1 of 2 (50%).',
+    );
+  });
+
+  it('says when no message was high risk, and when nothing was analysed', () => {
+    expect(describeHighRiskShare([point('2026-10-01', 3, 0)], 'week')).toMatch(
+      /No message was rated high risk\.$/,
+    );
+    expect(describeHighRiskShare([point('2026-10-01', 0, 0)], 'week')).toBe(
+      'Share of high-risk messages per week: nothing analysed.',
+    );
   });
 
   it('ranks emotions by count, ties in the palette order, and drops zeros', () => {
     const ranked = rankEmotions([
-      emotion('Hope', 2, 0.4),
-      emotion('Despair', 2, 0.4),
-      emotion('Joy', 0, 0),
-      emotion('Fear', 1, 0.2),
+      emotion('Joy', 2),
+      emotion('Despair', 2),
+      emotion('Anger', 0),
+      emotion('Fear', 3),
     ]);
-    expect(ranked.map((e) => e.emotion)).toEqual(['Despair', 'Hope', 'Fear']);
-    expect(describeEmotions(ranked)).toBe(
-      'Primary emotion of 5 analysed turns: Despair 2 (40%), Hope 2 (40%), Fear 1 (20%).',
+    expect(ranked.map((e) => e.emotion)).toEqual(['Fear', 'Despair', 'Joy']);
+    expect(describeEmotions([emotion('Fear', 3), emotion('Joy', 1)])).toBe(
+      'The main emotion of 4 analysed messages: Fear 3, Joy 1.',
     );
   });
 
-  it('names the busiest day', () => {
+  it('names the three most common emotions over time', () => {
+    const trend = [
+      point('2026-10-01', 4, 0, {}, { Despair: 2, Joy: 1, Fear: 1 }),
+      point('2026-10-08', 3, 0, {}, { Despair: 1, Joy: 1, Hope: 1 }),
+    ];
+    expect(describeEmotionTrend(trend, 'week')).toBe(
+      'The main emotion of each analysed message, stacked per week. ' +
+        'Most common: Despair (3), Joy (2), Fear (1).',
+    );
+  });
+
+  it('names the busiest day, in messages', () => {
     expect(
       describeActivity([
         { day: '2026-10-01', turns: 1 },
         { day: '2026-10-02', turns: 0 },
         { day: '2026-10-03', turns: 4 },
       ]),
-    ).toBe('5 turns on 2 days of 3. The busiest day was 3 Oct 2026, with 4 turns.');
-  });
-});
-
-describe('describeMatrix', () => {
-  const levels: RiskLevel[] = ['High', 'Medium', 'Low'];
-  const cells = (counts: Record<string, number>): RiskTransition[] =>
-    levels.flatMap((from) =>
-      levels.map((to) => ({ from_level: from, to_level: to, count: counts[`${from}>${to}`] ?? 0 })),
-    );
-
-  it('says how many rose into High, and from where', () => {
+    ).toBe('5 messages on 2 days of 3. The busiest day was 3 Oct 2026, with 4 messages.');
+    expect(describeActivity([{ day: '2026-10-01', turns: 0 }])).toBe('No messages on this day.');
     expect(
-      describeMatrix(
-        buildMatrix(cells({ 'Low>High': 2, 'Medium>High': 1, 'High>High': 3, 'High>Low': 1 })),
-      ),
-    ).toBe(
-      '7 steps between consecutive analysed turns: 3 up, 1 down, 3 level. ' +
-        '3 steps rose into High (1 from Medium and 2 from Low).',
-    );
+      describeActivity([
+        { day: '2026-10-01', turns: 0 },
+        { day: '2026-10-02', turns: 0 },
+      ]),
+    ).toBe('No messages in these 2 days.');
   });
 
-  it('says when there is nothing to say', () => {
-    expect(describeMatrix(buildMatrix(cells({})))).toMatch(/^No transitions/);
-    expect(describeMatrix(buildMatrix(cells({ 'High>High': 1 })))).toMatch(/None rose into High/);
+  it('reads a conversation message by message', () => {
+    expect(describeMessageRisk([])).toBe('None of the person’s messages has been analysed yet.');
   });
 });
 
 describe('formatting', () => {
-  it('shows a spread only when there is one', () => {
-    expect(formatConfidenceSpread({ mean: 0.8, sd: 0.12 })).toBe('± 12%');
-    expect(formatConfidenceSpread({ mean: 0.8, sd: null })).toBeNull();
-  });
   it('formats a length', () => {
     expect(formatSeconds(45)).toBe('45 s');
-    expect(formatSeconds(1800)).toBe('30 min');
+    expect(formatSeconds(20 * 60)).toBe('20 min');
     expect(formatSeconds(3 * 3600 + 20 * 60)).toBe('3 h 20 min');
-    expect(formatSeconds(5 * 86400)).toBe('5 days');
+    expect(formatSeconds(3 * 86400)).toBe('3 days');
+  });
+});
+
+describe('plain words for a clinician (M6 review)', () => {
+  it('never uses the research vocabulary', () => {
+    const trend = [point('2026-10-01', 4, 1, { High: 1, Low: 3 }, { Despair: 4 })];
+    const texts = [
+      describeRiskColumns(trend, 'day'),
+      describeHighRiskShare(trend, 'day'),
+      describeEmotionTrend(trend, 'day'),
+      describeEmotions([emotion('Despair', 4)]),
+      describeActivity([{ day: '2026-10-01', turns: 4 }]),
+      directionSentence('rising'),
+    ].join(' ');
+    for (const jargon of ['turn', 'subject', 'confidence', 'mean', 'scale', 'SD', '±']) {
+      expect(texts).not.toContain(jargon);
+    }
   });
 });

@@ -45,8 +45,8 @@ export function SessionLifecycleButton({
       notify.success(
         isClosed ? 'Conversation reopened' : 'Conversation closed',
         isClosed
-          ? 'It accepts new turns again.'
-          : 'It refuses new turns, so its metrics are final and safe to report on.',
+          ? 'It accepts new messages again.'
+          : 'It refuses new messages, so its figures are final and safe to report on.',
       );
     } finally {
       setPending(false);

@@ -103,7 +103,7 @@ export function ImportDialog({ open, onOpenChange, sessionId }: ImportDialogProp
     if (succeeded) {
       notify.success(
         'Transcript imported',
-        `${formatNumber(parsed.messages.length)} turns added to the conversation.`,
+        `${formatNumber(parsed.messages.length)} messages added to the conversation.`,
       );
       onOpenChange(false);
     }
@@ -193,7 +193,7 @@ export function ImportDialog({ open, onOpenChange, sessionId }: ImportDialogProp
             />
             <p className="text-muted-foreground text-xs">
               CSV needs a <code>content</code> column; <code>speaker</code> and <code>sent_at</code>{' '}
-              are optional. JSON takes an array of turns. Plain text takes one turn per line,
+              are optional. JSON takes an array of messages. Plain text takes one message per line,
               optionally prefixed with a speaker.
             </p>
           </div>
@@ -245,7 +245,7 @@ export function ImportDialog({ open, onOpenChange, sessionId }: ImportDialogProp
           >
             {running ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />}
             {parsed && parsed.messages.length > 0
-              ? `Import ${formatNumber(parsed.messages.length)} turns`
+              ? `Import ${formatNumber(parsed.messages.length)} messages`
               : 'Import'}
           </Button>
         </DialogFooter>
@@ -300,8 +300,8 @@ function ParsePreview({
             ))}
           </ul>
           <p className="text-muted-foreground/70 mt-1.5 text-[11px]">
-            Only Subject turns are analysed for distress. If a mapping is wrong, correct the file
-            before importing.
+            Only the person’s messages are analysed. If a mapping is wrong, correct the file before
+            importing.
           </p>
         </div>
       ) : null}
@@ -387,8 +387,8 @@ function ImportProgressBar({
         />
       </div>
       <p className="text-muted-foreground text-xs" aria-live="polite">
-        Request {chunk} of {chunks} — {formatNumber(created)} of {formatNumber(total)} turns
-        written. Requests are sent one at a time so the turns keep their order.
+        Request {chunk} of {chunks} — {formatNumber(created)} of {formatNumber(total)} messages
+        written. Requests are sent one at a time so the messages keep their order.
       </p>
     </div>
   );

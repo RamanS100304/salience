@@ -190,6 +190,24 @@ describe('summariseTurns', () => {
     expect(summary.risk.High).toBe(1);
   });
 
+  it('counts a High rating below the reader’s threshold as uncertain, not as high', () => {
+    const unsure = prediction({
+      result: analysisResult({ risk_level: 'High', risk_confidence: 0.6 }),
+    });
+    const sure = prediction({
+      result: analysisResult({ risk_level: 'High', risk_confidence: 0.9 }),
+    });
+    const summary = summariseTurns(
+      [message({ id: 'a', analysis: unsure }), message({ id: 'b', analysis: sure })],
+      activeModels(),
+      NOW,
+      0.7,
+    );
+    expect(summary.risk.High).toBe(1);
+    expect(summary.uncertainHigh).toBe(1);
+    expect(summary.analysed).toBe(2);
+  });
+
   it('is all zeros for no turns', () => {
     expect(summariseTurns([], undefined, NOW)).toMatchObject({ analysable: 0, awaiting: 0 });
   });

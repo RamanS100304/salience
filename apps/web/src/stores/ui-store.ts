@@ -22,12 +22,20 @@ export interface UiState {
   sidebarCollapsed: boolean;
   mobileNavOpen: boolean;
   commandPaletteOpen: boolean;
+  /**
+   * Whether "Technical details" is open in the message inspector. Kept here
+   * rather than in the inspector, whose body is remounted for every message:
+   * someone reading the confidences while stepping through a conversation with
+   * J and K should not have to reopen the section on each one.
+   */
+  technicalDetailsOpen: boolean;
 
   toggleSidebar: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setMobileNavOpen: (open: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   toggleCommandPalette: () => void;
+  setTechnicalDetailsOpen: (open: boolean) => void;
 }
 
 export interface UiStoreInit {
@@ -42,6 +50,7 @@ export function createUiStore(init: UiStoreInit) {
     sidebarCollapsed: init.sidebarCollapsed,
     mobileNavOpen: false,
     commandPaletteOpen: false,
+    technicalDetailsOpen: false,
 
     setSidebarCollapsed: (collapsed) => {
       // Written back immediately so a reload renders the same layout on the
@@ -60,5 +69,7 @@ export function createUiStore(init: UiStoreInit) {
     setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
 
     toggleCommandPalette: () => set({ commandPaletteOpen: !get().commandPaletteOpen }),
+
+    setTechnicalDetailsOpen: (open) => set({ technicalDetailsOpen: open }),
   }));
 }

@@ -118,17 +118,17 @@ export function useAnalyseConversation(sessionId: string): ConversationRunContro
 }
 
 function announce(summary: BatchRunSummary): void {
-  const count = (n: number) => `${n} ${n === 1 ? 'turn' : 'turns'}`;
+  const count = (n: number) => `${n} ${n === 1 ? 'message' : 'messages'}`;
 
   switch (summary.reason) {
     case 'done':
       if (summary.failed.length > 0) {
         notify.error(
           `Analysed ${count(summary.completed)}; ${summary.failed.length} failed`,
-          'The failed turns are marked in the timeline. Run the conversation again to retry them.',
+          'The failed messages are marked in the transcript. Run the conversation again to retry them.',
         );
       } else if (summary.completed === 0) {
-        notify.info('Already up to date', 'Every turn has been analysed by the current models.');
+        notify.info('Already up to date', 'Every message has been analysed by the current models.');
       } else {
         notify.success(`Analysed ${count(summary.completed)}`);
       }
@@ -136,13 +136,13 @@ function announce(summary: BatchRunSummary): void {
     case 'stalled':
       notify.error(
         'The analysis stopped',
-        `${count(summary.failed.length)} failed and no further turn could be completed. Try again once the model is available.`,
+        `${count(summary.failed.length)} failed and no further message could be completed. Try again once the model is available.`,
       );
       return;
     case 'contended':
       notify.info(
         'Another analysis is running',
-        'Every remaining turn is already being analysed. They will appear as they finish.',
+        'Every remaining message is already being analysed. They will appear as they finish.',
       );
       return;
     case 'aborted':

@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useReaderTimeZone } from '@/components/layout/reader-time-zone';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { TranscriptMessage } from '@/types/api';
@@ -58,6 +59,7 @@ interface MessageBubbleProps {
 const INTERACTIVE = 'button, a, input, textarea, select, [role="menuitem"], [data-no-select]';
 
 export function MessageBubble({ message, sessionId, canWrite, slots }: MessageBubbleProps) {
+  const timeZone = useReaderTimeZone();
   const [editing, setEditing] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
   const remove = useDeleteMessage(sessionId);
@@ -108,7 +110,7 @@ export function MessageBubble({ message, sessionId, canWrite, slots }: MessageBu
             <button
               type="button"
               aria-pressed={selected}
-              aria-label={`Inspect turn ${message.sequence_no}`}
+              aria-label={`Inspect message ${message.sequence_no}`}
               onClick={() => selection.select(message.sequence_no)}
               className={cn(
                 'focus-visible:ring-ring/50 rounded px-1 font-mono text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2',
@@ -128,9 +130,9 @@ export function MessageBubble({ message, sessionId, canWrite, slots }: MessageBu
           <time
             dateTime={message.sent_at}
             className="text-muted-foreground text-xs"
-            title={formatDateTime(message.sent_at)}
+            title={formatDateTime(message.sent_at, timeZone)}
           >
-            {formatDateTime(message.sent_at)}
+            {formatDateTime(message.sent_at, timeZone)}
           </time>
 
           {pending ? (
@@ -156,7 +158,7 @@ export function MessageBubble({ message, sessionId, canWrite, slots }: MessageBu
                 variant="ghost"
                 size="icon"
                 className="size-8"
-                aria-label={`Actions for turn ${message.sequence_no}`}
+                aria-label={`Actions for message ${message.sequence_no}`}
               >
                 <MoreHorizontal aria-hidden />
               </Button>
@@ -190,7 +192,7 @@ export function MessageBubble({ message, sessionId, canWrite, slots }: MessageBu
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`Delete turn ${message.sequence_no}?`}
+        title={`Delete message ${message.sequence_no}?`}
         description={
           <>
             The turn is archived rather than destroyed, and its position is never reissued — turn{' '}
