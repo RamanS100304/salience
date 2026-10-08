@@ -40,7 +40,13 @@ export function ActivityHeatmap({ days, label }: { days: readonly ActivityDay[];
   const layout = useMemo(() => layoutHeatmap(days), [days]);
   const legend = intensityLegend(layout.max);
   const frame = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState<{ cell: HeatmapCell; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<{
+    cell: HeatmapCell;
+    x: number;
+    y: number;
+    bottom: number;
+    width: number;
+  } | null>(null);
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-day]');
@@ -57,87 +63,84 @@ export function ActivityHeatmap({ days, label }: { days: readonly ActivityDay[];
       return;
     }
     const rect = target.getBoundingClientRect();
-    setHover({ cell, x: rect.left - box.left + rect.width / 2, y: rect.top - box.top });
+    setHover({
+      cell,
+      x: rect.left - box.left + rect.width / 2,
+      y: rect.top - box.top,
+      bottom: rect.bottom - box.top,
+      width: box.width,
+    });
   };
 
   return (
     <div className="space-y-3">
-      <div
-        ref={frame}
-        className="relative overflow-x-auto pb-1"
-        onPointerMove={onPointerMove}
-        onPointerLeave={() => setHover(null)}
-      >
-        <div role="img" aria-label={label} className="inline-flex min-w-full gap-2">
-          <div
-            aria-hidden
-            className="text-muted-foreground grid grid-rows-[1rem_repeat(7,0.875rem)] gap-0.5 pt-px text-[10px] leading-[0.875rem]"
-          >
-            <span />
-            {WEEKDAY_LABELS.map((weekday, index) => (
-              <span key={weekday} className={cn(index % 2 === 1 && 'invisible')}>
-                {weekday}
-              </span>
-            ))}
-          </div>
-          <div aria-hidden className="relative">
-            <div className="text-muted-foreground relative h-4 text-[10px]">
-              {layout.months.map((month) => (
-                <span
-                  key={`${month.column}-${month.label}`}
-                  className="absolute top-0"
-                  style={{ left: `calc(${month.column} * 1rem)` }}
-                >
-                  {month.label}
+      {/* The readout is a sibling of the scrolling frame, not inside it: a box
+          with overflow-x: auto clips on both axes, and inside it the readout
+          for the top rows was cut off above the grid (found on Raman's machine
+          in the M6 review). */}
+      <div className="relative">
+        <div
+          ref={frame}
+          className="overflow-x-auto pb-1"
+          onPointerMove={onPointerMove}
+          onPointerLeave={() => setHover(null)}
+        >
+          <div role="img" aria-label={label} className="inline-flex min-w-full gap-2">
+            <div
+              aria-hidden
+              className="text-muted-foreground grid grid-rows-[1rem_repeat(7,0.875rem)] gap-0.5 pt-px text-[10px] leading-[0.875rem]"
+            >
+              <span />
+              {WEEKDAY_LABELS.map((weekday, index) => (
+                <span key={weekday} className={cn(index % 2 === 1 && 'invisible')}>
+                  {weekday}
                 </span>
               ))}
             </div>
-            <div className="flex gap-0.5">
-              {layout.weeks.map((week, weekIndex) => (
-                <div
-                  key={week.find(Boolean)?.day ?? weekIndex}
-                  className="grid grid-rows-7 gap-0.5"
-                >
-                  {week.map((cell, weekday) =>
-                    cell ? (
-                      <span
-                        key={cell.day}
-                        data-day={cell.day}
-                        data-week={weekIndex}
-                        data-weekday={weekday}
-                        className={cn(
-                          'size-3.5 rounded-[3px] transition-[outline] duration-150',
-                          INTENSITY_CLASSES[cell.level],
-                          cell.level === 0 && 'ring-border ring-1 ring-inset',
-                          hover?.cell.day === cell.day && 'outline-foreground outline outline-1',
-                        )}
-                      />
-                    ) : (
-                      <span key={`pad-${weekday}`} className="size-3.5" />
-                    ),
-                  )}
-                </div>
-              ))}
+            <div aria-hidden className="relative">
+              <div className="text-muted-foreground relative h-4 text-[10px]">
+                {layout.months.map((month) => (
+                  <span
+                    key={`${month.column}-${month.label}`}
+                    className="absolute top-0"
+                    style={{ left: `calc(${month.column} * 1rem)` }}
+                  >
+                    {month.label}
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-0.5">
+                {layout.weeks.map((week, weekIndex) => (
+                  <div
+                    key={week.find(Boolean)?.day ?? weekIndex}
+                    className="grid grid-rows-7 gap-0.5"
+                  >
+                    {week.map((cell, weekday) =>
+                      cell ? (
+                        <span
+                          key={cell.day}
+                          data-day={cell.day}
+                          data-week={weekIndex}
+                          data-weekday={weekday}
+                          className={cn(
+                            'size-3.5 rounded-[3px] transition-[outline] duration-150',
+                            INTENSITY_CLASSES[cell.level],
+                            cell.level === 0 && 'ring-border ring-1 ring-inset',
+                            hover?.cell.day === cell.day && 'outline-foreground outline outline-1',
+                          )}
+                        />
+                      ) : (
+                        <span key={`pad-${weekday}`} className="size-3.5" />
+                      ),
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
 
-        {hover ? (
-          <div
-            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full"
-            style={{ left: hover.x, top: hover.y - 6 }}
-          >
-            <ChartTooltip
-              title={dayLabel(hover.cell.day)}
-              rows={[
-                {
-                  label: hover.cell.turns === 1 ? 'message' : 'messages',
-                  value: formatNumber(hover.cell.turns),
-                },
-              ]}
-            />
-          </div>
-        ) : null}
+        {hover ? <Readout hover={hover} /> : null}
       </div>
 
       {legend.length ? (
@@ -164,6 +167,50 @@ export function ActivityHeatmap({ days, label }: { days: readonly ActivityDay[];
           <span>messages a day</span>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** How tall the readout is, near enough: above the cell when it fits, else below. */
+const READOUT_HEIGHT = 64;
+/** Half its width, near enough: keep it inside the card at either edge. */
+const READOUT_HALF_WIDTH = 80;
+
+function Readout({
+  hover,
+}: {
+  hover: { cell: HeatmapCell; x: number; y: number; bottom: number; width: number };
+}) {
+  const below = hover.y < READOUT_HEIGHT;
+  const align =
+    hover.x < READOUT_HALF_WIDTH
+      ? 'left'
+      : hover.x > hover.width - READOUT_HALF_WIDTH
+        ? 'right'
+        : 'center';
+  return (
+    <div
+      className={cn(
+        'pointer-events-none absolute z-10',
+        below ? 'translate-y-0' : '-translate-y-full',
+        align === 'center' && '-translate-x-1/2',
+        align === 'right' && '-translate-x-full',
+      )}
+      style={{
+        left:
+          align === 'left' ? Math.max(hover.x - 12, 0) : align === 'right' ? hover.x + 12 : hover.x,
+        top: below ? hover.bottom + 6 : hover.y - 6,
+      }}
+    >
+      <ChartTooltip
+        title={dayLabel(hover.cell.day)}
+        rows={[
+          {
+            label: hover.cell.turns === 1 ? 'message' : 'messages',
+            value: formatNumber(hover.cell.turns),
+          },
+        ]}
+      />
     </div>
   );
 }
