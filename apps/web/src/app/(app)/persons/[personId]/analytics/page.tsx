@@ -23,11 +23,13 @@ import {
   PersonTimeline,
 } from '@/features/analytics/components/conversation-lists';
 import { directionSentence } from '@/features/analytics/describe';
+import { describeRange } from '@/features/analytics/range';
 import {
   getPersonAnalytics,
   rangeProblem,
   readAnalyticsRequest,
 } from '@/features/analytics/queries';
+import { ReportButton } from '@/features/reports/components/report-button';
 import { eager } from '@/lib/api/eager';
 import { ApiError } from '@/lib/api/problem';
 import { toSearchParams } from '@/lib/table/search-params';
@@ -85,12 +87,27 @@ export default async function PersonAnalyticsPage({
         description="Their conversations over time, and the messages that were flagged."
         eyebrow={<Badge variant="outline">Person timeline</Badge>}
         actions={
-          <Button asChild variant="outline">
-            <Link href={`/persons/${person.id}`}>
-              <ArrowLeft aria-hidden />
-              Conversations
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link href={`/persons/${person.id}`}>
+                <ArrowLeft aria-hidden />
+                Conversations
+              </Link>
+            </Button>
+            {/* The report covers exactly the range on screen: its dates and
+                buckets are sent, not left to the API's default (M7). */}
+            <ReportButton
+              draft={{
+                scope: 'PERSON',
+                person_id: person.id,
+                start_date: range.start_date,
+                end_date: range.end_date,
+                granularity: range.granularity,
+              }}
+              title={`Report on ${person.code}`}
+              description={`Their timeline over ${describeRange(range)}, as on screen.`}
+            />
+          </>
         }
       />
 

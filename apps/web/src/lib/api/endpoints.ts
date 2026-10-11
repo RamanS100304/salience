@@ -86,6 +86,14 @@ export const endpoints = {
     person: (personId: string) => `${API_V1}/analytics/persons/${personId}`,
     session: (sessionId: string) => `${API_V1}/analytics/sessions/${sessionId}`,
   },
+
+  // M7 — reports: asked for (202), made after the response, then downloaded (ADR-067)
+  reports: {
+    list: () => `${API_V1}/reports`,
+    create: () => `${API_V1}/reports`,
+    detail: (reportId: string) => `${API_V1}/reports/${reportId}`,
+    download: (reportId: string) => `${API_V1}/reports/${reportId}/download`,
+  },
 } as const;
 
 export type EndpointBuilder = typeof endpoints;

@@ -54,4 +54,20 @@ export const queryKeys = {
     all: ['tags'] as const,
     vocabulary: (search: string) => [...queryKeys.tags.all, 'vocabulary', search] as const,
   },
+
+  /**
+   * Reports (M7). The list is rendered on the server and then followed here
+   * while any report on it is still being made; one report is followed by the
+   * dialog that asked for it. Both poll only while something is in flight.
+   */
+  reports: {
+    all: ['reports'] as const,
+    list: (page: number, pageSize: number, everyone: boolean) =>
+      [...queryKeys.reports.all, 'list', page, pageSize, everyone] as const,
+    detail: (reportId: string) => [...queryKeys.reports.all, 'detail', reportId] as const,
+    /** The New report dialog's pickers: people by code, then one person's conversations. */
+    people: (search: string) => [...queryKeys.reports.all, 'people', search] as const,
+    conversations: (personId: string) =>
+      [...queryKeys.reports.all, 'conversations', personId] as const,
+  },
 } as const;

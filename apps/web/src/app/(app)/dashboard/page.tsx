@@ -1,8 +1,10 @@
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 
 import { DisclaimerBanner } from '@/components/shared/disclaimer-banner';
+import { ErrorState } from '@/components/shared/error-state';
 import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
 import { getDisclaimerText } from '@/features/analysis/queries';
@@ -19,6 +21,9 @@ import {
 } from '@/features/analytics/components/conversation-lists';
 import { getOverview, rangeProblem, readAnalyticsRequest } from '@/features/analytics/queries';
 import { getCurrentUser } from '@/features/auth/queries';
+import { LATEST_REPORTS } from '@/features/reports/list';
+import { LatestReports } from '@/features/reports/components/latest-reports';
+import { listReports } from '@/features/reports/queries';
 import { eager } from '@/lib/api/eager';
 import { toSearchParams } from '@/lib/table/search-params';
 
@@ -58,6 +63,10 @@ interface DashboardPageProps {
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const request = await readAnalyticsRequest(toSearchParams(await searchParams));
   const pendingOverview = eager(getOverview(request));
+  // Started beside the overview, not after it. A failure here costs the card,
+  // never the page: the people who need attention matter more than a list of
+  // PDFs (M7).
+  const pendingReports = eager(listReports(LATEST_REPORTS));
   const pendingDisclaimer = getDisclaimerText();
   const user = await getCurrentUser();
   const firstName = user.full_name.trim().split(/\s+/)[0] ?? user.full_name;
@@ -119,7 +128,27 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </AnalyticsContent>
       </AnalyticsTransition>
 
+      <LatestReportsCard pending={pendingReports} />
+
       <DisclaimerBanner text={await pendingDisclaimer} />
     </div>
   );
+}
+
+/** "Latest reports", or why it could not be shown, without failing the dashboard. */
+async function LatestReportsCard({ pending }: { pending: () => ReturnType<typeof listReports> }) {
+  try {
+    return <LatestReports initial={await pending()} />;
+  } catch (error) {
+    // A redirect or a not-found is Next's control flow, not a failure to show.
+    unstable_rethrow(error);
+    return (
+      <ErrorState
+        variant="bare"
+        title="Latest reports could not be loaded"
+        description="Everything else on this page is current. Reports are under Reports in the sidebar."
+        error={error}
+      />
+    );
+  }
 }

@@ -57,8 +57,16 @@ export const dynamic = 'force-dynamic';
 /** Everything else the browser sends is dropped rather than relayed. */
 const FORWARDED_REQUEST_HEADERS = ['accept', 'content-type', 'idempotency-key'] as const;
 
-/** Enough for the client to parse a Problem Details body and quote a request id. */
-const FORWARDED_RESPONSE_HEADERS = ['content-type', 'server-timing', REQUEST_ID_HEADER] as const;
+/**
+ * Enough for the client to parse a Problem Details body and quote a request id,
+ * and, for a download (M7), the name the file is offered under.
+ */
+const FORWARDED_RESPONSE_HEADERS = [
+  'content-type',
+  'content-disposition',
+  'server-timing',
+  REQUEST_ID_HEADER,
+] as const;
 
 const METHODS_WITH_BODY = new Set(['POST', 'PUT', 'PATCH']);
 

@@ -14,6 +14,7 @@ import { SessionFigures } from '@/features/analytics/components/analytics-notice
 import { EmotionSummary, MessageRiskPanel } from '@/features/analytics/components/analytics-panels';
 import { FlaggedMessages } from '@/features/analytics/components/conversation-lists';
 import { getSessionAnalytics, readTimeZone } from '@/features/analytics/queries';
+import { ReportButton } from '@/features/reports/components/report-button';
 import { eager } from '@/lib/api/eager';
 import { ApiError } from '@/lib/api/problem';
 
@@ -75,12 +76,19 @@ export default async function SessionAnalyticsPage({ params }: SessionAnalyticsP
           </>
         }
         actions={
-          <Button asChild variant="outline">
-            <Link href={workspaceHref}>
-              <ArrowLeft aria-hidden />
-              Open the conversation
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link href={workspaceHref}>
+                <ArrowLeft aria-hidden />
+                Open the conversation
+              </Link>
+            </Button>
+            <ReportButton
+              draft={{ scope: 'SESSION', session_id: session.id }}
+              title={`Report on ${session.title}`}
+              description={`${session.person_code}’s conversation, whole: the figures on this page and every message.`}
+            />
+          </>
         }
       />
 

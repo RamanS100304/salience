@@ -12,6 +12,7 @@ import { AnalysisWorkspace } from '@/features/analysis/components/analysis-works
 import { TurnFooter, TurnMeta } from '@/features/analysis/components/turn-signals';
 import { getDisclaimerText } from '@/features/analysis/queries';
 import { requirePermission } from '@/features/auth/queries';
+import { ReportButton } from '@/features/reports/components/report-button';
 import { Transcript } from '@/features/messages/components/transcript';
 import { getTranscriptFirstSlice } from '@/features/messages/queries';
 import { getPerson } from '@/features/persons/queries';
@@ -127,6 +128,12 @@ export default async function SessionPage({ params }: SessionPageProps) {
                 Analytics
               </Link>
             </Button>
+            {/* Every role may report on what it can read (ADR-072). */}
+            <ReportButton
+              draft={{ scope: 'SESSION', session_id: session.id }}
+              title={`Report on ${session.title}`}
+              description={`${person.code}’s conversation, whole: every message with its rating in words, and every reviewer note.`}
+            />
             {canWrite ? (
               <>
                 <SessionLifecycleButton personId={person.id} session={session} />

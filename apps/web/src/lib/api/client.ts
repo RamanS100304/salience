@@ -1,5 +1,6 @@
 import { clientEnv } from '@/lib/env';
 
+import { filenameFromDisposition } from './disposition';
 import { ApiError, apiErrorFromResponse } from './problem';
 
 /**
@@ -176,4 +177,55 @@ export async function clientRequest<T>(
 /** Perform a request and return only its body. */
 export async function clientFetch<T>(path: string, options: ClientFetchOptions = {}): Promise<T> {
   return (await clientRequest<T>(path, options)).data;
+}
+
+export interface DownloadedFile {
+  blob: Blob;
+  filename: string | null;
+}
+
+/**
+ * Fetch a file through the proxy, failing exactly as `clientRequest` does.
+ *
+ * A plain link would navigate to the file, and a refusal — a report that was
+ * withdrawn, or is not ready — would then replace the page with a JSON body.
+ * Fetching it instead keeps the reader where they are and turns a refusal into
+ * an `ApiError` the caller can say something useful about.
+ */
+export async function clientDownload(
+  path: string,
+  options: Pick<ClientFetchOptions, 'signal' | 'timeoutMs'> = {},
+): Promise<DownloadedFile> {
+  const { signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+  const abort = withTimeout(signal, timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(`${PROXY_PREFIX}${path}`, {
+      headers: { Accept: 'application/pdf, application/problem+json' },
+      signal: abort.signal,
+      credentials: 'same-origin',
+    });
+    if (!response.ok) {
+      const error = await apiErrorFromResponse(response);
+      if (error.isUnauthorized) handleTerminalUnauthorized();
+      throw error;
+    }
+    return {
+      blob: await response.blob(),
+      filename: filenameFromDisposition(response.headers.get('content-disposition')),
+    };
+  } catch (cause) {
+    if (cause instanceof ApiError) throw cause;
+    const timedOut = abort.timedOut();
+    if (!timedOut && signal?.aborted) throw cause;
+    throw new ApiError(
+      timedOut
+        ? `The download did not complete within ${timeoutMs}ms.`
+        : 'Could not reach the application server.',
+      { status: 0, code: timedOut ? 'API_TIMEOUT' : 'API_UNREACHABLE', cause },
+    );
+  } finally {
+    abort.cleanup();
+  }
 }
