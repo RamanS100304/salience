@@ -1,0 +1,28 @@
+<!doctype html>
+{#
+  A Salience report (M7). One self-contained page: no script, no request, the
+  typeface embedded. Everything shown was decided in app/reporting/document.py;
+  this file only lays it out. Every value is escaped by Jinja's autoescape.
+#}
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{ csp }}">
+<title>{{ report.cover.kind_label }} · {{ report.cover.title }} · {{ report.cover.subtitle }}</title>
+<style>
+{{ font_faces }}
+{% include "report.css" %}
+</style>
+</head>
+<body>
+{% import "macros.html.j2" as ui %}
+
+{% include "cover.html.j2" %}
+
+{% if report.kind == "conversation" %}
+  {% include "conversation.html.j2" %}
+{% else %}
+  {% include "person.html.j2" %}
+{% endif %}
+</body>
+</html>

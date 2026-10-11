@@ -22,6 +22,7 @@ from app.models.message import Message
 from app.models.model_version import ModelVersion
 from app.models.person import Person
 from app.models.prediction import Prediction, PredictionToken
+from app.models.report import Report
 from app.models.reviewer_note import ReviewerNote, ReviewerNoteRevision
 from app.models.tag import MessageTag, Tag
 from app.models.user import User
@@ -40,6 +41,7 @@ __all__ = [
     "Prediction",
     "PredictionToken",
     "RefreshToken",
+    "Report",
     "ReviewerNote",
     "ReviewerNoteRevision",
     "SoftDeleteMixin",

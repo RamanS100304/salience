@@ -13,6 +13,8 @@ happened — which turns "did this use case actually persist?" into an assertion
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Protocol, runtime_checkable
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,3 +38,36 @@ class SqlAlchemyUnitOfWork:
 
     async def rollback(self) -> None:
         await self._session.rollback()
+
+
+@runtime_checkable
+class Snapshot(Protocol):
+    """A read-only transaction in which every statement sees the same moment.
+
+    PostgreSQL's default isolation, READ COMMITTED, takes a new snapshot per
+    statement, so two reads in one transaction can disagree about an analysis
+    that committed between them. A report makes its figures and its message log
+    in separate statements, and they must agree (M7, ADR-068): inside
+    ``snapshot()`` they run under REPEATABLE READ, and see the database as it
+    was at the first one.
+    """
+
+    def snapshot(self) -> AbstractAsyncContextManager[None]: ...
+
+
+class SqlAlchemySnapshot:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    @asynccontextmanager
+    async def snapshot(self) -> AsyncIterator[None]:
+        # Must open the transaction: an isolation level cannot change inside one.
+        if self._session.in_transaction():
+            await self._session.rollback()
+        await self._session.connection(
+            execution_options={"isolation_level": "REPEATABLE READ", "postgresql_readonly": True}
+        )
+        try:
+            yield
+        finally:
+            await self._session.rollback()

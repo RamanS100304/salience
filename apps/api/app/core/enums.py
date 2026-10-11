@@ -158,3 +158,33 @@ class Granularity(StrEnum):
     DAY = "day"
     WEEK = "week"
     MONTH = "month"
+
+
+class ReportScope(StrEnum):
+    """What a report is about (M7).
+
+    ``SESSION`` is one conversation, whole. ``PERSON`` is one person over a
+    date range. §4.1 also planned ``GLOBAL``, a report on the whole workspace;
+    M7 builds the two a clinician asked for, and a third scope is a new value
+    here and a new document builder, nothing else (ADR-068).
+    """
+
+    SESSION = "SESSION"
+    PERSON = "PERSON"
+
+
+class ReportStatus(StrEnum):
+    """A report's lifecycle (ADR-067), the prediction's pattern (ADR-003) extended.
+
+    ``PENDING`` → ``GENERATING`` → ``READY`` or ``FAILED``. ``WITHDRAWN`` is
+    reached from any state when the person or the conversation it describes is
+    deleted (ADR-071), and is final. A trigger in migration ``0008`` refuses
+    every other move, so the lifecycle is a property of the table and not only
+    of this code.
+    """
+
+    PENDING = "PENDING"
+    GENERATING = "GENERATING"
+    READY = "READY"
+    FAILED = "FAILED"
+    WITHDRAWN = "WITHDRAWN"

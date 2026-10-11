@@ -124,6 +124,14 @@ class Settings(BaseSettings):
     #: of days is 731 points, which a chart still draws legibly.
     ANALYTICS_MAX_RANGE_DAYS: int = Field(default=731, ge=7, le=3_660)
 
+    # ---------------------------------------------------------------- reports
+    #: Reports rendered at once in this process. Each holds a Chromium page,
+    #: about 60 to 100 MB, so the bound is memory as much as CPU (ADR-067).
+    REPORT_MAX_CONCURRENT: int = Field(default=2, ge=1, le=8)
+    #: How long one report may take, from claiming it to storing the PDF. Past
+    #: this it is FAILED with ``REPORT_TIMEOUT`` and its partial work discarded.
+    REPORT_TIMEOUT_SECONDS: int = Field(default=90, ge=10, le=600)
+
     # ---------------------------------------------------------------- storage
     STORAGE_BACKEND: StorageBackendName = "local"
     STORAGE_LOCAL_PATH: str = "var/storage"

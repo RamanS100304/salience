@@ -69,6 +69,15 @@ class AuditAction:
     TAG_CREATED: Final = "tag.create"
     MESSAGE_TAGGED: Final = "message.tag"
 
+    # --- M7: reports ---------------------------------------------------------
+    # Ids, scope and sizes only. A report's text is message text, and the audit
+    # trail records that a report was made and fetched, never what it said.
+    REPORT_REQUESTED: Final = "report.request"
+    REPORT_GENERATED: Final = "report.generate"
+    REPORT_FAILED: Final = "report.fail"
+    REPORT_DOWNLOADED: Final = "report.download"
+    REPORT_FILE_REMOVED: Final = "report.file_remove"
+
 
 class AuditLog(UUIDPkMixin, Base):
     __tablename__ = "audit_logs"

@@ -20,6 +20,7 @@ from app.api.v1.endpoints import (
     notes,
     persons,
     predictions,
+    reports,
     tags,
     users,
 )
@@ -70,6 +71,9 @@ api_router.include_router(tags.message_router)
 # A new prefix; nothing above can match it.
 api_router.include_router(analytics.router)
 
-# M7  reports
+# M7 — Reports
+#
+# A new prefix; nothing above can match it.
+api_router.include_router(reports.router)
 # M8  search
 # M9  settings, audit (and the model information page, on M4's /models)

@@ -75,7 +75,7 @@ Invoke-Step 'backend dependencies' {
         # virtualenv that was complete. A diagnostic that invents failures is
         # worse than no diagnostic. The exit code is the whole signal; the same
         # probe string is used by Assert-BackendDependencies in _common.ps1.
-        $probe = 'import argon2, jwt, fastapi, sqlalchemy, asyncpg, psycopg, alembic, structlog, pydantic_settings'
+        $probe = 'import argon2, jwt, fastapi, sqlalchemy, asyncpg, psycopg, alembic, structlog, pydantic_settings, tzdata, jinja2, playwright'
         $output = & $VenvPython -c $probe 2>&1
         if ($LASTEXITCODE -eq 0) {
             'all imports OK'
@@ -84,6 +84,14 @@ Invoke-Step 'backend dependencies' {
             'MISSING PACKAGES - the virtualenv predates a dependency added to pyproject.toml.'
             'Fix: .\scripts\bootstrap.ps1'
         }
+    } else { 'virtualenv missing' }
+}
+
+# ------------------------------------------------------- report browser --
+Invoke-Step 'report browser (M7)' {
+    if (Test-Path $VenvPython) {
+        $output = & $VenvPython -m app.reporting.check 2>&1
+        $output
     } else { 'virtualenv missing' }
 }
 

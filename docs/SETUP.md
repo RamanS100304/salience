@@ -59,7 +59,8 @@ cd $HOME\Desktop\salience
 ```
 
 The bootstrap script creates the Python virtual environment, installs both
-dependency sets, copies the `.env` templates, and prints a freshly generated
+dependency sets, installs the headless Chromium that prints PDF reports (M7,
+about 150 MB, once), copies the `.env` templates, and prints a freshly generated
 `JWT_SECRET_KEY`.
 
 On macOS or Linux, run `make bootstrap` instead.
@@ -253,6 +254,19 @@ re-running the one that failed is enough. To do it by hand:
 
 **Rule of thumb:** after pulling a change that touches `pyproject.toml`, run
 `bootstrap.ps1` — it is idempotent and re-installing is cheap.
+
+**A report stays "Failed" with "The PDF could not be made", or `dev.ps1` warns
+"Chromium for PDF reports is not installed"**
+Reports (M7) are printed by Playwright's own Chromium, which is a separate
+download from the Python package. Install it into the API's virtualenv, once:
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe -m playwright install chromium
+```
+
+`.\scripts\doctor.ps1` reports where it is installed. Playwright is pinned to
+1.56.0, and each version installs its own browser build: after a change to that
+pin, run the command again.
 
 **`ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` on `pnpm install`**
 pnpm 11 refuses packages published within the last 24 hours. That is a

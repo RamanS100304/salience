@@ -15,6 +15,7 @@ The batch time budget (ADR-043) is verified here too, by changing it.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -198,3 +199,58 @@ async def test_the_database_does_not_jit_compile_statements() -> None:
         await connection.invalidate()
     async with engine.connect() as connection:
         assert (await connection.execute(text("SHOW jit"))).scalar_one() == "off"
+
+
+class TestReportBudgets:
+    """M7: what asking for, making, following and downloading a report costs.
+
+    Asking is measured with the runner held idle, so the claim that starts
+    generation is counted where it belongs: in making the report.
+    """
+
+    async def test_each_report_path(self) -> None:
+        from app.api.deps import get_report_runner, runner_for  # noqa: PLC0415
+        from tests.integration.test_report_flow import (  # noqa: PLC0415 - one test's harness
+            _Idle,
+            analysed_conversation,
+            ask,
+            for_session,
+            harness_with,
+        )
+
+        async with harness_with() as h:
+            headers = await actor(h.api, "budget-reports@salience.example.com")
+            session, _ = await analysed_conversation(h, headers)
+            h.app.dependency_overrides[get_report_runner] = _Idle
+            await ask(h, headers, for_session(session))  # a warm pool, as in the others
+
+            with statements() as asking:
+                response = await ask(h, headers, for_session(session))
+            report_id = response.json()["id"]
+            with statements() as making:
+                runner_for(h.app).submit(uuid.UUID(report_id))
+                await runner_for(h.app).drain()
+            with statements() as following:
+                await h.api.get(f"/reports/{report_id}", headers=headers)
+            with statements() as listing:
+                await h.api.get("/reports", headers=headers)
+            with statements() as downloading:
+                download = await h.api.get(f"/reports/{report_id}/download", headers=headers)
+
+            person = await ask(h, headers, {"scope": "PERSON", "person_id": session["person_id"]})
+            with statements() as making_person:
+                runner_for(h.app).submit(uuid.UUID(person.json()["id"]))
+                await runner_for(h.app).drain()
+
+        assert response.status_code == 202 and download.status_code == 200
+        # user + settings; the source, locking the requester; the insert; the audit entry.
+        assert len(asking) == 4, asking
+        # The claim; the requester; M6's conversation read; the log; READY; the audit entry.
+        assert len(making) == 6, making
+        assert len(following) == 2, following
+        assert len(listing) == 2, listing
+        # user; the report; the audit entry. The file is read from storage, not the database.
+        assert len(downloading) == 3, downloading
+        # A person report adds M6's person read, and one conversation read per
+        # summary (here one conversation): 7, and 6 + n in general.
+        assert len(making_person) == 7, making_person

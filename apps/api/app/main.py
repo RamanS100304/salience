@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.ai.registry import build_pipeline
+from app.api.deps import maintenance_for, renderer_for, runner_for
 from app.api.errors import register_exception_handlers
 from app.api.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
 from app.api.v1.router import api_router
@@ -28,11 +29,16 @@ from app.core.constants import (
     DECISION_SUPPORT_DISCLAIMER,
     REQUEST_ID_HEADER,
 )
-from app.core.database import dispose_engine, open_first_connection
+from app.core.database import dispose_engine, get_sessionmaker, open_first_connection
 from app.core.logging import configure_logging, get_logger
 from app.schemas.common import ProblemDetail
+from app.storage.registry import build_storage
 
 logger = get_logger(__name__)
+
+#: On shutdown, how long a running report may take to finish before it is
+#: cancelled and put back to PENDING for the next start.
+REPORT_SHUTDOWN_GRACE_SECONDS = 5.0
 
 #: Attached to every v1 route so the error contract is part of the published
 #: schema rather than tribal knowledge. Without this, ProblemDetail never reaches
@@ -57,6 +63,12 @@ OPENAPI_TAGS = [
         "may annotate any turn it may read; notes keep their edit history.",
     },
     {
+        "name": "reports",
+        "description": "PDF reports on a conversation, or on a person over a date range. A "
+        "report is asked for, made after the response, and then downloaded; it is withdrawn "
+        "when what it describes is deleted.",
+    },
+    {
         "name": "analytics",
         "description": "Figures over analysed turns: the dashboard, one subject over time, and "
         "one conversation. Each read is one statement over the caller's read scope.",
@@ -76,6 +88,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     if settings.STORAGE_BACKEND == "local":
         settings.storage_local_root.mkdir(parents=True, exist_ok=True)
+
+    # The storage backend, like the AI provider, is checked here: a backend no
+    # one registered stops the process with its reason (ADR-069).
+    app.state.storage = build_storage(settings)
 
     # Build the AI pipeline now, not on the first request (M4). An AI_PROVIDER
     # nobody registered, or a model that cannot load, should stop the process
@@ -104,11 +120,33 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # (M5a, ADR-042). Logged, never fatal: readiness reports a missing database.
     if not await open_first_connection():
         logger.warning("database_unreachable_at_startup")
+    else:
+        await _resume_reports(app)
     try:
         yield
     finally:
+        await runner_for(app).close(grace_seconds=REPORT_SHUTDOWN_GRACE_SECONDS)
+        await renderer_for(app).close()
         await dispose_engine()
         logger.info("application_stopped")
+
+
+async def _resume_reports(app: FastAPI) -> None:
+    """Pick up reports a stopped process left, and remove withdrawn files (ADR-067).
+
+    Never fatal: a report that cannot be resumed now is resumed by the next
+    start, and the API serves everything else meanwhile.
+    """
+    try:
+        async with get_sessionmaker()() as session:
+            maintenance = maintenance_for(app, session)
+            pending = await maintenance.recover()
+            await maintenance.remove_withdrawn_files()
+        runner = runner_for(app)
+        for report_id in pending:
+            runner.submit(report_id)
+    except Exception:
+        logger.exception("report_resume_failed")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

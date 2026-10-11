@@ -31,6 +31,12 @@ Assert-EnvFile
 # Catches a virtualenv built before a dependency was added, which would
 # otherwise surface as a traceback in a window you are not looking at.
 Assert-BackendDependencies
+# Reports (M7) need Playwright's Chromium. Everything else runs without it, so
+# this warns rather than stops.
+if (-not (Test-ReportBrowser)) {
+    Write-Warn 'Chromium for PDF reports is not installed; reports will fail until it is.'
+    Write-Host '   Run: .\apps\api\.venv\Scripts\python.exe -m playwright install chromium' -ForegroundColor Yellow
+}
 
 if (-not (Test-Path 'node_modules')) {
     Stop-WithHint 'Frontend dependencies are not installed.' 'Run: pnpm install'

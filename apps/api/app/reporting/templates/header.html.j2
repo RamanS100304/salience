@@ -1,0 +1,9 @@
+{#
+  Chromium's running header. It is rendered apart from the page, so it carries
+  its own styles, and its font size must be set (the default is tiny).
+#}
+<style>{{ font_faces }}</style>
+<div style="width:100%;padding:0 16mm;font-family:'Geist',system-ui,'Segoe UI',sans-serif;font-size:7pt;color:#71717a;display:flex;justify-content:space-between;">
+  <span>Salience · {{ report.cover.kind_label }}</span>
+  <span>{{ report.cover.title }} · {{ report.cover.subtitle }}</span>
+</div>

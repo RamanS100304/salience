@@ -556,6 +556,42 @@
         "title": "ChangePasswordRequest",
         "type": "object"
       },
+      "ConversationReportRequest": {
+        "properties": {
+          "scope": {
+            "const": "SESSION",
+            "title": "Scope",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IANA zone every time is drawn in. Default: the caller's settings",
+            "examples": [
+              "Asia/Kolkata"
+            ],
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "scope",
+          "session_id"
+        ],
+        "title": "ConversationReportRequest",
+        "type": "object"
+      },
       "ConversationSessionCreate": {
         "properties": {
           "channel": {
@@ -1760,6 +1796,26 @@
         "title": "Page[PredictionRead]",
         "type": "object"
       },
+      "Page_ReportRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
+        ],
+        "title": "Page[ReportRead]",
+        "type": "object"
+      },
       "Page_ReviewerNoteRead_": {
         "properties": {
           "items": {
@@ -1856,6 +1912,7 @@
           "note:moderate",
           "tag:write",
           "report:generate",
+          "report:read_all",
           "user:manage",
           "audit:read"
         ],
@@ -2105,6 +2162,79 @@
           "code"
         ],
         "title": "PersonReference",
+        "type": "object"
+      },
+      "PersonReportRequest": {
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last local day, inclusive. Default: today in `timezone`",
+            "title": "End Date"
+          },
+          "granularity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Granularity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The trend's buckets. Default: day up to 31 days, week up to 183, else month"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "scope": {
+            "const": "PERSON",
+            "title": "Scope",
+            "type": "string"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First local day, inclusive. Default: 29 days before the end",
+            "title": "Start Date"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IANA zone every time is drawn in. Default: the caller's settings",
+            "examples": [
+              "Asia/Kolkata"
+            ],
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "scope",
+          "person_id"
+        ],
+        "title": "PersonReportRequest",
         "type": "object"
       },
       "PersonSort": {
@@ -2500,6 +2630,264 @@
         ],
         "title": "RegisterRequest",
         "type": "object"
+      },
+      "ReportRead": {
+        "description": "A report: what it is about, where it is in its lifecycle, and its file.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "downloadable": {
+            "description": "READY: the file can be downloaded now",
+            "title": "Downloadable",
+            "type": "boolean"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "REPORT_RENDER_FAILED, REPORT_TIMEOUT, REPORT_SOURCE_UNAVAILABLE or REPORT_INTERRUPTED",
+            "title": "Error Code"
+          },
+          "failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed At"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a failure means, in a sentence",
+            "title": "Failure"
+          },
+          "file_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size Bytes"
+          },
+          "filename": {
+            "description": "The name the download is offered under",
+            "title": "Filename",
+            "type": "string"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "granularity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Granularity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "person_code": {
+            "description": "The person's code when the report was requested",
+            "title": "Person Code",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "range_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A person report's last local day",
+            "title": "Range End"
+          },
+          "range_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A person report's first local day",
+            "title": "Range Start"
+          },
+          "requested_by": {
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "requested_by_name": {
+            "title": "Requested By Name",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ReportScope"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "session_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conversation's title when the report was requested",
+            "title": "Session Title"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportStatus"
+          },
+          "timezone": {
+            "description": "The zone every time in the report is drawn in",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "status",
+          "person_id",
+          "person_code",
+          "session_id",
+          "session_title",
+          "timezone",
+          "range_start",
+          "range_end",
+          "granularity",
+          "requested_by",
+          "requested_by_name",
+          "created_at",
+          "started_at",
+          "generated_at",
+          "failed_at",
+          "withdrawn_at",
+          "file_size_bytes",
+          "page_count",
+          "error_code",
+          "failure",
+          "downloadable",
+          "filename"
+        ],
+        "title": "ReportRead",
+        "type": "object"
+      },
+      "ReportScope": {
+        "description": "What a report is about (M7).\n\n``SESSION`` is one conversation, whole. ``PERSON`` is one person over a\ndate range. \u00a74.1 also planned ``GLOBAL``, a report on the whole workspace;\nM7 builds the two a clinician asked for, and a third scope is a new value\nhere and a new document builder, nothing else (ADR-068).",
+        "enum": [
+          "SESSION",
+          "PERSON"
+        ],
+        "title": "ReportScope",
+        "type": "string"
+      },
+      "ReportStatus": {
+        "description": "A report's lifecycle (ADR-067), the prediction's pattern (ADR-003) extended.\n\n``PENDING`` \u2192 ``GENERATING`` \u2192 ``READY`` or ``FAILED``. ``WITHDRAWN`` is\nreached from any state when the person or the conversation it describes is\ndeleted (ADR-071), and is final. A trigger in migration ``0008`` refuses\nevery other move, so the lifecycle is a property of the table and not only\nof this code.",
+        "enum": [
+          "PENDING",
+          "GENERATING",
+          "READY",
+          "FAILED",
+          "WITHDRAWN"
+        ],
+        "title": "ReportStatus",
+        "type": "string"
       },
       "ResetPasswordRequest": {
         "properties": {
@@ -6660,6 +7048,401 @@
         ]
       }
     },
+    "/api/v1/reports": {
+      "get": {
+        "description": "Newest first. The caller's own, or everyone's for `report:read_all`.",
+        "operationId": "list_reports_api_v1_reports_get",
+        "parameters": [
+          {
+            "description": "Everyone's reports, for a holder of `report:read_all`; ignored otherwise",
+            "in": "query",
+            "name": "everyone",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Everyone's reports, for a holder of `report:read_all`; ignored otherwise",
+              "title": "Everyone",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ReportRead_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Report history",
+        "tags": [
+          "reports"
+        ]
+      },
+      "post": {
+        "description": "Records the report as PENDING and answers at once; the PDF is made after the response. Follow it with GET /reports/{id}.",
+        "operationId": "request_report_api_v1_reports_post",
+        "parameters": [
+          {
+            "description": "Optional retry token, unique per user. Repeating a request with the same key returns the report the first request made, with status 200 instead of 202, rather than making a second. Reusing a key for a different report is refused with 409 IDEMPOTENCY_KEY_REUSED. Mint one per click, once.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional retry token, unique per user. Repeating a request with the same key returns the report the first request made, with status 200 instead of 202, rather than making a second. Reusing a key for a different report is refused with 409 IDEMPOTENCY_KEY_REUSED. Mint one per click, once.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConversationReportRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PersonReportRequest"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRead"
+                }
+              }
+            },
+            "description": "Replayed: this key already made a report"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such person or conversation, or not one the caller may read"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "IDEMPOTENCY_KEY_REUSED"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "INVALID_TIMEZONE, INVALID_DATE_RANGE or DATE_RANGE_TOO_LONG"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "REPORT_QUEUE_FULL"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Ask for a report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports/{report_id}": {
+      "get": {
+        "operationId": "get_report_api_v1_reports__report_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such report, or not yours"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "One report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports/{report_id}/download": {
+      "get": {
+        "description": "The PDF, as an attachment. Every download is recorded in the audit log.",
+        "operationId": "download_report_api_v1_reports__report_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "The PDF"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such report, or not yours"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "REPORT_NOT_READY or REPORT_WITHDRAWN"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "REPORT_FILE_MISSING"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Download a report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/api/v1/sessions": {
       "get": {
         "description": "Across every subject the caller may read, newest first by default. Filterable by subject, status and channel.",
@@ -7830,6 +8613,10 @@
     {
       "description": "Reviewer notes and tags \u2014 what people thought about a turn. Any role may annotate any turn it may read; notes keep their edit history.",
       "name": "annotation"
+    },
+    {
+      "description": "PDF reports on a conversation, or on a person over a date range. A report is asked for, made after the response, and then downloaded; it is withdrawn when what it describes is deleted.",
+      "name": "reports"
     },
     {
       "description": "Figures over analysed turns: the dashboard, one subject over time, and one conversation. Each read is one statement over the caller's read scope.",

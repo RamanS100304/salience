@@ -50,3 +50,18 @@ ANALYTICS_EXCERPT_CHARS: Final[int] = 160
 ANALYTICS_ATTENTION_LIMIT: Final[int] = 8
 #: Flagged turns listed for one subject or one conversation, the newest first.
 ANALYTICS_FLAGGED_LIMIT: Final[int] = 50
+
+# --------------------------------------------------------------------- M7 ---
+#: Reports a user may have waiting or being made at once. A further request is
+#: refused with 429 ``REPORT_QUEUE_FULL`` until one finishes (ADR-072).
+REPORT_MAX_ACTIVE_PER_USER: Final[int] = 3
+#: Conversations in a person report that get their own summary, the most recent
+#: first. Each is one statement (``AnalyticsService.session``); past this many,
+#: the rest are listed with their figures and without a summary (ADR-068).
+REPORT_PERSON_SUMMARY_LIMIT: Final[int] = 40
+#: Messages shown either side of a high-risk message in a person report.
+REPORT_CONTEXT_MESSAGES: Final[int] = 1
+#: How a report is offered for download.
+REPORT_CONTENT_TYPE: Final[str] = "application/pdf"
+#: Attempts before an interrupted report is given up as FAILED.
+REPORT_MAX_ATTEMPTS: Final[int] = 2

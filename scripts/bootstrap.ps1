@@ -66,6 +66,10 @@ try {
 } finally { Pop-Location }
 Write-Ok 'backend dependencies installed'
 
+Write-Step 'Installing Chromium for PDF reports (M7)'
+Invoke-Checked -Description 'Installing Chromium' `
+    -Command $venvPy -Arguments @('-m', 'playwright', 'install', 'chromium')
+
 Write-Step 'Installing frontend dependencies'
 Invoke-Checked -Description 'Installing frontend dependencies' -Command 'pnpm' -Arguments @('install')
 Write-Ok 'frontend dependencies installed'

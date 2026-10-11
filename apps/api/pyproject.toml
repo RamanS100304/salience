@@ -25,6 +25,12 @@ dependencies = [
     # The IANA link table (tzdata.zi) that turns a browser's legacy zone name
     # into the canonical one PostgreSQL accepts (app/core/timezones.py, ADR-055).
     "tzdata>=2024.1",
+    # PDF reports (M7). Jinja2 lays out the HTML; Playwright drives the headless
+    # Chromium that prints it (ADR-017). Playwright is pinned exactly: each
+    # version installs its own Chromium build, and 1.56.0's is the one this code
+    # is tested against (ADR-070).
+    "jinja2>=3.1.6",
+    "playwright==1.56.0",
 ]
 
 [project.optional-dependencies]

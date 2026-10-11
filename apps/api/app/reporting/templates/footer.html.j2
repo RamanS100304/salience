@@ -1,0 +1,10 @@
+{#
+  Chromium's running footer, on every page: the decision-support disclaimer (§11),
+  the report's reference, and the page. `pageNumber` and `totalPages` are filled
+  in by Chromium.
+#}
+<style>{{ font_faces }}</style>
+<div style="width:100%;padding:0 16mm;font-family:'Geist',system-ui,'Segoe UI',sans-serif;font-size:6.5pt;line-height:1.35;color:#71717a;display:flex;gap:12mm;justify-content:space-between;align-items:flex-end;">
+  <span style="max-width:135mm;">{{ disclaimer }}</span>
+  <span style="white-space:nowrap;text-align:right;">Ref {{ report.cover.reference }}<br>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>
+</div>

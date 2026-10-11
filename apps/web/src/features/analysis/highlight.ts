@@ -7,7 +7,8 @@ import type { ExplanationToken } from '@/types/api';
  * so something has to find where each word sits in the message. That something
  * must agree with the server exactly: the pipeline refuses to store a result
  * whose tokens do not all occur "in reading order" (`_validate_explanation` in
- * `apps/api/app/ai/pipeline.py`), and the guarantee it gives is only worth
+ * `apps/api/app/ai/pipeline.py`, using `apps/api/app/ai/placement.py`, which the
+ * PDF report shares since M7), and the guarantee it gives is only worth
  * anything if this file uses the same rule to read it back.
  *
  * ## The rule

@@ -27,7 +27,6 @@ the same prediction are therefore identical, not merely close.
 from __future__ import annotations
 
 import math
-import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -45,6 +44,7 @@ from app.ai.contracts import (
     ExplainabilityService,
     ExplanationToken,
 )
+from app.ai.placement import whole_word
 
 #: Four decimal places — the scale of every NUMERIC column a prediction lands in.
 PRECISION: Final[int] = 4
@@ -246,7 +246,7 @@ def _validate_explanation(text: str, tokens: list[Any]) -> list[ExplanationToken
         if token.type != "protective" and token.weight < 0:
             raise ValueError(f"{token.type} token {token.word!r} has a negative weight")
 
-        match = _whole_word(token.word).search(text, cursor)
+        match = whole_word(token.word).search(text, cursor)
         if match is None:
             raise ValueError(
                 f"token {index} ({token.word!r}) does not occur in the message as a whole "
@@ -255,16 +255,6 @@ def _validate_explanation(text: str, tokens: list[Any]) -> list[ExplanationToken
         cursor = match.end()
         checked.append(token.model_copy(update={"weight": _quantise(token.weight)}))
     return checked
-
-
-def _whole_word(word: str) -> re.Pattern[str]:
-    """A case-insensitive pattern for ``word`` not embedded in a longer word.
-
-    Lookarounds rather than ``\\b``: a merged token such as ``self-harm`` or
-    ``can't`` contains non-word characters, and ``\\b`` would place boundaries
-    inside it.
-    """
-    return re.compile(rf"(?<!\w){re.escape(word)}(?!\w)", re.IGNORECASE)
 
 
 def _quantise(value: float) -> float:

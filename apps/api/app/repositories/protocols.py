@@ -23,6 +23,7 @@ from app.core.enums import (
     Granularity,
     ModelKind,
     PersonSort,
+    ReportScope,
     SessionChannel,
     SessionSort,
     SessionStatus,
@@ -38,6 +39,7 @@ from app.models.message import Message
 from app.models.model_version import ModelVersion
 from app.models.person import Person
 from app.models.prediction import Prediction
+from app.models.report import Report
 from app.models.reviewer_note import ReviewerNote, ReviewerNoteRevision
 from app.models.tag import Tag
 from app.models.user import User
@@ -640,3 +642,165 @@ class AnalyticsRepositoryProtocol(Protocol):
     async def session(
         self, session_id: uuid.UUID, *, owner_id: uuid.UUID | None, threshold: Decimal
     ) -> SessionRows | None: ...
+
+
+# ---------------------------------------------------------------- reports (M7)
+@dataclass(frozen=True, slots=True)
+class ReportSourceRow:
+    """What a report request is about, found under the caller's read scope."""
+
+    person_id: uuid.UUID
+    person_code: str
+    session_id: uuid.UUID | None
+    session_title: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class ReportListRow:
+    report: Report
+    requested_by_name: str
+
+
+class AccountReaderProtocol(Protocol):
+    """A user with their settings, in one statement: who a report is drawn for."""
+
+    async def get_with_settings(self, user_id: object) -> User | None: ...
+
+
+class ReportRepositoryProtocol(Protocol):
+    """The ``reports`` table: requests, the lifecycle, and the history (ADR-067)."""
+
+    async def locate_source(
+        self,
+        *,
+        scope: ReportScope,
+        subject_id: uuid.UUID,
+        owner_id: uuid.UUID | None,
+        requester_id: uuid.UUID,
+    ) -> ReportSourceRow | None: ...
+
+    async def add_if_room(self, report: Report, *, limit: int) -> Report | None: ...
+
+    async def get_by_idempotency_key(self, requester_id: uuid.UUID, key: str) -> Report | None: ...
+
+    async def get(self, report_id: uuid.UUID) -> Report | None: ...
+
+    async def get_listed(self, report_id: uuid.UUID) -> ReportListRow | None: ...
+
+    async def page(
+        self, *, requested_by: uuid.UUID | None, params: PageParams
+    ) -> tuple[list[ReportListRow], int]: ...
+
+    async def claim(self, report_id: uuid.UUID) -> Report | None: ...
+
+    async def complete(
+        self, report_id: uuid.UUID, *, storage_key: str, file_size_bytes: int, page_count: int
+    ) -> Report | None: ...
+
+    async def fail(self, report_id: uuid.UUID, *, error_code: str) -> Report | None: ...
+
+    async def requeue(self, report_id: uuid.UUID) -> Report | None: ...
+
+    async def recover(
+        self, *, stale_before: datetime, max_attempts: int
+    ) -> tuple[list[uuid.UUID], int]: ...
+
+    async def withdrawn_files(self, *, limit: int) -> list[tuple[uuid.UUID, str]]: ...
+
+    async def forget_file(self, report_id: uuid.UUID) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ReportTokenRow:
+    """One word of an explanation: which word, and which way it pushed."""
+
+    word: str
+    type: str
+
+
+@dataclass(frozen=True, slots=True)
+class ReportNoteRow:
+    author_name: str
+    created_at: datetime
+    edited: bool
+    body: str
+
+
+@dataclass(frozen=True, slots=True)
+class ReportMessageRow:
+    """One live message, with its latest completed analysis and its annotations.
+
+    The confidences are carried so the report can mark a finding uncertain
+    (ADR-063). They are never printed.
+    """
+
+    message_id: uuid.UUID
+    session_id: uuid.UUID
+    session_title: str
+    sequence_no: int
+    speaker: str
+    sent_at: datetime
+    content: str
+    risk_level: str | None
+    risk_confidence: float | None
+    primary_emotion: str | None
+    emotion_confidence: float | None
+    tokens: tuple[ReportTokenRow, ...]
+    notes: tuple[ReportNoteRow, ...]
+    tags: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ModelUseRow:
+    """One combination of model versions, and how many reported messages it rated."""
+
+    distress: str
+    emotion: str
+    explainability: str
+    messages: int
+
+
+@dataclass(frozen=True, slots=True)
+class ConversationContent:
+    messages: tuple[ReportMessageRow, ...]
+    models: tuple[ModelUseRow, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class FlaggedContext:
+    """A high-risk message with the messages either side of it in its conversation."""
+
+    before: tuple[ReportMessageRow, ...]
+    message: ReportMessageRow
+    after: tuple[ReportMessageRow, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PersonContent:
+    flagged: tuple[FlaggedContext, ...]
+    models: tuple[ModelUseRow, ...]
+
+
+class ReportContentReaderProtocol(Protocol):
+    """The text a report prints, from ``v_message_analysis`` — one statement each.
+
+    The figures come from ``AnalyticsService`` (ADR-054, ADR-056). This reader
+    supplies only what the analytics reads deliberately leave out: whole
+    messages, the words an explanation rested on, every note, and the models
+    behind the ratings.
+    """
+
+    async def conversation(
+        self, session_id: uuid.UUID, *, owner_id: uuid.UUID | None
+    ) -> ConversationContent: ...
+
+    async def person(
+        self,
+        person_id: uuid.UUID,
+        *,
+        owner_id: uuid.UUID | None,
+        message_ids: Sequence[uuid.UUID],
+        start: datetime,
+        end: datetime,
+        context: int,
+    ) -> PersonContent: ...

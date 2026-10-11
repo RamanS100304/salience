@@ -10,13 +10,14 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 
 from app.api.deps import (
     CurrentUserDep,
     Pagination,
     RequestCtx,
     SessionServiceDep,
+    remove_withdrawn_report_files,
     require_permission,
 )
 from app.core.enums import SessionChannel, SessionSort, SessionStatus, SortDirection
@@ -127,5 +128,10 @@ async def delete_session(
     service: SessionServiceDep,
     context: RequestCtx,
     actor: RequireSessionWrite,
+    request: Request,
+    background: BackgroundTasks,
 ) -> None:
     await service.delete(session_id, actor, context)
+    # The delete withdrew this conversation's reports in the same transaction
+    # (a trigger, ADR-071); their files go after the response (M7).
+    background.add_task(remove_withdrawn_report_files, request.app)

@@ -1,0 +1,61 @@
+{# One conversation, whole (ReportScope.SESSION). #}
+<section>
+  <h2>Summary</h2>
+  <p class="lede">{{ report.summary }}</p>
+  {{ ui.stat_grid(report.facts) }}
+</section>
+
+<section>
+  <h2>Risk, message by message</h2>
+  {% if report.risk_points %}
+  <figure class="chart-figure">
+    {{ ui.risk_legend() }}
+    {{ figures.risk }}
+    <figcaption>{{ report.risk_caption }}</figcaption>
+  </figure>
+  {% else %}
+  <p class="empty">{{ report.risk_caption }}</p>
+  {% endif %}
+</section>
+
+<section>
+  <h3>Emotions</h3>
+  {% if report.emotions %}
+  <figure class="chart-figure">
+    {{ figures.emotions }}
+    <figcaption>{{ report.emotion_caption }}</figcaption>
+  </figure>
+  {% else %}
+  <p class="empty">{{ report.emotion_caption }}</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>High-risk messages</h2>
+  {% if report.flagged %}
+  <p class="muted small">Each is shown in full, with its notes, in the conversation below.</p>
+  <ol class="index">
+    {% for item in report.flagged %}
+    <li>
+      <a href="#{{ item.anchor }}">Message {{ item.number }}</a>
+      <span class="muted">{{ item.when }} · {{ item.emotion }}</span>
+      {% if item.reviewed %}<span class="badge reviewed">Reviewed</span>{% else %}<span class="badge awaiting">Awaiting review</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="empty">No message in this conversation counts as high risk.</p>
+  {% endif %}
+</section>
+
+<section class="starts-page">
+  <h2>The conversation</h2>
+  {{ ui.highlight_legend() }}
+  <div class="log">
+    {% for m in report.messages %}
+      {{ ui.message(m) }}
+    {% else %}
+      <p class="empty">This conversation has no messages.</p>
+    {% endfor %}
+  </div>
+</section>

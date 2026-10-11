@@ -15,8 +15,8 @@ it does not diagnose, and it does not replace a clinician.
 
 |                    |                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------- |
-| **Current module** | M2 — App shell & navigation ✅                                                    |
-| **Next module**    | M3 — Conversation manager                                                         |
+| **Current module** | M7 — Reports (M7a API, M7b web), delivered for acceptance                         |
+| **Next module**    | M8 — Search & filters                                                             |
 | **AI provider**    | `mock` (deterministic). MentalBERT lands in Semester 2 behind the same interface. |
 
 ---
@@ -145,8 +145,8 @@ containers
 | M3      | Conversation manager                        | ✅         |
 | M4      | AI service layer                            | ✅         |
 | M5      | Conversation analysis (M5a backend, M5b UI) | ✅         |
-| M6      | Analytics & dashboard (M6a backend, M6b UI) | 🟡         |
-| M7      | Reports                                     |            |
+| M6      | Analytics & dashboard (M6a backend, M6b UI) | ✅         |
+| M7      | Reports (M7a backend, M7b UI)               | 🟡         |
 | M8      | Search & filters                            |            |
 | M9      | Settings & governance                       |            |
 | M10     | Hardening & deploy                          |            |

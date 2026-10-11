@@ -47,6 +47,7 @@ jobs:
       JWT_SECRET_KEY: continuous-integration-secret-value-not-used-anywhere
       MAILER: console
       SALIENCE_RUN_INTEGRATION: '1'
+      SALIENCE_REQUIRE_CHROMIUM: '1'
 
     steps:
       - uses: actions/checkout@v4
@@ -61,6 +62,12 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+
+      # Reports (M7) are printed by Playwright's Chromium (ADR-017, ADR-070).
+      # SALIENCE_REQUIRE_CHROMIUM below makes its tests fail, not skip, if the
+      # browser is missing.
+      - name: Install Chromium for PDF reports
+        run: python -m playwright install --with-deps chromium
 
       - name: Ruff (lint)
         run: ruff check .

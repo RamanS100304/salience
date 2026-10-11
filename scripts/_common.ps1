@@ -160,7 +160,7 @@ function Assert-EnvFile {
     because the scripts run the virtualenv's own interpreter.
 #>
 function Assert-BackendDependencies {
-    $probe = 'import argon2, jwt, fastapi, sqlalchemy, asyncpg, psycopg, alembic, structlog, pydantic_settings, tzdata'
+    $probe = 'import argon2, jwt, fastapi, sqlalchemy, asyncpg, psycopg, alembic, structlog, pydantic_settings, tzdata, jinja2, playwright'
 
     if ((Test-NativeExitCode -Command (Get-VenvPython) -Arguments @('-c', $probe)) -eq 0) {
         return
@@ -181,4 +181,16 @@ function Assert-BackendDependencies {
         Stop-WithHint 'Dependencies are still missing after installing.' 'Run .\scripts\bootstrap.ps1 and read the output.'
     }
     Write-Ok 'dependencies brought up to date'
+}
+
+<#
+    Whether Playwright's Chromium is installed, which PDF reports need (M7).
+
+    Asked through a Python module rather than a -c probe: Windows PowerShell 5.1
+    strips quotes from a native call's arguments, and a probe with a string in
+    it then fails on a machine that is fine. The exit code is the whole signal.
+    Never fatal: everything but reports works without it.
+#>
+function Test-ReportBrowser {
+    return ((Test-NativeExitCode -Command (Get-VenvPython) -Arguments @('-m', 'app.reporting.check')) -eq 0)
 }

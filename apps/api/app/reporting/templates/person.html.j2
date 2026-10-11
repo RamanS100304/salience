@@ -1,0 +1,92 @@
+{# One person over a date range (ReportScope.PERSON): timeline and flagged messages (ADR-068). #}
+<section>
+  <h2>Overview</h2>
+  <div class="direction">
+    {% if report.direction == "rising" %}
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M6 3h7v7" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    {% elif report.direction == "falling" %}
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 6v7H6" fill="none" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    {% else %}
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M10 4l4 4-4 4" fill="none" stroke="#52525b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    {% endif %}
+    <div>
+      <div class="word">{{ report.direction_word }}</div>
+      <div class="muted">{{ report.direction_sentence }}</div>
+    </div>
+  </div>
+  {{ ui.stat_grid(report.facts) }}
+</section>
+
+<section>
+  <h2>Risk levels over time</h2>
+  <figure class="chart-figure">
+    {{ figures.columns }}
+    <figcaption>{{ report.columns_caption }}</figcaption>
+  </figure>
+  {% if report.columns_table.rows %}
+  <table class="data">
+    <thead><tr>{% for h in report.columns_table.headers %}<th{% if loop.index0 in report.columns_table.numeric %} class="num"{% endif %}>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in report.columns_table.rows %}
+      <tr>{% for cell in row %}<td{% if loop.index0 in report.columns_table.numeric %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">{{ report.period_noun | capitalize }}s with no analysed message are left out of the table.</p>
+  {% endif %}
+</section>
+
+<section>
+  <h3>Emotions</h3>
+  {% if report.emotions %}
+  <figure class="chart-figure">
+    {{ figures.emotions }}
+    <figcaption>{{ report.emotion_caption }}</figcaption>
+  </figure>
+  {% else %}
+  <p class="empty">{{ report.emotion_caption }}</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Conversations</h2>
+  {% if report.conversations %}
+  <p class="muted small">Newest first. Each is compared with the one before it by the highest level it reached.{% if report.summaries_omitted %} The {{ report.summaries_omitted }} oldest are listed without a summary.{% endif %}</p>
+  <div class="timeline">
+    {% for c in report.conversations %}
+    <div class="conversation">
+      <div class="conversation-head">
+        <span class="conversation-title">{{ c.title }}</span>
+        <span class="muted small">{{ c.when }}</span>
+      </div>
+      <div class="conversation-meta">{{ c.messages }}</div>
+      <div class="badges">
+        {% if c.peak_level %}{{ ui.risk_badge(c.peak_level, prefix="Reached ", uncertain=c.peak_uncertain) }}{% else %}<span class="badge">Not analysed</span>{% endif %}
+        {% if c.step %}<span class="badge">{{ c.step }}</span>{% endif %}
+        {% if c.high_risk %}<span class="badge">{{ c.high_risk }} high-risk</span>{% endif %}
+        {% if c.awaiting_review %}<span class="badge awaiting">{{ c.awaiting_review }} awaiting review</span>{% endif %}
+      </div>
+      {% if c.summary %}<p class="conversation-summary">{{ c.summary }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">This person had no conversation in this range.</p>
+  {% endif %}
+</section>
+
+<section class="starts-page">
+  <h2>High-risk messages</h2>
+  {% if report.flagged %}
+  <p class="muted small">Oldest first, each with the message before and after it.{% if report.flagged_note %} {{ report.flagged_note }}{% endif %}</p>
+  {{ ui.highlight_legend() }}
+  {% for run in report.flagged %}
+  <div class="context">
+    <div class="context-title">{{ run.conversation }} · {{ run.day }}</div>
+    {% for m in run.messages %}{{ ui.message(m) }}{% endfor %}
+  </div>
+  {% endfor %}
+  {% else %}
+  <p class="empty">No message from this person counts as high risk in this range.</p>
+  {% endif %}
+</section>

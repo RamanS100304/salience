@@ -572,6 +572,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report history
+         * @description Newest first. The caller's own, or everyone's for `report:read_all`.
+         */
+        get: operations["list_reports_api_v1_reports_get"];
+        put?: never;
+        /**
+         * Ask for a report
+         * @description Records the report as PENDING and answers at once; the PDF is made after the response. Follow it with GET /reports/{id}.
+         */
+        post: operations["request_report_api_v1_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One report */
+        get: operations["get_report_api_v1_reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{report_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a report
+         * @description The PDF, as an attachment. Every download is recorded in the audit log.
+         */
+        get: operations["download_report_api_v1_reports__report_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions": {
         parameters: {
             query?: never;
@@ -1051,6 +1112,25 @@ export interface components {
              * @description At least 12 characters. Length beats complexity.
              */
             new_password: string;
+        };
+        /** ConversationReportRequest */
+        ConversationReportRequest: {
+            /**
+             * Scope
+             * @constant
+             */
+            scope: "SESSION";
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Timezone
+             * @description IANA zone every time is drawn in. Default: the caller's settings
+             * @example Asia/Kolkata
+             */
+            timezone?: string | null;
         };
         /** ConversationSessionCreate */
         ConversationSessionCreate: {
@@ -1671,6 +1751,12 @@ export interface components {
             items: components["schemas"]["PredictionRead"][];
             meta: components["schemas"]["PageMeta"];
         };
+        /** Page[ReportRead] */
+        Page_ReportRead_: {
+            /** Items */
+            items: components["schemas"]["ReportRead"][];
+            meta: components["schemas"]["PageMeta"];
+        };
         /** Page[ReviewerNoteRead] */
         Page_ReviewerNoteRead_: {
             /** Items */
@@ -1700,7 +1786,7 @@ export interface components {
          * @description A single capability. Endpoints and UI gates are expressed in these.
          * @enum {string}
          */
-        Permission: "person:read_all" | "person:read_own" | "person:write" | "person:write_all" | "person:delete" | "session:write" | "message:write" | "analysis:run" | "model:read" | "note:write" | "note:moderate" | "tag:write" | "report:generate" | "user:manage" | "audit:read";
+        Permission: "person:read_all" | "person:read_own" | "person:write" | "person:write_all" | "person:delete" | "session:write" | "message:write" | "analysis:run" | "model:read" | "note:write" | "note:moderate" | "tag:write" | "report:generate" | "report:read_all" | "user:manage" | "audit:read";
         /**
          * PersonAnalytics
          * @description One subject over time.
@@ -1815,6 +1901,37 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** PersonReportRequest */
+        PersonReportRequest: {
+            /**
+             * End Date
+             * @description Last local day, inclusive. Default: today in `timezone`
+             */
+            end_date?: string | null;
+            /** @description The trend's buckets. Default: day up to 31 days, week up to 183, else month */
+            granularity?: components["schemas"]["Granularity"] | null;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /**
+             * Scope
+             * @constant
+             */
+            scope: "PERSON";
+            /**
+             * Start Date
+             * @description First local day, inclusive. Default: 29 days before the end
+             */
+            start_date?: string | null;
+            /**
+             * Timezone
+             * @description IANA zone every time is drawn in. Default: the caller's settings
+             * @example Asia/Kolkata
+             */
+            timezone?: string | null;
         };
         /**
          * PersonSort
@@ -2019,6 +2136,119 @@ export interface components {
              */
             password: string;
         };
+        /**
+         * ReportRead
+         * @description A report: what it is about, where it is in its lifecycle, and its file.
+         */
+        ReportRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Downloadable
+             * @description READY: the file can be downloaded now
+             */
+            downloadable: boolean;
+            /**
+             * Error Code
+             * @description REPORT_RENDER_FAILED, REPORT_TIMEOUT, REPORT_SOURCE_UNAVAILABLE or REPORT_INTERRUPTED
+             */
+            error_code: string | null;
+            /** Failed At */
+            failed_at: string | null;
+            /**
+             * Failure
+             * @description What a failure means, in a sentence
+             */
+            failure: string | null;
+            /** File Size Bytes */
+            file_size_bytes: number | null;
+            /**
+             * Filename
+             * @description The name the download is offered under
+             */
+            filename: string;
+            /** Generated At */
+            generated_at: string | null;
+            granularity: components["schemas"]["Granularity"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Page Count */
+            page_count: number | null;
+            /**
+             * Person Code
+             * @description The person's code when the report was requested
+             */
+            person_code: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /**
+             * Range End
+             * @description A person report's last local day
+             */
+            range_end: string | null;
+            /**
+             * Range Start
+             * @description A person report's first local day
+             */
+            range_start: string | null;
+            /**
+             * Requested By
+             * Format: uuid
+             */
+            requested_by: string;
+            /** Requested By Name */
+            requested_by_name: string;
+            scope: components["schemas"]["ReportScope"];
+            /** Session Id */
+            session_id: string | null;
+            /**
+             * Session Title
+             * @description The conversation's title when the report was requested
+             */
+            session_title: string | null;
+            /** Started At */
+            started_at: string | null;
+            status: components["schemas"]["ReportStatus"];
+            /**
+             * Timezone
+             * @description The zone every time in the report is drawn in
+             */
+            timezone: string;
+            /** Withdrawn At */
+            withdrawn_at: string | null;
+        };
+        /**
+         * ReportScope
+         * @description What a report is about (M7).
+         *
+         *     ``SESSION`` is one conversation, whole. ``PERSON`` is one person over a
+         *     date range. §4.1 also planned ``GLOBAL``, a report on the whole workspace;
+         *     M7 builds the two a clinician asked for, and a third scope is a new value
+         *     here and a new document builder, nothing else (ADR-068).
+         * @enum {string}
+         */
+        ReportScope: "SESSION" | "PERSON";
+        /**
+         * ReportStatus
+         * @description A report's lifecycle (ADR-067), the prediction's pattern (ADR-003) extended.
+         *
+         *     ``PENDING`` → ``GENERATING`` → ``READY`` or ``FAILED``. ``WITHDRAWN`` is
+         *     reached from any state when the person or the conversation it describes is
+         *     deleted (ADR-071), and is final. A trigger in migration ``0008`` refuses
+         *     every other move, so the lifecycle is a property of the table and not only
+         *     of this code.
+         * @enum {string}
+         */
+        ReportStatus: "PENDING" | "GENERATING" | "READY" | "FAILED" | "WITHDRAWN";
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
             /**
@@ -2782,6 +3012,7 @@ export type SchemaAnnotator = components['schemas']['Annotator'];
 export type SchemaAppliedTag = components['schemas']['AppliedTag'];
 export type SchemaAttentionItem = components['schemas']['AttentionItem'];
 export type SchemaChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
+export type SchemaConversationReportRequest = components['schemas']['ConversationReportRequest'];
 export type SchemaConversationSessionCreate = components['schemas']['ConversationSessionCreate'];
 export type SchemaConversationSessionRead = components['schemas']['ConversationSessionRead'];
 export type SchemaConversationSessionUpdate = components['schemas']['ConversationSessionUpdate'];
@@ -2813,6 +3044,7 @@ export type SchemaPageMeta = components['schemas']['PageMeta'];
 export type SchemaPageConversationSessionRead = components['schemas']['Page_ConversationSessionRead_'];
 export type SchemaPagePersonRead = components['schemas']['Page_PersonRead_'];
 export type SchemaPagePredictionRead = components['schemas']['Page_PredictionRead_'];
+export type SchemaPageReportRead = components['schemas']['Page_ReportRead_'];
 export type SchemaPageReviewerNoteRead = components['schemas']['Page_ReviewerNoteRead_'];
 export type SchemaPageReviewerNoteRevisionRead = components['schemas']['Page_ReviewerNoteRevisionRead_'];
 export type SchemaPageTagRead = components['schemas']['Page_TagRead_'];
@@ -2822,6 +3054,7 @@ export type SchemaPersonAnalytics = components['schemas']['PersonAnalytics'];
 export type SchemaPersonCreate = components['schemas']['PersonCreate'];
 export type SchemaPersonRead = components['schemas']['PersonRead'];
 export type SchemaPersonReference = components['schemas']['PersonReference'];
+export type SchemaPersonReportRequest = components['schemas']['PersonReportRequest'];
 export type SchemaPersonSort = components['schemas']['PersonSort'];
 export type SchemaPersonUpdate = components['schemas']['PersonUpdate'];
 export type SchemaPredictionError = components['schemas']['PredictionError'];
@@ -2833,6 +3066,9 @@ export type SchemaReadinessCheck = components['schemas']['ReadinessCheck'];
 export type SchemaReadinessResponse = components['schemas']['ReadinessResponse'];
 export type SchemaRefreshRequest = components['schemas']['RefreshRequest'];
 export type SchemaRegisterRequest = components['schemas']['RegisterRequest'];
+export type SchemaReportRead = components['schemas']['ReportRead'];
+export type SchemaReportScope = components['schemas']['ReportScope'];
+export type SchemaReportStatus = components['schemas']['ReportStatus'];
 export type SchemaResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
 export type SchemaReviewNote = components['schemas']['ReviewNote'];
 export type SchemaReviewerNoteCreate = components['schemas']['ReviewerNoteCreate'];
@@ -4723,6 +4959,275 @@ export interface operations {
                 };
             };
             /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_reports_api_v1_reports_get: {
+        parameters: {
+            query?: {
+                /** @description Everyone's reports, for a holder of `report:read_all`; ignored otherwise */
+                everyone?: boolean;
+                /** @description 1-based page number */
+                page?: number;
+                /** @description Items per page */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ReportRead_"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    request_report_api_v1_reports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional retry token, unique per user. Repeating a request with the same key returns the report the first request made, with status 200 instead of 202, rather than making a second. Reusing a key for a different report is refused with 409 IDEMPOTENCY_KEY_REUSED. Mint one per click, once. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationReportRequest"] | components["schemas"]["PersonReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Replayed: this key already made a report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRead"];
+                };
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRead"];
+                };
+            };
+            /** @description No such person or conversation, or not one the caller may read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description INVALID_TIMEZONE, INVALID_DATE_RANGE or DATE_RANGE_TOO_LONG */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description REPORT_QUEUE_FULL */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get_report_api_v1_reports__report_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRead"];
+                };
+            };
+            /** @description No such report, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    download_report_api_v1_reports__report_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description No such report, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description REPORT_NOT_READY or REPORT_WITHDRAWN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description REPORT_FILE_MISSING */
             500: {
                 headers: {
                     [name: string]: unknown;

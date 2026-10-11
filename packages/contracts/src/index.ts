@@ -208,3 +208,21 @@ export type RiskDirection = NonNullable<Schemas['AttentionItem']['direction']>;
 export type ReviewNote = Schemas['ReviewNote'];
 export type FlaggedMessage = Schemas['FlaggedMessage'];
 export type AttentionItem = Schemas['AttentionItem'];
+
+// --------------------------------------------------------- M7: reports
+//
+// A report is asked for (`POST /reports`, 202, PENDING), made after the
+// response, and followed with `GET /reports/{id}` to READY, FAILED or
+// WITHDRAWN (ADR-067). The request is a union discriminated on `scope`: a
+// conversation, whole, or a person over local dates (ADR-068). A report is its
+// requester's; `report:read_all` (Admin) sees everyone's (ADR-072). It is
+// withdrawn, and can no longer be downloaded, once what it describes is
+// deleted (ADR-071).
+
+export type ReportScope = Schemas['ReportScope'];
+export type ReportStatus = Schemas['ReportStatus'];
+export type ConversationReportRequest = Schemas['ConversationReportRequest'];
+export type PersonReportRequest = Schemas['PersonReportRequest'];
+export type ReportRequest = ConversationReportRequest | PersonReportRequest;
+export type Report = Schemas['ReportRead'];
+export type ReportPage = Schemas['Page_ReportRead_'];

@@ -8,11 +8,12 @@ configuration change (ADR-005).
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import Depends, Query, Request
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,18 +27,21 @@ from app.core.constants import (
     MAX_PAGE_SIZE,
 )
 from app.core.context import RequestContext
-from app.core.database import get_session
+from app.core.database import get_session, get_sessionmaker
 from app.core.exceptions import (
     AuthenticationError,
     AuthorizationError,
     ServiceUnavailableError,
 )
+from app.core.logging import get_logger
 from app.core.pagination import CursorParams, PageParams
 from app.core.permissions import Permission, Role, has_permission
 from app.core.security import AccessTokenClaims, decode_access_token
 from app.mail.contracts import Mailer
 from app.mail.registry import get_mailer
 from app.models.user import User
+from app.reporting.renderer import ChromiumRenderer, PdfRenderer
+from app.reporting.runner import ReportRunner
 from app.repositories.analytics_repository import AnalyticsRepository
 from app.repositories.annotation_repository import AnnotationRepository
 from app.repositories.audit_repository import AuditRepository
@@ -50,9 +54,11 @@ from app.repositories.model_version_repository import ModelVersionRepository
 from app.repositories.note_repository import ReviewerNoteRepository
 from app.repositories.person_repository import PersonRepository
 from app.repositories.prediction_repository import PredictionRepository
+from app.repositories.report_content_repository import ReportContentRepository
+from app.repositories.report_repository import ReportRepository
 from app.repositories.session_repository import ConversationSessionRepository
 from app.repositories.tag_repository import TagRepository
-from app.repositories.unit_of_work import SqlAlchemyUnitOfWork, UnitOfWork
+from app.repositories.unit_of_work import SqlAlchemySnapshot, SqlAlchemyUnitOfWork, UnitOfWork
 from app.repositories.user_repository import UserRepository
 from app.services.analysis_service import AnalysisService
 from app.services.analytics_service import AnalyticsService
@@ -61,9 +67,14 @@ from app.services.auth_service import AuthService
 from app.services.message_service import MessageService
 from app.services.note_service import NoteService
 from app.services.person_service import PersonService
+from app.services.report_service import ReportGenerator, ReportMaintenance, ReportService
 from app.services.session_service import SessionService
 from app.services.tag_service import TagService
 from app.services.user_service import UserService
+from app.storage.contracts import StorageBackend
+from app.storage.registry import UnknownStorageBackendError, build_storage
+
+logger = get_logger(__name__)
 
 # --------------------------------------------------------------------- core --
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -204,6 +215,107 @@ def get_analysis_pipeline(request: Request) -> AnalysisPipeline:
 AnalysisPipelineDep = Annotated[AnalysisPipeline, Depends(get_analysis_pipeline)]
 
 
+# ------------------------------------------------------------------ reports --
+# Storage, the renderer and the runner are process-wide, built once and kept on
+# ``app.state`` (like the AI pipeline), so each application instance — and each
+# test that builds one — has its own. The lifespan builds them at startup; the
+# lazy paths below cover an application driven without its lifespan.
+def storage_for(app: FastAPI) -> StorageBackend:
+    state = app.state
+    storage: StorageBackend | None = getattr(state, "storage", None)
+    if storage is None:
+        try:
+            storage = build_storage(state.settings)
+        except UnknownStorageBackendError as exc:
+            raise ServiceUnavailableError(str(exc), code="STORAGE_UNAVAILABLE") from exc
+        state.storage = storage
+    return storage
+
+
+def renderer_for(app: FastAPI) -> PdfRenderer:
+    state = app.state
+    renderer: PdfRenderer | None = getattr(state, "pdf_renderer", None)
+    if renderer is None:
+        renderer = ChromiumRenderer()
+        state.pdf_renderer = renderer
+    return renderer
+
+
+def maintenance_for(app: FastAPI, session: AsyncSession) -> ReportMaintenance:
+    settings: Settings = app.state.settings
+    return ReportMaintenance(
+        reports=ReportRepository(session),
+        storage=storage_for(app),
+        audit=AuditService(AuditRepository(session)),
+        uow=SqlAlchemyUnitOfWork(session),
+        timeout_seconds=settings.REPORT_TIMEOUT_SECONDS,
+    )
+
+
+def runner_for(app: FastAPI) -> ReportRunner:
+    """The process's report runner, whose job composes a generator per report.
+
+    A generation outlives the request that asked for it, so it cannot use the
+    request's session: each opens its own, and closes it when done.
+    """
+    state = app.state
+    runner: ReportRunner | None = getattr(state, "report_runner", None)
+    if runner is not None:
+        return runner
+    settings: Settings = state.settings
+
+    async def generate(report_id: uuid.UUID) -> None:
+        async with get_sessionmaker()() as session:
+            generator = ReportGenerator(
+                reports=ReportRepository(session),
+                accounts=UserRepository(session),
+                analytics=AnalyticsService(
+                    AnalyticsRepository(session), max_range_days=settings.ANALYTICS_MAX_RANGE_DAYS
+                ),
+                content=ReportContentRepository(session),
+                snapshot=SqlAlchemySnapshot(session),
+                renderer=renderer_for(app),
+                storage=storage_for(app),
+                audit=AuditService(AuditRepository(session)),
+                uow=SqlAlchemyUnitOfWork(session),
+                timeout_seconds=settings.REPORT_TIMEOUT_SECONDS,
+            )
+            await generator.generate(report_id)
+
+    runner = ReportRunner(generate, concurrency=settings.REPORT_MAX_CONCURRENT)
+    state.report_runner = runner
+    return runner
+
+
+async def remove_withdrawn_report_files(app: FastAPI) -> None:
+    """After a deletion has withdrawn reports: remove their files (ADR-071).
+
+    Run as a background task, after the response, in a session of its own.
+    Never raises: a file left behind is removed by the next sweep, and is
+    never served in between, because a withdrawn report is never downloadable.
+    """
+    try:
+        async with get_sessionmaker()() as session:
+            await maintenance_for(app, session).remove_withdrawn_files()
+    except Exception:
+        logger.exception("report_file_sweep_failed")
+
+
+def get_storage(request: Request) -> StorageBackend:
+    return storage_for(request.app)
+
+
+def get_report_runner(request: Request) -> ReportRunner:
+    return runner_for(request.app)
+
+
+def get_report_repository(session: DbSession) -> ReportRepository:
+    return ReportRepository(session)
+
+
+ReportRunnerDep = Annotated[ReportRunner, Depends(get_report_runner)]
+
+
 # ------------------------------------------------------------------ services
 def get_auth_service(  # noqa: PLR0917 - FastAPI resolves these by name, never positionally
     users: Annotated[UserRepository, Depends(get_user_repository)],
@@ -331,6 +443,22 @@ def get_analytics_service(
     return AnalyticsService(analytics, max_range_days=settings.ANALYTICS_MAX_RANGE_DAYS)
 
 
+def get_report_service(
+    reports: Annotated[ReportRepository, Depends(get_report_repository)],
+    storage: Annotated[StorageBackend, Depends(get_storage)],
+    audit: Annotated[AuditService, Depends(get_audit_service)],
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+    settings: AppSettings,
+) -> ReportService:
+    return ReportService(
+        reports=reports,
+        storage=storage,
+        audit=audit,
+        uow=uow,
+        max_range_days=settings.ANALYTICS_MAX_RANGE_DAYS,
+    )
+
+
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AuditServiceDep = Annotated[AuditService, Depends(get_audit_service)]
@@ -341,6 +469,7 @@ AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
 NoteServiceDep = Annotated[NoteService, Depends(get_note_service)]
 TagServiceDep = Annotated[TagService, Depends(get_tag_service)]
 AnalyticsServiceDep = Annotated[AnalyticsService, Depends(get_analytics_service)]
+ReportServiceDep = Annotated[ReportService, Depends(get_report_service)]
 
 
 # --------------------------------------------------------------------- auth --

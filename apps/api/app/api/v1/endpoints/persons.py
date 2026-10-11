@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 
 from app.api.deps import (
     CurrentUserDep,
@@ -19,6 +19,7 @@ from app.api.deps import (
     PersonServiceDep,
     RequestCtx,
     SessionServiceDep,
+    remove_withdrawn_report_files,
     require_permission,
 )
 from app.core.enums import PersonSort, SessionSort, SessionStatus, SortDirection
@@ -159,5 +160,10 @@ async def delete_person(
     service: PersonServiceDep,
     context: RequestCtx,
     actor: RequirePersonDelete,
+    request: Request,
+    background: BackgroundTasks,
 ) -> None:
     await service.delete(person_id, actor, context)
+    # The delete withdrew this person's reports in the same transaction (a
+    # trigger, ADR-071); their files go after the response (M7).
+    background.add_task(remove_withdrawn_report_files, request.app)

@@ -1,0 +1,257 @@
+/*
+ * Print styles for a Salience report. Light on white: a report is printed and
+ * photocopied, so the app's dark default does not apply here. The page size and
+ * margins are set by the renderer (A4), so the running header and footer have
+ * room; nothing here may set @page margins.
+ */
+:root {
+  --ink: #18181b;
+  --ink-2: #3f3f46;
+  --muted: #52525b;
+  --subtle: #71717a;
+  --rule: #e4e4e7;
+  --wash: #f4f4f5;
+  --paper: #ffffff;
+  --brand: #4f46e5;
+  --high: #e11d48;
+  --medium: #d97706;
+  --low: #059669;
+  --uncertain: #b45309;
+}
+
+* { box-sizing: border-box; }
+
+html {
+  font-family: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 9.5pt;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+  font-feature-settings: 'tnum' 1;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body { margin: 0; }
+
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+
+h2 {
+  font-size: 13pt;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding-bottom: 5pt;
+  border-bottom: 1px solid var(--rule);
+  margin: 20pt 0 10pt;
+  break-after: avoid;
+}
+
+h3 {
+  font-size: 10pt;
+  font-weight: 600;
+  margin: 12pt 0 6pt;
+  break-after: avoid;
+}
+
+.eyebrow {
+  font-size: 7.5pt;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.lede { font-size: 10.5pt; line-height: 1.55; color: var(--ink-2); max-width: 150mm; }
+.muted { color: var(--muted); }
+.small { font-size: 8pt; }
+
+/* ------------------------------------------------------------------ cover */
+.cover {
+  min-height: 245mm;
+  display: flex;
+  flex-direction: column;
+  break-after: page;
+}
+.brand { display: flex; align-items: center; gap: 7pt; font-weight: 600; font-size: 11pt; }
+.brand-mark { width: 16pt; height: 16pt; }
+.cover-title { margin-top: 34mm; }
+.cover-title h1 { font-size: 30pt; font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; margin-top: 6pt; }
+.cover-title .subtitle { font-size: 15pt; color: var(--ink-2); margin-top: 4pt; }
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4pt 16pt;
+  margin-top: 14mm;
+}
+.facts dt { color: var(--muted); }
+.facts dd { font-weight: 500; }
+
+.disclaimer {
+  margin-top: 12mm;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  border-radius: 6pt;
+  padding: 9pt 12pt;
+  display: flex;
+  gap: 9pt;
+}
+.disclaimer svg { flex: none; width: 13pt; height: 13pt; margin-top: 1pt; }
+.disclaimer strong { display: block; margin-bottom: 2pt; }
+
+.reading { margin-top: 9mm; }
+.reading ul { padding-left: 12pt; margin-top: 4pt; color: var(--ink-2); }
+.reading li { margin-bottom: 2pt; }
+
+.models { margin-top: auto; padding-top: 10mm; color: var(--muted); font-size: 8pt; }
+.models p + p { margin-top: 1pt; }
+
+/* ------------------------------------------------------------------ facts */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8pt;
+  margin: 10pt 0 4pt;
+}
+.stat {
+  border: 1px solid var(--rule);
+  border-radius: 6pt;
+  padding: 7pt 9pt;
+  break-inside: avoid;
+}
+.stat .value { font-size: 12pt; font-weight: 600; margin-top: 1pt; }
+.stat .note { font-size: 8pt; color: var(--muted); }
+
+.direction {
+  display: flex;
+  align-items: center;
+  gap: 10pt;
+  border: 1px solid var(--rule);
+  border-radius: 6pt;
+  padding: 9pt 12pt;
+  margin-top: 6pt;
+}
+.direction .word { font-size: 12pt; font-weight: 600; }
+.direction svg { width: 16pt; height: 16pt; flex: none; }
+
+/* ---------------------------------------------------------------- figures */
+figure.chart-figure { margin: 6pt 0 10pt; break-inside: avoid; }
+figure.chart-figure figcaption { color: var(--muted); font-size: 8.5pt; margin-top: 4pt; }
+svg.chart { display: block; overflow: visible; }
+.legend { display: flex; flex-wrap: wrap; gap: 4pt 14pt; color: var(--muted); font-size: 8pt; margin-bottom: 4pt; }
+.legend span { display: inline-flex; align-items: center; gap: 4pt; }
+.legend svg { width: 9pt; height: 9pt; }
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8pt;
+  margin-top: 6pt;
+}
+table.data th, table.data td { padding: 3pt 6pt; border-bottom: 1px solid var(--rule); text-align: left; }
+table.data th { color: var(--muted); font-weight: 500; }
+table.data .num { text-align: right; }
+table.data tr { break-inside: avoid; }
+
+/* ------------------------------------------------------------------ badges */
+.badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4pt; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3pt;
+  border: 1px solid var(--rule);
+  border-radius: 99pt;
+  padding: 0.5pt 6pt;
+  font-size: 7.5pt;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.badge svg { width: 8pt; height: 8pt; }
+.badge.risk-High { border-color: #fecdd3; background: #fff1f2; }
+.badge.risk-Medium { border-color: #fde68a; background: #fffbeb; }
+.badge.risk-Low { border-color: #a7f3d0; background: #ecfdf5; }
+.badge.uncertain { border-color: #fcd34d; background: #fffbeb; }
+.badge .unsure { color: var(--uncertain); font-weight: 600; }
+.badge.reviewed { border-color: #c7d2fe; background: #eef2ff; }
+.badge.awaiting { border-color: #fecdd3; background: #fff; }
+.badge.tag { background: var(--wash); }
+
+/* ---------------------------------------------------------------- messages */
+.log { margin-top: 6pt; }
+.msg {
+  padding: 7pt 0 7pt 10pt;
+  border-left: 2px solid var(--rule);
+  margin-bottom: 4pt;
+  break-inside: avoid;
+}
+.msg.subject { border-left-color: var(--brand); }
+.msg.flag { border-left-color: var(--high); background: #fffafa; }
+.msg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4pt 8pt; margin-bottom: 2pt; }
+.msg-num { font-weight: 600; min-width: 18pt; }
+.msg-speaker { font-weight: 500; }
+.msg-time { color: var(--muted); }
+.msg-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.msg.counselor .msg-text, .msg.system .msg-text { color: var(--ink-2); }
+mark { background: none; color: inherit; padding: 0 1pt; border-radius: 2pt; text-decoration-thickness: 1.3pt; text-underline-offset: 2pt; }
+mark.risk_driver { background: rgba(225, 29, 72, 0.13); text-decoration: underline solid #e11d48; }
+mark.protective { background: rgba(5, 150, 105, 0.13); text-decoration: underline dashed #059669; }
+mark.emotion_driver { background: rgba(124, 58, 237, 0.12); text-decoration: underline dotted #7c3aed; }
+
+.callout {
+  display: flex;
+  gap: 6pt;
+  margin-top: 4pt;
+  padding: 5pt 8pt;
+  border-radius: 5pt;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  font-size: 8.5pt;
+}
+.callout svg { flex: none; width: 10pt; height: 10pt; margin-top: 1.5pt; }
+.callout strong { font-weight: 600; }
+
+.notes { margin-top: 5pt; display: grid; gap: 4pt; }
+.note { background: var(--wash); border-radius: 5pt; padding: 5pt 8pt; font-size: 8.5pt; }
+.note-head { color: var(--muted); font-size: 7.5pt; margin-bottom: 1pt; }
+.note-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.context { margin: 8pt 0 14pt; break-inside: avoid; }
+.context-title { font-size: 8pt; color: var(--muted); margin-bottom: 3pt; }
+.context .msg:not(.flag) { opacity: 0.85; }
+
+.timeline { display: grid; gap: 6pt; }
+.conversation {
+  border: 1px solid var(--rule);
+  border-radius: 6pt;
+  padding: 8pt 10pt;
+  break-inside: avoid;
+}
+.conversation-head { display: flex; justify-content: space-between; gap: 10pt; align-items: baseline; }
+.conversation-title { font-weight: 600; }
+.conversation-meta { color: var(--muted); font-size: 8pt; margin-top: 1pt; }
+.conversation .badges { margin-top: 4pt; }
+.conversation-summary { margin-top: 5pt; color: var(--ink-2); }
+
+/* Row by row, not in columns: a reader goes left to right, so message 3, 5
+   and 7 must read 3, 5 / 7 and not 3, 7 / 5. */
+.index {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 16pt;
+  padding-left: 0;
+  list-style: none;
+}
+.index li { break-inside: avoid; padding: 2pt 0; display: flex; gap: 6pt; align-items: center; }
+.index a { color: var(--ink); text-decoration: none; font-weight: 500; }
+
+.legend-strip { display: flex; flex-wrap: wrap; gap: 4pt 14pt; font-size: 8pt; color: var(--muted); margin: 2pt 0 8pt; }
+.legend-strip mark { padding: 0 2pt; color: var(--ink); }
+
+.empty { color: var(--muted); padding: 8pt 0; }
+
+/* The log and the flagged messages start a page: a section heading must not
+   be left at the foot of the one before. */
+.starts-page { break-before: page; }
+.starts-page > h2:first-child { margin-top: 0; }
+.stat .value { font-size: 11pt; }

@@ -46,6 +46,9 @@ class Permission(StrEnum):
 
     # Outputs
     REPORT_GENERATE = "report:generate"
+    #: See and download reports other people requested (M7, ADR-072). Admin only:
+    #: a report is its requester's, and every other role sees its own.
+    REPORT_READ_ALL = "report:read_all"
 
     # Governance
     USER_MANAGE = "user:manage"

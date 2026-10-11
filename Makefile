@@ -13,6 +13,7 @@ help: ## Show this help
 bootstrap: ## Install every dependency (run once, after cloning)
 	pnpm install
 	cd $(API) && python -m venv .venv && ./.venv/bin/pip install --upgrade pip && ./.venv/bin/pip install -e ".[dev]"
+	cd $(API) && ./.venv/bin/python -m playwright install chromium
 
 dev: ## Run API and web together
 	@echo "Starting API on :8000 and web on :3000 …"
