@@ -138,3 +138,19 @@ export function toTimeline(rows: readonly SessionAnalyticsRow[]): TimelineEntry[
   });
   return entries.reverse();
 }
+
+/**
+ * Whether a conversation's highest rating is a High the model was unsure of.
+ *
+ * `peak_risk` is the model's highest rating, whatever its certainty, while
+ * `high_risk` counts only High ratings at or above the reader's threshold
+ * (ADR-056). A conversation can therefore have reached High with no high-risk
+ * message in it. Shown as "Reached High · uncertain", so the row does not
+ * contradict the flagged list beneath it (M6 review, on Raman's app: Safety
+ * follow-up).
+ */
+export function peakIsUncertain(
+  row: Pick<SessionAnalyticsRow, 'peak_risk' | 'high_risk'>,
+): boolean {
+  return row.peak_risk === 'High' && row.high_risk === 0;
+}

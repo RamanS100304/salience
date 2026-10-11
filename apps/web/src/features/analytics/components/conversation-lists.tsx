@@ -3,6 +3,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
+  CircleHelp,
   ChevronRight,
   ClipboardCheck,
   MessagesSquare,
@@ -25,7 +26,7 @@ import type {
 } from '@/types/api';
 
 import { DIRECTION_WORDS, directionSentence, plural } from '../describe';
-import { type ConversationStep, toTimeline } from '../shape';
+import { type ConversationStep, peakIsUncertain, toTimeline } from '../shape';
 
 /**
  * The lists a clinician works through (M6 review): who has a high-risk message
@@ -180,6 +181,26 @@ export function NeedsAttention({
   );
 }
 
+/** "Reached High", and "uncertain" when that High is one the model was unsure of. */
+function PeakLevel({ row }: { row: SessionAnalyticsRow }) {
+  if (!row.peak_risk) return null;
+  return (
+    <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+      Reached
+      <RiskBadge level={row.peak_risk} size="sm" bare />
+      {peakIsUncertain(row) ? (
+        <span
+          className="text-risk-medium inline-flex items-center gap-1 font-medium"
+          title="The model rated a message high, but was not sure, so it is not counted as high risk"
+        >
+          <CircleHelp className="size-3" aria-hidden />
+          uncertain
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 // --------------------------------------------------------- recent conversations --
 /** "4 of 4 analysed": against the person's messages, the only ones a model scores. */
 function analysedOf(row: SessionAnalyticsRow): string {
@@ -230,12 +251,7 @@ export function RecentConversations({
                       {formatNumber(row.unreviewed_high_risk)} to review
                     </Badge>
                   ) : null}
-                  {row.peak_risk ? (
-                    <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                      Reached
-                      <RiskBadge level={row.peak_risk} size="sm" bare />
-                    </span>
-                  ) : null}
+                  {row.peak_risk ? <PeakLevel row={row} /> : null}
                   <span className="text-muted-foreground w-24 text-right text-xs tabular-nums">
                     {analysedOf(row)}
                   </span>
@@ -405,10 +421,7 @@ export function PersonTimeline({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {row.peak_risk ? (
-                      <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                        Reached
-                        <RiskBadge level={row.peak_risk} size="sm" bare />
-                      </span>
+                      <PeakLevel row={row} />
                     ) : (
                       <span className="text-muted-foreground text-xs">Not analysed yet</span>
                     )}

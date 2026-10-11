@@ -9,6 +9,7 @@ import {
   toHighRiskShare,
   toMessageRisk,
   toRiskColumns,
+  peakIsUncertain,
   toTimeline,
 } from './shape';
 
@@ -158,5 +159,14 @@ describe('toTimeline', () => {
       row('b', '2026-09-10T09:00:00Z', 'High'),
     ]);
     expect(entries[0]?.step).toBe('same');
+  });
+});
+
+describe('peakIsUncertain', () => {
+  it('is a High peak with no High rating that counts as high risk', () => {
+    expect(peakIsUncertain({ peak_risk: 'High', high_risk: 0 })).toBe(true);
+    expect(peakIsUncertain({ peak_risk: 'High', high_risk: 1 })).toBe(false);
+    expect(peakIsUncertain({ peak_risk: 'Medium', high_risk: 0 })).toBe(false);
+    expect(peakIsUncertain({ peak_risk: null, high_risk: 0 })).toBe(false);
   });
 });
