@@ -136,9 +136,9 @@ containers
 | M4      | AI service layer                            | ✅         |
 | M5      | Conversation analysis (M5a backend, M5b UI) | ✅         |
 | M6      | Analytics & dashboard (M6a backend, M6b UI) | ✅         |
-| M7      | Reports (M7a backend, M7b UI)               | 🟡         |
-| M8      | Search & filters                            |            |
-| M9      | Settings & governance                       |            |
+| M7      | Reports (M7a backend, M7b UI)               | ✅         |
+| M8      | Search & filters                            | ✅         |
+| M9      | Settings & governance                       | ✅         |
 | M10     | Hardening & deploy                          |            |
 | M11–M16 | MentalBERT, Captum/LIME, evaluation, thesis | Semester 2 |
 
