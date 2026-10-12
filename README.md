@@ -11,16 +11,6 @@ it does not diagnose, and it does not replace a clinician.
 
 ---
 
-## Status
-
-|                    |                                                                                   |
-| ------------------ | --------------------------------------------------------------------------------- |
-| **Current module** | M7 — Reports (M7a API, M7b web), delivered for acceptance                         |
-| **Next module**    | M8 — Search & filters                                                             |
-| **AI provider**    | `mock` (deterministic). MentalBERT lands in Semester 2 behind the same interface. |
-
----
-
 ## Quick start
 
 Full walkthrough, including the Neon database: **[`docs/SETUP.md`](docs/SETUP.md)**.
