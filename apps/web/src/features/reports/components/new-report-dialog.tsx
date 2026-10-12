@@ -130,12 +130,71 @@ function PersonPicker({
   selected: { id: string; code: string } | null;
   onSelect: (person: { id: string; code: string }) => void;
 }) {
-  const term = useDebouncedValue(search.trim(), 250);
+  // The list answers what was typed and nothing else: an empty box offers
+  // no one. `typed` decides at once, so clearing the box empties the list on
+  // that keystroke; `term`, debounced, decides what is asked of the API.
+  const typed = search.trim();
+  const term = useDebouncedValue(typed, 250);
   const people = useQuery({
     queryKey: queryKeys.reports.people(term),
     queryFn: ({ signal }) => searchPeople(term, signal),
+    enabled: term !== '',
+    // While the next term is on its way, keep the last answer on screen
+    // rather than flash an empty list between keystrokes — filtered below to
+    // what the box now says, so an earlier search never shows a stale match.
     placeholderData: (previous) => previous,
   });
+  const needle = typed.toLocaleLowerCase();
+  const matches = people.data
+    ? people.isPlaceholderData
+      ? people.data.items.filter((person) => person.code.toLocaleLowerCase().includes(needle))
+      : people.data.items
+    : [];
+
+  let results: React.ReactNode;
+  if (typed === '') {
+    // Nothing typed: no list. A person already chosen stays visible, so the
+    // choices below it still say whom they are about.
+    results = selected ? (
+      <ChoiceRow name="person" value={selected.id} checked onChange={() => undefined}>
+        {selected.code}
+      </ChoiceRow>
+    ) : null;
+  } else if (
+    term === '' ||
+    people.isPending ||
+    (people.isPlaceholderData && matches.length === 0)
+  ) {
+    // Typed, and the debounced search has not answered yet.
+    results = <p className="text-muted-foreground px-1 py-2 text-sm">Searching…</p>;
+  } else if (people.isError) {
+    results = (
+      <p className="text-destructive px-1 py-2 text-sm">
+        People could not be loaded.{' '}
+        <button type="button" className="underline" onClick={() => void people.refetch()}>
+          Try again
+        </button>
+      </p>
+    );
+  } else if (matches.length === 0) {
+    // No options; one line, so a search that found nobody is not mistaken
+    // for one that is still running.
+    results = (
+      <p className="text-muted-foreground px-1 py-2 text-sm">No one’s code matches “{term}”.</p>
+    );
+  } else {
+    results = matches.map((person) => (
+      <ChoiceRow
+        key={person.id}
+        name="person"
+        value={person.id}
+        checked={selected?.id === person.id}
+        onChange={() => onSelect({ id: person.id, code: person.code })}
+      >
+        {person.code}
+      </ChoiceRow>
+    ));
+  }
 
   return (
     <fieldset className="space-y-2">
@@ -153,34 +212,14 @@ function PersonPicker({
           className="pl-9"
         />
       </div>
-      <div className="relative max-h-48 space-y-1 overflow-y-auto" aria-busy={people.isFetching}>
-        {people.isPending ? (
-          <p className="text-muted-foreground px-1 py-2 text-sm">Loading people…</p>
-        ) : people.isError ? (
-          <p className="text-destructive px-1 py-2 text-sm">
-            People could not be loaded.{' '}
-            <button type="button" className="underline" onClick={() => void people.refetch()}>
-              Try again
-            </button>
-          </p>
-        ) : people.data.items.length === 0 ? (
-          <p className="text-muted-foreground px-1 py-2 text-sm">
-            {term ? `No one’s code matches “${term}”.` : 'There is no one to report on yet.'}
-          </p>
-        ) : (
-          people.data.items.map((person) => (
-            <ChoiceRow
-              key={person.id}
-              name="person"
-              value={person.id}
-              checked={selected?.id === person.id}
-              onChange={() => onSelect({ id: person.id, code: person.code })}
-            >
-              {person.code}
-            </ChoiceRow>
-          ))
-        )}
-      </div>
+      {results ? (
+        <div
+          className="relative max-h-48 space-y-1 overflow-y-auto"
+          aria-busy={typed !== '' && people.isFetching}
+        >
+          {results}
+        </div>
+      ) : null}
     </fieldset>
   );
 }
