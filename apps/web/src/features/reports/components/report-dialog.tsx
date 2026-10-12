@@ -128,10 +128,14 @@ export function ReportDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
+        {/* The body carries its own inset, as every dialog's does: the
+            primitive pads only its header and footer (session-form-dialog). */}
         {report ? (
-          <FollowedReport report={report} />
+          <div className="px-6">
+            <FollowedReport report={report} />
+          </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4 px-6">
             {children}
             {scope ? (
               <div className="border-border bg-surface/40 rounded-lg border p-3">
@@ -164,7 +168,7 @@ export function ReportDialog({
           </div>
         )}
 
-        <DialogFooter className="gap-2 sm:gap-2">
+        <DialogFooter className="gap-2 pt-6 sm:gap-2">
           {report ? (
             <>
               <Button asChild variant="ghost">
