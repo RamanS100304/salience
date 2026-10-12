@@ -607,7 +607,11 @@ export interface paths {
         get: operations["get_report_api_v1_reports__report_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a report
+         * @description Erases the report's row and its file, whatever its status; a report still being made is abandoned. The caller's own, or anyone's for `report:delete_all`. Final: only the audit entry remains.
+         */
+        delete: operations["delete_report_api_v1_reports__report_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -627,6 +631,26 @@ export interface paths {
         get: operations["download_report_api_v1_reports__report_id__download_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports:clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear my reports
+         * @description Erases every report the caller asked for — rows and files, whatever their status — and answers how many. Never another user's, the Admin's call included. If a file cannot be erased, nothing is. Recorded once in the audit log.
+         */
+        post: operations["clear_reports_api_v1_reports_clear_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1786,7 +1810,7 @@ export interface components {
          * @description A single capability. Endpoints and UI gates are expressed in these.
          * @enum {string}
          */
-        Permission: "person:read_all" | "person:read_own" | "person:write" | "person:write_all" | "person:delete" | "session:write" | "message:write" | "analysis:run" | "model:read" | "note:write" | "note:moderate" | "tag:write" | "report:generate" | "report:read_all" | "user:manage" | "audit:read";
+        Permission: "person:read_all" | "person:read_own" | "person:write" | "person:write_all" | "person:delete" | "session:write" | "message:write" | "analysis:run" | "model:read" | "note:write" | "note:moderate" | "tag:write" | "report:generate" | "report:read_all" | "report:delete_all" | "user:manage" | "audit:read";
         /**
          * PersonAnalytics
          * @description One subject over time.
@@ -2249,6 +2273,17 @@ export interface components {
          * @enum {string}
          */
         ReportStatus: "PENDING" | "GENERATING" | "READY" | "FAILED" | "WITHDRAWN";
+        /**
+         * ReportsCleared
+         * @description What ``POST /reports:clear`` erased.
+         */
+        ReportsCleared: {
+            /**
+             * Deleted
+             * @description How many of the caller's reports were erased
+             */
+            deleted: number;
+        };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
             /**
@@ -3069,6 +3104,7 @@ export type SchemaRegisterRequest = components['schemas']['RegisterRequest'];
 export type SchemaReportRead = components['schemas']['ReportRead'];
 export type SchemaReportScope = components['schemas']['ReportScope'];
 export type SchemaReportStatus = components['schemas']['ReportStatus'];
+export type SchemaReportsCleared = components['schemas']['ReportsCleared'];
 export type SchemaResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
 export type SchemaReviewNote = components['schemas']['ReviewNote'];
 export type SchemaReviewerNoteCreate = components['schemas']['ReviewerNoteCreate'];
@@ -5180,6 +5216,62 @@ export interface operations {
             };
         };
     };
+    delete_report_api_v1_reports__report_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such report, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description REPORT_FILE_NOT_ERASED */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     download_report_api_v1_reports__report_id__download_get: {
         parameters: {
             query?: never;
@@ -5228,6 +5320,53 @@ export interface operations {
                 };
             };
             /** @description REPORT_FILE_MISSING */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    clear_reports_api_v1_reports_clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsCleared"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description REPORT_FILE_NOT_ERASED */
             500: {
                 headers: {
                     [name: string]: unknown;

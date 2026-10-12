@@ -202,7 +202,7 @@ async def test_the_database_does_not_jit_compile_statements() -> None:
 
 
 class TestReportBudgets:
-    """M7: what asking for, making, following and downloading a report costs.
+    """M7: what asking for, making, following, downloading and deleting a report costs.
 
     Asking is measured with the runner held idle, so the claim that starts
     generation is counted where it belongs: in making the report.
@@ -241,6 +241,10 @@ class TestReportBudgets:
             with statements() as making_person:
                 runner_for(h.app).submit(uuid.UUID(person.json()["id"]))
                 await runner_for(h.app).drain()
+            with statements() as deleting:
+                deleted = await h.api.delete(f"/reports/{report_id}", headers=headers)
+            with statements() as clearing:
+                cleared = await h.api.post("/reports:clear", headers=headers)
 
         assert response.status_code == 202 and download.status_code == 200
         # user + settings; the source, locking the requester; the insert; the audit entry.
@@ -254,3 +258,7 @@ class TestReportBudgets:
         # A person report adds M6's person read, and one conversation read per
         # summary (here one conversation): 7, and 6 + n in general.
         assert len(making_person) == 7, making_person
+        # user; DELETE … RETURNING; the audit entry (ADR-075). The file goes in storage.
+        assert deleted.status_code == 204 and len(deleting) == 3, deleting
+        # The same three, however many reports are cleared: one DELETE for them all.
+        assert cleared.json()["deleted"] >= 1 and len(clearing) == 3, clearing

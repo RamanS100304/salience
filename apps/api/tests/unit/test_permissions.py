@@ -61,6 +61,14 @@ def test_only_an_admin_may_write_data_it_does_not_own() -> None:
         assert not has_permission(role, Permission.PERSON_WRITE_ALL)
 
 
+def test_only_an_admin_may_see_or_delete_other_peoples_reports() -> None:
+    """ADR-072 and ADR-075: a report is its requester's."""
+    for permission in (Permission.REPORT_READ_ALL, Permission.REPORT_DELETE_ALL):
+        assert has_permission(Role.ADMIN, permission)
+        for role in (Role.RESEARCHER, Role.REVIEWER):
+            assert not has_permission(role, permission)
+
+
 def test_only_admin_governs() -> None:
     for role in (Role.RESEARCHER, Role.REVIEWER):
         assert not has_permission(role, Permission.USER_MANAGE)

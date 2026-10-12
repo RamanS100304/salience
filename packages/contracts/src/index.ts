@@ -217,7 +217,9 @@ export type AttentionItem = Schemas['AttentionItem'];
 // conversation, whole, or a person over local dates (ADR-068). A report is its
 // requester's; `report:read_all` (Admin) sees everyone's (ADR-072). It is
 // withdrawn, and can no longer be downloaded, once what it describes is
-// deleted (ADR-071).
+// deleted (ADR-071). Its requester may erase it, row and file, and clear all
+// of their own at once; `report:delete_all` (Admin) may erase anyone's
+// (ADR-075).
 
 export type ReportScope = Schemas['ReportScope'];
 export type ReportStatus = Schemas['ReportStatus'];
@@ -226,3 +228,4 @@ export type PersonReportRequest = Schemas['PersonReportRequest'];
 export type ReportRequest = ConversationReportRequest | PersonReportRequest;
 export type Report = Schemas['ReportRead'];
 export type ReportPage = Schemas['Page_ReportRead_'];
+export type ReportsCleared = Schemas['ReportsCleared'];

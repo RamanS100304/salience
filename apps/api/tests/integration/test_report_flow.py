@@ -509,6 +509,197 @@ class TestWithdrawal:
         assert AuditAction.REPORT_GENERATED not in [a for a, _ in await audit_actions(report_id)]
 
 
+# ----------------------------------------------------------------- deletion --
+def report_files(h: Harness, report_id: str) -> list[Any]:
+    root = storage_for(h.app).root  # type: ignore[attr-defined]
+    return list((root / "reports").rglob(f"{uuid.UUID(report_id).hex}.pdf"))
+
+
+async def report_rows(report_id: str) -> int:
+    async with get_sessionmaker()() as db:
+        return int(
+            (
+                await db.execute(
+                    select(func.count())
+                    .select_from(Report)
+                    .where(Report.id == uuid.UUID(report_id))
+                )
+            ).scalar_one()
+        )
+
+
+@dataclass
+class _UnerasableStorage:
+    """Delegates to the real storage, except that nothing can be deleted."""
+
+    inner: Any
+
+    async def put(self, key: str, data: bytes, *, content_type: str) -> None:
+        await self.inner.put(key, data, content_type=content_type)
+
+    async def get(self, key: str) -> bytes:
+        return bytes(await self.inner.get(key))
+
+    async def delete(self, key: str) -> None:
+        raise OSError("the stand-in storage refuses to delete")
+
+
+class TestDeletion:
+    """ADR-075: a report is erased, row and file; only the audit entry remains."""
+
+    async def test_deleting_a_ready_report_erases_its_row_and_file(self, harness: Harness) -> None:
+        rita = await actor(harness.api, "rita-delete@salience.example.com")
+        session, _ = await analysed_conversation(harness, rita)
+        report_id = (await ask(harness, rita, for_session(session))).json()["id"]
+        await harness.finish()
+        assert len(report_files(harness, report_id)) == 1
+
+        deleted = await harness.api.delete(f"/reports/{report_id}", headers=rita)
+        assert deleted.status_code == 204, deleted.text
+        assert deleted.content == b""
+
+        assert await report_rows(report_id) == 0
+        assert report_files(harness, report_id) == []
+        for path in (f"/reports/{report_id}", f"/reports/{report_id}/download"):
+            gone = await harness.api.get(path, headers=rita)
+            assert gone.status_code == 404 and gone.json()["code"] == "REPORT_NOT_FOUND"
+        again = await harness.api.delete(f"/reports/{report_id}", headers=rita)
+        assert again.status_code == 404
+
+        actions = await audit_actions(report_id)
+        assert actions[-1] == (
+            AuditAction.REPORT_DELETED,
+            {"status": "READY", "own": True, "file": True},
+        )
+
+    async def test_only_the_requester_or_an_admin_may_delete(self, harness: Harness) -> None:
+        rita = await actor(harness.api, "rita-delete-who@salience.example.com")
+        sam = await actor(harness.api, "sam-delete-who@salience.example.com")
+        ravi = await actor(harness.api, "ravi-delete-who@salience.example.com", role=Role.REVIEWER)
+        ada = await actor(harness.api, "ada-delete-who@salience.example.com", role=Role.ADMIN)
+        session, _ = await analysed_conversation(harness, rita)
+        report_id = (await ask(harness, rita, for_session(session))).json()["id"]
+        await harness.finish()
+
+        # Another researcher, and a reviewer who can read the conversation: the
+        # same 404 as a report that does not exist.
+        for headers in (sam, ravi):
+            refused = await harness.api.delete(f"/reports/{report_id}", headers=headers)
+            assert refused.status_code == 404
+            assert refused.json()["code"] == "REPORT_NOT_FOUND"
+        missing = await harness.api.delete(f"/reports/{uuid.uuid4()}", headers=rita)
+        assert missing.status_code == 404 and missing.json()["code"] == "REPORT_NOT_FOUND"
+        assert await report_rows(report_id) == 1
+
+        # The Admin may delete Rita's; the audit says it was not the Admin's own.
+        assert (await harness.api.delete(f"/reports/{report_id}", headers=ada)).status_code == 204
+        assert await report_rows(report_id) == 0
+        assert report_files(harness, report_id) == []
+        assert (await audit_actions(report_id))[-1][1]["own"] is False
+
+    async def test_a_failed_and_a_withdrawn_report_can_be_deleted(self, harness: Harness) -> None:
+        rita = await actor(harness.api, "rita-delete-any@salience.example.com")
+        session, _ = await analysed_conversation(harness, rita)
+        kept, _ = await analysed_conversation(harness, rita)
+        harness.renderer.fail = True
+        failed = (await ask(harness, rita, for_session(kept))).json()["id"]
+        await harness.finish()
+        harness.renderer.fail = False
+        withdrawn = (await ask(harness, rita, for_session(session))).json()["id"]
+        await harness.finish()
+        await harness.api.delete(f"/sessions/{session['id']}", headers=rita)
+        assert (await harness.report(withdrawn, rita))["status"] == "WITHDRAWN"
+
+        for report_id, status in ((failed, "FAILED"), (withdrawn, "WITHDRAWN")):
+            response = await harness.api.delete(f"/reports/{report_id}", headers=rita)
+            assert response.status_code == 204, response.text
+            assert (await audit_actions(report_id))[-1][1]["status"] == status
+            assert await report_rows(report_id) == 0
+
+    async def test_a_report_deleted_while_it_is_being_made_leaves_nothing(
+        self, harness: Harness
+    ) -> None:
+        """The race, forced: the report is deleted while its PDF is mid-render."""
+        rita = await actor(harness.api, "rita-delete-race@salience.example.com")
+        session, _ = await analysed_conversation(harness, rita)
+        harness.renderer.gate = asyncio.Event()
+
+        report_id = (await ask(harness, rita, for_session(session))).json()["id"]
+        await asyncio.wait_for(harness.renderer.started.wait(), timeout=10)
+        assert (await stored(report_id)).status is ReportStatus.GENERATING
+
+        deleted = await harness.api.delete(f"/reports/{report_id}", headers=rita)
+        assert deleted.status_code == 204
+        harness.renderer.gate.set()
+        await harness.finish()
+
+        assert await report_rows(report_id) == 0
+        assert report_files(harness, report_id) == []
+        actions = [a for a, _ in await audit_actions(report_id)]
+        assert AuditAction.REPORT_GENERATED not in actions
+        assert actions[-1] == AuditAction.REPORT_DELETED
+
+    async def test_clearing_erases_every_one_of_mine_and_nobody_elses(
+        self, harness: Harness
+    ) -> None:
+        rita = await actor(harness.api, "rita-clear@salience.example.com")
+        ada = await actor(harness.api, "ada-clear@salience.example.com", role=Role.ADMIN)
+        session, _ = await analysed_conversation(harness, rita)
+        mine = [
+            (await ask(harness, rita, for_session(session))).json()["id"],
+            (
+                await ask(harness, rita, {"scope": "PERSON", "person_id": session["person_id"]})
+            ).json()["id"],
+        ]
+        admins = (await ask(harness, ada, for_session(session))).json()["id"]
+        await harness.finish()
+
+        # The Admin clears her own page only: Rita's survive.
+        cleared = await harness.api.post("/reports:clear", headers=ada)
+        assert cleared.status_code == 200 and cleared.json() == {"deleted": 1}
+        assert await report_rows(admins) == 0
+        assert [await report_rows(i) for i in mine] == [1, 1]
+
+        cleared = await harness.api.post("/reports:clear", headers=rita)
+        assert cleared.json() == {"deleted": 2}
+        assert [await report_rows(i) for i in mine] == [0, 0]
+        assert [report_files(harness, i) for i in mine] == [[], []]
+        assert (await harness.api.get("/reports", headers=rita)).json()["items"] == []
+
+        # Clearing an empty page is not an error.
+        assert (await harness.api.post("/reports:clear", headers=rita)).json() == {"deleted": 0}
+
+        user_id = (await harness.api.get("/auth/me", headers=rita)).json()["id"]
+        entries = await audit_actions(user_id)
+        assert [c for a, c in entries if a == AuditAction.REPORT_CLEARED] == [
+            {"reports": 2, "files": 2},
+            {"reports": 0, "files": 0},
+        ]
+
+    async def test_a_file_that_cannot_be_erased_keeps_the_row(self, harness: Harness) -> None:
+        rita = await actor(harness.api, "rita-delete-fail@salience.example.com")
+        session, _ = await analysed_conversation(harness, rita)
+        report_id = (await ask(harness, rita, for_session(session))).json()["id"]
+        await harness.finish()
+
+        harness.app.state.storage = _UnerasableStorage(storage_for(harness.app))
+        for response in (
+            await harness.api.delete(f"/reports/{report_id}", headers=rita),
+            await harness.api.post("/reports:clear", headers=rita),
+        ):
+            assert response.status_code == 500
+            assert response.json()["code"] == "REPORT_FILE_NOT_ERASED"
+        # Nothing was deleted, nothing was audited as deleted, and it still downloads.
+        assert await report_rows(report_id) == 1
+        assert AuditAction.REPORT_DELETED not in [a for a, _ in await audit_actions(report_id)]
+        download = await harness.api.get(f"/reports/{report_id}/download", headers=rita)
+        assert download.status_code == 200 and download.content == PDF
+
+    async def test_an_unauthenticated_caller_cannot_delete(self, harness: Harness) -> None:
+        assert (await harness.api.delete(f"/reports/{uuid.uuid4()}")).status_code == 401
+        assert (await harness.api.post("/reports:clear")).status_code == 401
+
+
 # ------------------------------------------------------- the lifecycle guard --
 class TestTheDatabaseGuardsTheLifecycle:
     async def ready_report(self, harness: Harness) -> str:

@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Report } from '@/types/api';
+import type { Report, ReportPage } from '@/types/api';
 
 import {
   STATUS_LABEL,
   anyInFlight,
+  canDeleteReport,
+  countReports,
   daysBetween,
+  deletionWarning,
   describeDates,
   describeFile,
   formatBytes,
   isInFlight,
+  pageAfterDeletion,
   personReportFor,
   reportSubtitle,
   reportTitle,
   unavailableReason,
+  withoutReports,
 } from './describe';
 
 function report(overrides: Partial<Report> = {}): Report {
@@ -131,5 +136,76 @@ describe('asking for a person report', () => {
     });
     expect(personReportFor('p', '30d', 'UTC', now).start_date).toBe('2026-09-12');
     expect(personReportFor('p', '1y', 'UTC', now).start_date).toBe('2025-10-12');
+  });
+});
+
+function pageOf(items: Report[], meta: Partial<ReportPage['meta']> = {}): ReportPage {
+  return {
+    items,
+    meta: {
+      page: 1,
+      page_size: 25,
+      total_items: items.length,
+      total_pages: 1,
+      has_next: false,
+      has_previous: false,
+      ...meta,
+    },
+  };
+}
+
+describe('deleting a report (ADR-075)', () => {
+  it('is offered on the reader’s own reports, and on anyone’s to an Admin', () => {
+    const ritas = report({ requested_by: 'rita' });
+    expect(canDeleteReport(ritas, 'rita', false)).toBe(true);
+    expect(canDeleteReport(ritas, 'sam', false)).toBe(false);
+    expect(canDeleteReport(ritas, 'ada', true)).toBe(true);
+  });
+
+  it('says what is lost, and whose it was', () => {
+    const ritas = report({ requested_by: 'rita', requested_by_name: 'Rita Researcher' });
+    const own = deletionWarning(ritas, 'rita');
+    expect(own).toMatch(/erased for good/);
+    expect(own).not.toMatch(/Rita/);
+    expect(deletionWarning(ritas, 'ada')).toMatch(/Rita Researcher’s report/);
+    expect(deletionWarning({ ...ritas, status: 'GENERATING' }, 'rita')).toMatch(/making it stops/);
+    expect(deletionWarning(ritas, 'rita')).not.toMatch(/%/);
+  });
+
+  it('counts in words a person would say', () => {
+    expect(countReports(1)).toBe('1 report');
+    expect(countReports(3)).toBe('3 reports');
+    expect(countReports(0)).toBe('0 reports');
+  });
+
+  it('takes the erased rows out of a cached page, and its counts with them', () => {
+    const a = report({ id: 'a', requested_by: 'rita' });
+    const b = report({ id: 'b', requested_by: 'ravi' });
+    const page = pageOf([a, b], {
+      page: 1,
+      page_size: 2,
+      total_items: 3,
+      total_pages: 2,
+      has_next: true,
+    });
+
+    const after = withoutReports(page, (r) => r.id === 'a');
+    expect(after.items.map((r) => r.id)).toEqual(['b']);
+    expect(after.meta).toMatchObject({ total_items: 2, total_pages: 1, has_next: false });
+
+    // Nothing erased on this page: the same object, so React Query sees no change.
+    expect(withoutReports(page, () => false)).toBe(page);
+    // Clearing the reader's own leaves everyone else's.
+    expect(withoutReports(page, (r) => r.requested_by === 'rita').items).toEqual([b]);
+  });
+
+  it('moves back to the last page that still has rows when one is emptied', () => {
+    const emptied = pageOf([], { page: 3, page_size: 10, total_items: 20, total_pages: 2 });
+    expect(pageAfterDeletion(emptied, 3)).toBe(2);
+    // Everything gone: page 1, whose empty state is the honest one.
+    expect(pageAfterDeletion(pageOf([], { page: 2, total_items: 0, total_pages: 0 }), 2)).toBe(1);
+    // A page with rows, or the first page, stays where it is.
+    expect(pageAfterDeletion(pageOf([report()]), 2)).toBeNull();
+    expect(pageAfterDeletion(pageOf([]), 1)).toBeNull();
   });
 });

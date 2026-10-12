@@ -25,7 +25,7 @@ import asyncio
 import re
 import unicodedata
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Final
@@ -59,6 +59,7 @@ from app.reporting.html import render_footer, render_header, render_report
 from app.reporting.renderer import PdfRenderer, RenderedPdf, RenderError
 from app.repositories.protocols import (
     AccountReaderProtocol,
+    DeletedReportRow,
     ReportContentReaderProtocol,
     ReportListRow,
     ReportRepositoryProtocol,
@@ -334,6 +335,78 @@ class ReportService:
         await self._uow.commit()
         return Download(data=data, filename=filename_of(report))
 
+    async def delete(self, report_id: uuid.UUID, actor: User, context: RequestContext) -> None:
+        """Erase one report, row and file, whatever its status (ADR-075).
+
+        The caller's own, or anyone's for ``report:delete_all`` (the Admin);
+        another user's report is the same 404 as one that does not exist. A
+        report still being made is erased too: its generator finds nothing to
+        complete and discards the file it made.
+        """
+        reach = None if has_permission(actor.role, Permission.REPORT_DELETE_ALL) else actor.id
+        deleted = await self._reports.delete(report_id, requested_by=reach)
+        if deleted is None:
+            raise NotFoundError.for_entity("Report", report_id)
+        files = await self._erase([deleted])
+        await self._audit.record(
+            action=AuditAction.REPORT_DELETED,
+            context=context,
+            actor_id=actor.id,
+            entity_type="report",
+            entity_id=deleted.id,
+            changes={
+                "status": deleted.status.value,
+                "own": deleted.requested_by == actor.id,
+                "file": files == 1,
+            },
+        )
+        await self._uow.commit()
+
+    async def clear(self, actor: User, context: RequestContext) -> int:
+        """Erase every report the caller asked for, and return how many (ADR-075).
+
+        The caller's own only, the Admin's included: clearing is "a clean page
+        of my reports", never a sweep through other people's history.
+        """
+        deleted = await self._reports.delete_all_of(actor.id)
+        files = await self._erase(deleted)
+        await self._audit.record(
+            action=AuditAction.REPORT_CLEARED,
+            context=context,
+            actor_id=actor.id,
+            entity_type="user",
+            entity_id=actor.id,
+            changes={"reports": len(deleted), "files": files},
+        )
+        await self._uow.commit()
+        return len(deleted)
+
+    async def _erase(self, deleted: Sequence[DeletedReportRow]) -> int:
+        """Remove the files of rows deleted in the open transaction; return how many.
+
+        Before the commit, so a file that cannot be removed undoes the deletion
+        rather than leave a PDF no row points at. Removing a file already gone
+        succeeds (a withdrawn report's may have been swept). If a later file
+        fails after earlier ones went, those rows survive the rollback without
+        their files, and a download says the file is missing — the honest
+        answer, and the rarest of the outcomes.
+        """
+        removed = 0
+        for row in deleted:
+            if row.storage_key is None:
+                continue
+            try:
+                await self._storage.delete(row.storage_key)
+            except Exception as exc:
+                logger.error("report_file_erase_failed", report_id=str(row.id))
+                await self._uow.rollback()
+                raise StorageError(
+                    "A report's file could not be erased, so nothing was deleted. Try again.",
+                    code="REPORT_FILE_NOT_ERASED",
+                ) from exc
+            removed += 1
+        return removed
+
 
 # ====================================================== after the request ==
 @dataclass(frozen=True, slots=True)
@@ -438,7 +511,8 @@ class ReportGenerator:
             page_count=rendered.page_count,
         )
         if completed is None:
-            # Withdrawn while it was being made (ADR-071): the file must not outlive it.
+            # Withdrawn (ADR-071) or deleted (ADR-075) while it was being made:
+            # the file must not outlive it.
             await self._uow.rollback()
             await self._storage.delete(key)
             logger.info("report_withdrawn_while_generating", report_id=str(report.id))

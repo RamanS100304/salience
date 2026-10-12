@@ -1913,6 +1913,7 @@
           "tag:write",
           "report:generate",
           "report:read_all",
+          "report:delete_all",
           "user:manage",
           "audit:read"
         ],
@@ -2888,6 +2889,22 @@
         ],
         "title": "ReportStatus",
         "type": "string"
+      },
+      "ReportsCleared": {
+        "description": "What ``POST /reports:clear`` erased.",
+        "properties": {
+          "deleted": {
+            "description": "How many of the caller's reports were erased",
+            "minimum": 0.0,
+            "title": "Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "ReportsCleared",
+        "type": "object"
       },
       "ResetPasswordRequest": {
         "properties": {
@@ -7281,6 +7298,76 @@
       }
     },
     "/api/v1/reports/{report_id}": {
+      "delete": {
+        "description": "Erases the report's row and its file, whatever its status; a report still being made is abandoned. The caller's own, or anyone's for `report:delete_all`. Final: only the audit entry remains.",
+        "operationId": "delete_report_api_v1_reports__report_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No such report, or not yours"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "REPORT_FILE_NOT_ERASED"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Delete a report",
+        "tags": [
+          "reports"
+        ]
+      },
       "get": {
         "operationId": "get_report_api_v1_reports__report_id__get",
         "parameters": [
@@ -7438,6 +7525,63 @@
           }
         ],
         "summary": "Download a report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports:clear": {
+      "post": {
+        "description": "Erases every report the caller asked for \u2014 rows and files, whatever their status \u2014 and answers how many. Never another user's, the Admin's call included. If a file cannot be erased, nothing is. Recorded once in the audit log.",
+        "operationId": "clear_reports_api_v1_reports_clear_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportsCleared"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "REPORT_FILE_NOT_ERASED"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Clear my reports",
         "tags": [
           "reports"
         ]

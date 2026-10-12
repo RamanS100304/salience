@@ -98,3 +98,9 @@ class ReportRead(BaseModel):
     failure: str | None = Field(description="What a failure means, in a sentence")
     downloadable: bool = Field(description="READY: the file can be downloaded now")
     filename: str = Field(description="The name the download is offered under")
+
+
+class ReportsCleared(BaseModel):
+    """What ``POST /reports:clear`` erased."""
+
+    deleted: int = Field(ge=0, description="How many of the caller's reports were erased")

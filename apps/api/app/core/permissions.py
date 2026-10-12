@@ -49,6 +49,9 @@ class Permission(StrEnum):
     #: See and download reports other people requested (M7, ADR-072). Admin only:
     #: a report is its requester's, and every other role sees its own.
     REPORT_READ_ALL = "report:read_all"
+    #: Delete reports other people requested (M7, ADR-075). Admin only: every
+    #: role deletes its own, and only the Admin may delete someone else's.
+    REPORT_DELETE_ALL = "report:delete_all"
 
     # Governance
     USER_MANAGE = "user:manage"

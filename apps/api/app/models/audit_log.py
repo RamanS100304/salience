@@ -77,6 +77,10 @@ class AuditAction:
     REPORT_FAILED: Final = "report.fail"
     REPORT_DOWNLOADED: Final = "report.download"
     REPORT_FILE_REMOVED: Final = "report.file_remove"
+    #: A report erased by a person, row and file (ADR-075); ids and status only.
+    REPORT_DELETED: Final = "report.delete"
+    #: Every one of a person's own reports erased at once, with the count.
+    REPORT_CLEARED: Final = "report.clear"
 
 
 class AuditLog(UUIDPkMixin, Base):

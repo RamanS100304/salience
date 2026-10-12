@@ -21,8 +21,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, case, func, literal, select, update
+from sqlalchemy import ColumnElement, Select, and_, case, delete, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,7 +33,7 @@ from app.models.conversation_session import ConversationSession
 from app.models.person import Person
 from app.models.report import Report
 from app.models.user import User
-from app.repositories.protocols import ReportListRow, ReportSourceRow
+from app.repositories.protocols import DeletedReportRow, ReportListRow, ReportSourceRow
 
 _ACTIVE = (ReportStatus.PENDING, ReportStatus.GENERATING)
 
@@ -283,6 +284,30 @@ class ReportRepository:
             .execution_options(synchronize_session=False)
         )
 
+    # ------------------------------------------------------------- deletion --
+    async def delete(
+        self, report_id: uuid.UUID, *, requested_by: uuid.UUID | None
+    ) -> DeletedReportRow | None:
+        """Erase one report's row, in any status, and say what it was (ADR-075).
+
+        ``requested_by`` scopes it to the caller's own; ``None`` is the Admin's
+        reach. One statement, so a report another request is making at that
+        moment is either erased here or completed there, never both: a
+        generator whose row is gone finds nothing to complete and discards its
+        file. The lifecycle trigger guards updates only; a delete is the one
+        move it leaves to the service.
+        """
+        statement = delete(Report).where(Report.id == report_id)
+        if requested_by is not None:
+            statement = statement.where(Report.requested_by == requested_by)
+        row = (await self.session.execute(statement.returning(*_DELETED))).one_or_none()
+        return None if row is None else _deleted(row)
+
+    async def delete_all_of(self, requested_by: uuid.UUID) -> list[DeletedReportRow]:
+        """Erase every report ``requested_by`` asked for, in one statement."""
+        statement = delete(Report).where(Report.requested_by == requested_by).returning(*_DELETED)
+        return [_deleted(row) for row in (await self.session.execute(statement)).all()]
+
     # ------------------------------------------------------------ internals --
     async def _move(
         self, report_id: uuid.UUID, condition: ColumnElement[bool], **values: object
@@ -295,6 +320,16 @@ class ReportRepository:
             .execution_options(populate_existing=True, synchronize_session=False)
         )
         return (await self.session.execute(statement)).scalar_one_or_none()
+
+
+#: What a deletion returns: enough to remove the file and write the audit entry.
+_DELETED = (Report.id, Report.requested_by, Report.status, Report.storage_key)
+
+
+def _deleted(row: Any) -> DeletedReportRow:
+    return DeletedReportRow(
+        id=row[0], requested_by=row[1], status=ReportStatus(row[2]), storage_key=row[3]
+    )
 
 
 def _listed() -> Select[tuple[Report, str]]:

@@ -24,6 +24,7 @@ from app.core.enums import (
     ModelKind,
     PersonSort,
     ReportScope,
+    ReportStatus,
     SessionChannel,
     SessionSort,
     SessionStatus,
@@ -661,6 +662,16 @@ class ReportListRow:
     requested_by_name: str
 
 
+@dataclass(frozen=True, slots=True)
+class DeletedReportRow:
+    """A report as it was when it was erased: enough to remove its file and audit it."""
+
+    id: uuid.UUID
+    requested_by: uuid.UUID
+    status: ReportStatus
+    storage_key: str | None
+
+
 class AccountReaderProtocol(Protocol):
     """A user with their settings, in one statement: who a report is drawn for."""
 
@@ -708,6 +719,12 @@ class ReportRepositoryProtocol(Protocol):
     async def withdrawn_files(self, *, limit: int) -> list[tuple[uuid.UUID, str]]: ...
 
     async def forget_file(self, report_id: uuid.UUID) -> None: ...
+
+    async def delete(
+        self, report_id: uuid.UUID, *, requested_by: uuid.UUID | None
+    ) -> DeletedReportRow | None: ...
+
+    async def delete_all_of(self, requested_by: uuid.UUID) -> list[DeletedReportRow]: ...
 
 
 @dataclass(frozen=True, slots=True)

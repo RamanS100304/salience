@@ -9,12 +9,17 @@
   everyone's with ``everyone=true`` (``report:read_all``).
 * ``GET /reports/{id}`` — one report: its status, and why it failed.
 * ``GET /reports/{id}/download`` — the PDF, as an attachment.
+* ``DELETE /reports/{id}`` — erase one report, its row and its file (ADR-075).
+  The caller's own; anyone's for ``report:delete_all`` (the Admin).
+* ``POST /reports:clear`` — erase every report the caller asked for. Own only,
+  for every role.
 
 Every role may ask for a report on anything it can read (``report:generate`` is
 baseline; the read scope is ``ConversationAccessPolicy``'s). A source outside
 the scope, and another user's report, answer the same 404 as one that does not
 exist. Codes this module adds: 409 ``REPORT_NOT_READY``, ``REPORT_WITHDRAWN``,
-``IDEMPOTENCY_KEY_REUSED``; 429 ``REPORT_QUEUE_FULL``; 500 ``REPORT_FILE_MISSING``.
+``IDEMPOTENCY_KEY_REUSED``; 429 ``REPORT_QUEUE_FULL``; 500 ``REPORT_FILE_MISSING``,
+``REPORT_FILE_NOT_ERASED``. A deletion is final: only its audit entry remains.
 """
 
 from __future__ import annotations
@@ -38,7 +43,7 @@ from app.core.pagination import Page
 from app.core.permissions import Permission
 from app.models.user import User
 from app.schemas.common import ProblemDetail
-from app.schemas.report import ReportRead, ReportRequest
+from app.schemas.report import ReportRead, ReportRequest, ReportsCleared
 from app.services.report_service import to_read
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -104,6 +109,24 @@ async def request_report(
         # replayed PENDING report again is harmless — a claim succeeds once.
         runner.submit(row.report.id)
     return to_read(row)
+
+
+@router.post(
+    ":clear",
+    response_model=ReportsCleared,
+    responses={500: {"model": ProblemDetail, "description": "REPORT_FILE_NOT_ERASED"}},
+    summary="Clear my reports",
+    description=(
+        "Erases every report the caller asked for — rows and files, whatever their "
+        "status — and answers how many. Never another user's, the Admin's call "
+        "included. If a file cannot be erased, nothing is. Recorded once in the "
+        "audit log."
+    ),
+)
+async def clear_reports(
+    service: ReportServiceDep, context: RequestCtx, actor: RequireReports
+) -> ReportsCleared:
+    return ReportsCleared(deleted=await service.clear(actor, context))
 
 
 @router.get(
@@ -173,3 +196,26 @@ async def download_report(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.delete(
+    "/{report_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        **_NOT_FOUND,
+        500: {"model": ProblemDetail, "description": "REPORT_FILE_NOT_ERASED"},
+    },
+    summary="Delete a report",
+    description=(
+        "Erases the report's row and its file, whatever its status; a report still "
+        "being made is abandoned. The caller's own, or anyone's for "
+        "`report:delete_all`. Final: only the audit entry remains."
+    ),
+)
+async def delete_report(
+    report_id: uuid.UUID,
+    service: ReportServiceDep,
+    context: RequestCtx,
+    actor: RequireReports,
+) -> None:
+    await service.delete(report_id, actor, context)

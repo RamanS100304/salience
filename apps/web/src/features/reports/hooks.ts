@@ -1,11 +1,11 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { queryKeys } from '@/lib/query/keys';
 import type { Report, ReportPage, ReportRequest } from '@/types/api';
 
-import { POLL_INTERVAL_MS, anyInFlight, isInFlight } from './describe';
+import { POLL_INTERVAL_MS, anyInFlight, isInFlight, withoutReports } from './describe';
 import type { ReportListParams } from './list';
 
 /**
@@ -54,6 +54,42 @@ export function useRequestReport() {
     onSuccess: ({ data }) => {
       client.setQueryData(queryKeys.reports.detail(data.id), data);
       void client.invalidateQueries({ queryKey: [...queryKeys.reports.all, 'list'] });
+    },
+  });
+}
+
+/**
+ * After a deletion: drop the erased reports from every cached page at once, so
+ * no row lingers while the pages are asked for again, then ask. Pages that are
+ * not on screen (the dashboard's, when on Reports) are only marked stale and
+ * refetch when next shown.
+ */
+function afterDeletion(client: QueryClient, gone: (report: Report) => boolean) {
+  client.setQueriesData<ReportPage>({ queryKey: [...queryKeys.reports.all, 'list'] }, (page) =>
+    page ? withoutReports(page, gone) : page,
+  );
+  return client.invalidateQueries({ queryKey: [...queryKeys.reports.all, 'list'] });
+}
+
+/** Erase one report (ADR-075). */
+export function useDeleteReport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (report: Pick<Report, 'id'>) => (await api()).deleteReport(report.id),
+    onSuccess: async (_, report) => {
+      client.removeQueries({ queryKey: queryKeys.reports.detail(report.id) });
+      await afterDeletion(client, (cached) => cached.id === report.id);
+    },
+  });
+}
+
+/** Erase every one of the caller's own reports (ADR-075). */
+export function useClearReports(viewerId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => (await api()).clearReports(),
+    onSuccess: async () => {
+      await afterDeletion(client, (cached) => cached.requested_by === viewerId);
     },
   });
 }

@@ -77,6 +77,7 @@ export type {
   ReportRequest,
   ReportScope,
   ReportStatus,
+  ReportsCleared,
   ReviewNote,
   ReviewerNote,
   ReviewerNoteCreate,

@@ -87,12 +87,14 @@ export const endpoints = {
     session: (sessionId: string) => `${API_V1}/analytics/sessions/${sessionId}`,
   },
 
-  // M7 — reports: asked for (202), made after the response, then downloaded (ADR-067)
+  // M7 — reports: asked for (202), made after the response, then downloaded (ADR-067);
+  // erased one at a time (DELETE detail) or all of the caller's at once (ADR-075)
   reports: {
     list: () => `${API_V1}/reports`,
     create: () => `${API_V1}/reports`,
     detail: (reportId: string) => `${API_V1}/reports/${reportId}`,
     download: (reportId: string) => `${API_V1}/reports/${reportId}/download`,
+    clear: () => `${API_V1}/reports:clear`,
   },
 } as const;
 

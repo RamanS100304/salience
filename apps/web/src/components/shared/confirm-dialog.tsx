@@ -64,6 +64,10 @@ export function ConfirmDialog({
     try {
       await onConfirm();
       onOpenChange(false);
+    } catch {
+      // A rejection means "stay open": the caller has already said what went
+      // wrong (the contract on `onConfirm`). Caught here so it does not also
+      // surface as an unhandled rejection.
     } finally {
       setPending(false);
     }

@@ -7,6 +7,7 @@ import type {
   Report,
   ReportPage,
   ReportRequest,
+  ReportsCleared,
 } from '@/types/api';
 
 import { type ReportListParams, reportListQuery } from './list';
@@ -42,6 +43,19 @@ export function requestReport(
     json: body,
     idempotencyKey,
   });
+}
+
+/**
+ * Erase one report, its row and its PDF (ADR-075). The caller's own; anyone's
+ * for an Admin. Final: only the audit entry remains.
+ */
+export async function deleteReport(reportId: string): Promise<void> {
+  await clientRequest<void>(endpoints.reports.detail(reportId), { method: 'DELETE' });
+}
+
+/** Erase every report the caller asked for — never anyone else's — and say how many. */
+export async function clearReports(): Promise<number> {
+  return (await clientFetch<ReportsCleared>(endpoints.reports.clear(), { method: 'POST' })).deleted;
 }
 
 /**

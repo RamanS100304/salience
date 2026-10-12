@@ -2,17 +2,28 @@
 
 import { FileText, MessagesSquare, UserRound } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import * as React from 'react';
 
 import { useReaderTimeZone } from '@/components/layout/reader-time-zone';
 import { DataTable, type DataTableColumn } from '@/components/shared/data-table';
 import { EmptyState } from '@/components/shared/empty-state';
 import { formatDateTime } from '@/lib/format';
+import { pagePatch, patchQuery } from '@/lib/table/state';
 import type { Report, ReportPage } from '@/types/api';
 
 import type { ReportListParams } from '../list';
-import { describeFile, reportSubtitle, reportTitle, unavailableReason } from '../describe';
+import {
+  canDeleteReport,
+  describeFile,
+  pageAfterDeletion,
+  reportSubtitle,
+  reportTitle,
+  unavailableReason,
+} from '../describe';
 import { useReportPage } from '../hooks';
 
+import { DeleteReportButton } from './delete-report-button';
 import { DownloadReportButton } from './download-report-button';
 import { ReportStatusBadge } from './report-status-badge';
 
@@ -23,22 +34,42 @@ import { ReportStatusBadge } from './report-status-badge';
  * The server renders the page; this follows it while a report on it is still
  * being made (`useReportPage`), so a row turns from "Being made" to "Ready"
  * without a reload and stops asking once nothing is in flight.
+ *
+ * Each row the reader may erase — their own, or any for an Admin
+ * (`report:delete_all`, ADR-075) — has a Delete beside its Download.
  */
 export function ReportsTable({
   params,
   initial,
   showRequester,
   toolbar,
+  viewerId,
+  canDeleteAll,
 }: {
   params: ReportListParams;
   initial: ReportPage;
   /** Whose report each row is, when the page holds more than the reader's. */
   showRequester: boolean;
   toolbar?: React.ReactNode;
+  viewerId: string;
+  canDeleteAll: boolean;
 }) {
   const timeZone = useReaderTimeZone();
   const page = useReportPage(params, initial);
   const data = page.data;
+
+  // A deletion that empties a later page moves the reader back to the last
+  // page that still has rows, rather than leave "No reports yet" over a
+  // history that is not empty.
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const fallback = pageAfterDeletion(data, params.page);
+  React.useEffect(() => {
+    if (fallback === null) return;
+    const query = patchQuery(searchParams, pagePatch(fallback));
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [fallback, pathname, router, searchParams]);
 
   const columns: DataTableColumn<Report>[] = [
     {
@@ -101,13 +132,19 @@ export function ReportsTable({
       srOnlyHeader: true,
       pinned: true,
       align: 'right',
-      cell: (report) =>
-        report.downloadable ? (
-          <DownloadReportButton
-            report={report}
-            aria-label={`Download the report on ${reportTitle(report)}`}
-          />
-        ) : null,
+      cell: (report) => (
+        <div className="flex items-center justify-end gap-1">
+          {report.downloadable ? (
+            <DownloadReportButton
+              report={report}
+              aria-label={`Download the report on ${reportTitle(report)}`}
+            />
+          ) : null}
+          {canDeleteReport(report, viewerId, canDeleteAll) ? (
+            <DeleteReportButton report={report} viewerId={viewerId} />
+          ) : null}
+        </div>
+      ),
     },
   ];
 

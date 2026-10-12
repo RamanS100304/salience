@@ -3,6 +3,7 @@ import type {
   ConversationReportRequest,
   PersonReportRequest,
   Report,
+  ReportPage,
   ReportStatus,
 } from '@/types/api';
 
@@ -156,4 +157,70 @@ export function personReportFor(
     end_date: end,
     timezone: timeZone,
   };
+}
+
+// ------------------------------------------------------------- deletion --
+// ADR-075: a report is erased, row and PDF, by the person who asked for it, or
+// by an Admin (`report:delete_all`); clearing erases only the caller's own.
+
+/** Whether this reader may erase this report. */
+export function canDeleteReport(
+  report: Pick<Report, 'requested_by'>,
+  viewerId: string,
+  canDeleteAll: boolean,
+): boolean {
+  return canDeleteAll || report.requested_by === viewerId;
+}
+
+/** What erasing this report means, said before it happens. */
+export function deletionWarning(
+  report: Pick<Report, 'status' | 'requested_by' | 'requested_by_name'>,
+  viewerId: string,
+): string {
+  const parts = [
+    'The report and its PDF are erased for good; only a record that it was deleted is kept.',
+  ];
+  if (isInFlight(report.status)) parts.push('It is still being made, and making it stops.');
+  if (report.requested_by !== viewerId) {
+    parts.push(`It is ${report.requested_by_name}’s report, and it goes from their list too.`);
+  }
+  return parts.join(' ');
+}
+
+/** "1 report", "3 reports". */
+export function countReports(count: number): string {
+  return `${count} report${count === 1 ? '' : 's'}`;
+}
+
+/** A page of reports with the erased ones taken out, and its counts to match. */
+export function withoutReports(page: ReportPage, gone: (report: Report) => boolean): ReportPage {
+  const items = page.items.filter((report) => !gone(report));
+  const removed = page.items.length - items.length;
+  if (removed === 0) return page;
+  const total = Math.max(0, page.meta.total_items - removed);
+  const pages = Math.ceil(total / page.meta.page_size);
+  return {
+    ...page,
+    items,
+    meta: {
+      ...page.meta,
+      total_items: total,
+      total_pages: pages,
+      has_next: page.meta.page < pages,
+    },
+  };
+}
+
+/**
+ * The page to show instead when a deletion has emptied the one on screen, or
+ * `null` when it still has rows (or is the first page, whose empty state is the
+ * honest one). The last page that still exists, not the first: the reader was
+ * working near the end of the list.
+ */
+export function pageAfterDeletion(
+  page: Pick<ReportPage, 'items' | 'meta'>,
+  current: number,
+): number | null {
+  if (page.items.length > 0 || current <= 1) return null;
+  return Math.max(1, Math.ceil(page.meta.total_items / page.meta.page_size));
 }

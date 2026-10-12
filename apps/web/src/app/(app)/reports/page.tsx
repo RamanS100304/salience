@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { requirePermission } from '@/features/auth/queries';
+import { ClearReportsButton } from '@/features/reports/components/clear-reports-button';
 import { NewReportButton } from '@/features/reports/components/new-report-button';
 import { ReportsTable } from '@/features/reports/components/reports-table';
 import { WhoseReports } from '@/features/reports/components/whose-reports';
@@ -15,6 +16,9 @@ export const metadata: Metadata = { title: 'Reports' };
 /** `?everyone=true`: an Admin's view of every user's reports (ADR-072). */
 const EVERYONE_PARAM = 'everyone';
 
+/** The one-row page of the reader's own reports whose total "Clear my reports" erases. */
+const OWN_COUNT = { page: 1, pageSize: 1, everyone: false } as const;
+
 /**
  * The report history (M7, architecture §10).
  *
@@ -25,6 +29,10 @@ const EVERYONE_PARAM = 'everyone';
  *
  * Rendered on the server; `ReportsTable` then follows the page only while a
  * report on it is being made.
+ *
+ * Every reader may erase their own reports, one at a time or all at once; an
+ * Admin (`report:delete_all`) may also erase anyone's, row by row (ADR-075).
+ * Clearing is always the reader's own.
  */
 export default async function ReportsPage({
   searchParams,
@@ -40,20 +48,35 @@ export default async function ReportsPage({
   // for `report:read_all` and returns the caller's own otherwise.
   const list = { page: table.page, pageSize: table.pageSize, everyone: askedForEveryone };
   const pendingPage = eager(listReports(list));
+  // Only the Admin's Everyone's view needs a separate count of her own; any
+  // other view's total is it. Asked for alongside, not after.
+  const pendingOwn = askedForEveryone ? eager(listReports(OWN_COUNT)) : null;
 
   // Hiding the navigation entry is not protection; the route asserts the same
   // capability the sidebar filters on, and the API decides independently.
   const user = await requirePermission('report:generate');
   const canSeeEveryone = user.permissions.includes('report:read_all');
   const everyone = askedForEveryone && canSeeEveryone;
+  const canDeleteAll = user.permissions.includes('report:delete_all');
   const page = await pendingPage();
+  // `everyone` was asked for but not granted: the page is the reader's own.
+  const own = pendingOwn && everyone ? { params: OWN_COUNT, page: await pendingOwn() } : null;
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="Reports"
         description="PDF reports on a conversation, or on a person over a range. Each is made on the server in a few seconds, and stays here to download again."
-        actions={<NewReportButton />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ClearReportsButton
+              own={own?.params ?? list}
+              initial={own?.page ?? page}
+              viewerId={user.id}
+            />
+            <NewReportButton />
+          </div>
+        }
       />
 
       {/* No <Suspense> around the table, unlike /persons. With one, a
@@ -66,6 +89,8 @@ export default async function ReportsPage({
         initial={page}
         showRequester={everyone}
         toolbar={canSeeEveryone ? <WhoseReports everyone={everyone} /> : undefined}
+        viewerId={user.id}
+        canDeleteAll={canDeleteAll}
       />
     </div>
   );
