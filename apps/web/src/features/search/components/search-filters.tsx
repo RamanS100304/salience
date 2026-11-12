@@ -288,29 +288,34 @@ function DateRange({
 
   return (
     <div role="group" aria-label="Sent between" className="flex flex-wrap items-center gap-1.5">
-      <Label htmlFor={fromId} className="text-muted-foreground text-xs font-medium">
-        From
-      </Label>
-      <Input
-        id={fromId}
-        type="date"
-        key={`from-${state.from ?? ''}`}
-        defaultValue={state.from ?? ''}
-        onChange={(event) => change('from', event.target.value)}
-        className="h-8 w-[9.5rem] text-xs"
-      />
-      <Label htmlFor={toId} className="text-muted-foreground text-xs font-medium">
-        to
-      </Label>
-      <Input
-        id={toId}
-        type="date"
-        key={`to-${state.to ?? ''}`}
-        defaultValue={state.to ?? ''}
-        min={state.from ?? undefined}
-        onChange={(event) => change('to', event.target.value)}
-        className="h-8 w-[9.5rem] text-xs"
-      />
+      {/* Each label stays with its box when the row wraps on a phone. */}
+      <span className="inline-flex items-center gap-1.5">
+        <Label htmlFor={fromId} className="text-muted-foreground text-xs font-medium">
+          From
+        </Label>
+        <Input
+          id={fromId}
+          type="date"
+          key={`from-${state.from ?? ''}`}
+          defaultValue={state.from ?? ''}
+          onChange={(event) => change('from', event.target.value)}
+          className="h-8 w-[9.5rem] text-xs"
+        />
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <Label htmlFor={toId} className="text-muted-foreground text-xs font-medium">
+          to
+        </Label>
+        <Input
+          id={toId}
+          type="date"
+          key={`to-${state.to ?? ''}`}
+          defaultValue={state.to ?? ''}
+          min={state.from ?? undefined}
+          onChange={(event) => change('to', event.target.value)}
+          className="h-8 w-[9.5rem] text-xs"
+        />
+      </span>
       {problem ? (
         <p role="alert" className="text-destructive w-full text-xs">
           {problem}

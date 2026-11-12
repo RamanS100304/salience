@@ -31,6 +31,15 @@ import { Kbd } from '@/components/ui/kbd';
 import { logoutAction } from '@/features/auth/actions';
 import { Snippet } from '@/features/search/components/snippet';
 import { useQuickSearch } from '@/features/search/hooks';
+import {
+  ACTION_VALUES,
+  conversationValue,
+  messageValue,
+  namesAPageOrAction,
+  navValue,
+  personValue,
+  searchAllValue,
+} from '@/features/search/palette';
 import { EMPTY_SEARCH, messageHref, searchHref } from '@/features/search/params';
 import { useHotkey } from '@/hooks/use-hotkey';
 import { useModifierKeyLabel } from '@/hooks/use-platform';
@@ -49,9 +58,8 @@ import { useUiStore } from '@/stores/ui-store-provider';
  * Since M8 it is also global search (ADR-076): from two characters typed, the
  * people, conversations and messages the reader can read appear above the
  * pages and actions, and one entry opens the full search page with the same
- * words. cmdk filters every item by its `value`, so a result's value begins
- * with what was typed: the API has already decided it matches (by stem, or
- * inside a word), and cmdk must not hide it for not containing the letters.
+ * words. When what was typed names a page or an action, those come first, so
+ * Enter still runs it; otherwise the search does (`features/search/palette`).
  * Ratings are not shown here; the palette is for going somewhere.
  */
 export function CommandPalette({ user }: { user: CurrentUser }) {
@@ -82,6 +90,98 @@ export function CommandPalette({ user }: { user: CurrentUser }) {
   );
 
   const sections = visibleSections(user.permissions);
+  // What was typed names a page or an action outright: those come first, so
+  // Enter runs it. Otherwise the search entries do (found rehearsing on
+  // Raman's app; cmdk does not reorder the groups for us here).
+  const pagesFirst =
+    search.enabled &&
+    namesAPageOrAction(typed, [
+      ...sections.flatMap((section) => section.items.map(navValue)),
+      ...Object.values(ACTION_VALUES),
+    ]);
+
+  const searchGroups = search.enabled ? (
+    <>
+      <CommandGroup heading="Search">
+        <CommandItem
+          value={searchAllValue(typed)}
+          onSelect={() => run(() => router.push(searchHref({ ...EMPTY_SEARCH, q: search.words })))}
+        >
+          <FileSearch aria-hidden />
+          <span className="flex-1 truncate">Search messages for “{search.words}”</span>
+          <span className="text-muted-foreground text-xs" aria-live="polite">
+            {search.loading
+              ? 'Searching…'
+              : search.failed
+                ? 'Search is unavailable'
+                : found && !search.stale
+                  ? `${found.message_total} found`
+                  : ''}
+          </span>
+        </CommandItem>
+      </CommandGroup>
+
+      {found && found.people.length > 0 ? (
+        <CommandGroup heading="People">
+          {found.people.map((person) => (
+            <CommandItem
+              key={person.id}
+              value={personValue(typed, person)}
+              onSelect={() => run(() => router.push(`/persons/${person.id}`))}
+            >
+              <UsersRound aria-hidden />
+              <span className="truncate font-medium">{person.code}</span>
+              {person.description ? (
+                <span className="text-muted-foreground truncate text-xs">{person.description}</span>
+              ) : null}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      ) : null}
+
+      {found && found.conversations.length > 0 ? (
+        <CommandGroup heading="Conversations">
+          {found.conversations.map((conversation) => (
+            <CommandItem
+              key={conversation.id}
+              value={conversationValue(typed, conversation)}
+              onSelect={() =>
+                run(() =>
+                  router.push(`/persons/${conversation.person_id}/sessions/${conversation.id}`),
+                )
+              }
+            >
+              <MessagesSquare aria-hidden />
+              <span className="flex-1 truncate">{conversation.title}</span>
+              <span className="text-muted-foreground text-xs">{conversation.person_code}</span>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      ) : null}
+
+      {found && found.messages.length > 0 ? (
+        <CommandGroup heading="Messages">
+          {found.messages.map((hit) => (
+            <CommandItem
+              key={hit.message_id}
+              value={messageValue(typed, hit)}
+              onSelect={() => run(() => router.push(messageHref(hit)))}
+              className="items-start"
+            >
+              <MessageSquareText aria-hidden className="mt-0.5" />
+              <span className="min-w-0 flex-1">
+                <Snippet parts={hit.snippet} className="line-clamp-2 text-[13px]" />
+                <span className="text-muted-foreground block truncate text-xs">
+                  {hit.person_code} · {hit.session_title} · message {hit.sequence_no}
+                </span>
+              </span>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      ) : null}
+    </>
+  ) : null;
+
   const isDark = resolvedTheme !== 'light';
 
   return (
@@ -101,95 +201,7 @@ export function CommandPalette({ user }: { user: CurrentUser }) {
       <CommandList>
         <CommandEmpty>No matching page or action.</CommandEmpty>
 
-        {search.enabled ? (
-          <>
-            <CommandGroup heading="Search">
-              <CommandItem
-                value={`${typed} search all messages`}
-                onSelect={() =>
-                  run(() => router.push(searchHref({ ...EMPTY_SEARCH, q: search.words })))
-                }
-              >
-                <FileSearch aria-hidden />
-                <span className="flex-1 truncate">Search messages for “{search.words}”</span>
-                <span className="text-muted-foreground text-xs" aria-live="polite">
-                  {search.loading
-                    ? 'Searching…'
-                    : search.failed
-                      ? 'Search is unavailable'
-                      : found && !search.stale
-                        ? `${found.message_total} found`
-                        : ''}
-                </span>
-              </CommandItem>
-            </CommandGroup>
-
-            {found && found.people.length > 0 ? (
-              <CommandGroup heading="People">
-                {found.people.map((person) => (
-                  <CommandItem
-                    key={person.id}
-                    value={`${typed} person ${person.id}`}
-                    onSelect={() => run(() => router.push(`/persons/${person.id}`))}
-                  >
-                    <UsersRound aria-hidden />
-                    <span className="truncate font-medium">{person.code}</span>
-                    {person.description ? (
-                      <span className="text-muted-foreground truncate text-xs">
-                        {person.description}
-                      </span>
-                    ) : null}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ) : null}
-
-            {found && found.conversations.length > 0 ? (
-              <CommandGroup heading="Conversations">
-                {found.conversations.map((conversation) => (
-                  <CommandItem
-                    key={conversation.id}
-                    value={`${typed} conversation ${conversation.id}`}
-                    onSelect={() =>
-                      run(() =>
-                        router.push(
-                          `/persons/${conversation.person_id}/sessions/${conversation.id}`,
-                        ),
-                      )
-                    }
-                  >
-                    <MessagesSquare aria-hidden />
-                    <span className="flex-1 truncate">{conversation.title}</span>
-                    <span className="text-muted-foreground text-xs">
-                      {conversation.person_code}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ) : null}
-
-            {found && found.messages.length > 0 ? (
-              <CommandGroup heading="Messages">
-                {found.messages.map((hit) => (
-                  <CommandItem
-                    key={hit.message_id}
-                    value={`${typed} message ${hit.message_id}`}
-                    onSelect={() => run(() => router.push(messageHref(hit)))}
-                    className="items-start"
-                  >
-                    <MessageSquareText aria-hidden className="mt-0.5" />
-                    <span className="min-w-0 flex-1">
-                      <Snippet parts={hit.snippet} className="line-clamp-2 text-[13px]" />
-                      <span className="text-muted-foreground block truncate text-xs">
-                        {hit.person_code} · {hit.session_title} · message {hit.sequence_no}
-                      </span>
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ) : null}
-          </>
-        ) : null}
+        {pagesFirst ? null : searchGroups}
 
         {sections.map((section) => (
           <CommandGroup key={section.id} heading={section.label}>
@@ -200,7 +212,7 @@ export function CommandPalette({ user }: { user: CurrentUser }) {
                   key={item.href}
                   // cmdk matches on this string, so the description and the
                   // keywords are searchable, not just the label.
-                  value={`${item.label} ${item.description} ${(item.keywords ?? []).join(' ')}`}
+                  value={navValue(item)}
                   onSelect={() => run(() => router.push(item.href))}
                 >
                   <Icon aria-hidden />
@@ -218,7 +230,7 @@ export function CommandPalette({ user }: { user: CurrentUser }) {
 
         <CommandGroup heading="Actions">
           <CommandItem
-            value="account profile sessions"
+            value={ACTION_VALUES.account}
             onSelect={() => run(() => router.push('/account'))}
           >
             <UserRound aria-hidden />
@@ -226,7 +238,7 @@ export function CommandPalette({ user }: { user: CurrentUser }) {
           </CommandItem>
 
           <CommandItem
-            value="theme dark light appearance"
+            value={ACTION_VALUES.theme}
             onSelect={() =>
               run(() => {
                 setTheme(isDark ? 'light' : 'dark');
@@ -238,13 +250,13 @@ export function CommandPalette({ user }: { user: CurrentUser }) {
             Switch to the {isDark ? 'light' : 'dark'} theme
           </CommandItem>
 
-          <CommandItem value="sidebar collapse expand" onSelect={() => run(toggleSidebar)}>
+          <CommandItem value={ACTION_VALUES.sidebar} onSelect={() => run(toggleSidebar)}>
             <PanelLeft aria-hidden />
             Toggle the sidebar
           </CommandItem>
 
           <CommandItem
-            value="copy link share url"
+            value={ACTION_VALUES.copyLink}
             onSelect={() =>
               run(() => {
                 // A filtered, sorted view is a URL by design (lib/table/state).
@@ -263,7 +275,7 @@ export function CommandPalette({ user }: { user: CurrentUser }) {
           </CommandItem>
 
           <CommandItem
-            value="sign out log out"
+            value={ACTION_VALUES.signOut}
             onSelect={() =>
               run(() =>
                 startTransition(() => {
@@ -276,6 +288,8 @@ export function CommandPalette({ user }: { user: CurrentUser }) {
             Sign out
           </CommandItem>
         </CommandGroup>
+
+        {pagesFirst ? searchGroups : null}
       </CommandList>
 
       <div className="border-border text-muted-foreground flex items-center justify-between gap-4 border-t px-4 py-2.5 text-xs">
