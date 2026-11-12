@@ -10,17 +10,8 @@ import { MAX_TAGS_PER_TURN } from './schemas';
  * which are mine — the only ones I can change — and which are everyone's.
  */
 
-/** Tailwind classes per palette slot. Static strings, so the compiler can see them. */
-export const TAG_STYLES: Record<TagColor, { readonly dot: string; readonly chip: string }> = {
-  SLATE: { dot: 'bg-tag-slate', chip: 'border-tag-slate/40 bg-tag-slate/15' },
-  BLUE: { dot: 'bg-tag-blue', chip: 'border-tag-blue/40 bg-tag-blue/15' },
-  TEAL: { dot: 'bg-tag-teal', chip: 'border-tag-teal/40 bg-tag-teal/15' },
-  GREEN: { dot: 'bg-tag-green', chip: 'border-tag-green/40 bg-tag-green/15' },
-  AMBER: { dot: 'bg-tag-amber', chip: 'border-tag-amber/40 bg-tag-amber/15' },
-  ORANGE: { dot: 'bg-tag-orange', chip: 'border-tag-orange/40 bg-tag-orange/15' },
-  PINK: { dot: 'bg-tag-pink', chip: 'border-tag-pink/40 bg-tag-pink/15' },
-  PURPLE: { dot: 'bg-tag-purple', chip: 'border-tag-purple/40 bg-tag-purple/15' },
-};
+/** The per-slot classes, kept with the chip in `components/shared/tag-chip` (M8). */
+export { TAG_STYLES } from '@/components/shared/tag-chip';
 
 /** The ids of the tags `userId` applied. These are the set `PUT` replaces. */
 export function ownTagIds(tags: readonly AppliedTag[], userId: string): string[] {

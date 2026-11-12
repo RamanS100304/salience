@@ -8,7 +8,7 @@ import type { TranscriptMessage } from '@/types/api';
 
 import { useAnalysis } from '../context';
 import { ROLE_LABELS } from '../notes';
-import { TagChip } from './tag-chip';
+import { TagChip } from '@/components/shared/tag-chip';
 import { TagPicker } from './tag-picker';
 
 /**

@@ -79,7 +79,7 @@ export default async function ReportsPage({
         }
       />
 
-      {/* No <Suspense> around the table, unlike /persons. With one, a
+      {/* No <Suspense> around the table (nor, since M8, on /persons). With one, a
           navigation to this route with another query string (the Admin's
           switch) stuck 9 times in 40 on Next 15.5 — its request aborted and
           its transition left pending — and 0 in 80 without (ADR-074). A

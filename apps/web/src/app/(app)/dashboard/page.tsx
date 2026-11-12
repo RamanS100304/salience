@@ -57,8 +57,8 @@ interface DashboardPageProps {
  * 11 times in 16 — the new payload arrived and the navigation never committed —
  * and without one, 0 in 32. A range change keeps the old figures on screen,
  * dimmed (`AnalyticsContent`), which is the behaviour wanted anyway. M3's
- * `/persons` list shows the same stall when sorting; that is recorded for a
- * later module, not changed here.
+ * `/persons` list showed the same stall when sorting; M8 removed its boundary
+ * (ADR-077).
  */
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const request = await readAnalyticsRequest(toSearchParams(await searchParams));
@@ -116,6 +116,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 kpis={kpis}
                 peopleAwaitingReview={overview.people_awaiting_review}
                 peopleRising={overview.people_rising}
+                rising={overview.rising}
               />
               <NeedsAttention
                 items={overview.attention}

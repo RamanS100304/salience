@@ -2,11 +2,9 @@ import { BarChart3 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { CrumbName } from '@/components/layout/crumb-names';
-import { SkeletonTable } from '@/components/shared/skeletons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { requirePermission } from '@/features/auth/queries';
@@ -116,9 +114,9 @@ export default async function PersonPage({ params, searchParams }: PersonPagePro
 
       <section className="space-y-4" aria-label="Conversations">
         <h2 className="text-sm font-medium">Conversations</h2>
-        <Suspense fallback={<SkeletonTable rows={5} columns={5} />}>
-          <SessionsTable personId={person.id} page={sessions} canWrite={canWrite} />
-        </Suspense>
+        {/* No <Suspense> and no `loading.tsx` here either (ADR-077): with them,
+            14 of 40 sorts of this list stuck at Neon's latency. */}
+        <SessionsTable personId={person.id} page={sessions} canWrite={canWrite} />
       </section>
     </div>
   );

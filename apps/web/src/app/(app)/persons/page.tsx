@@ -1,8 +1,6 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
 
 import { PageHeader } from '@/components/shared/page-header';
-import { SkeletonTable } from '@/components/shared/skeletons';
 import { requirePermission } from '@/features/auth/queries';
 import { NewPersonButton } from '@/features/persons/components/new-person-button';
 import { PersonsTable } from '@/features/persons/components/persons-table';
@@ -56,12 +54,11 @@ export default async function PersonsPage({
         actions={canWrite ? <NewPersonButton /> : undefined}
       />
 
-      {/* The table reads the query string through `useSearchParams`, which needs
-          a boundary above it. The fallback is the same shape as the table, so
-          nothing moves when it resolves. */}
-      <Suspense fallback={<SkeletonTable rows={6} columns={6} />}>
-        <PersonsTable page={page} canWrite={canWrite} />
-      </Suspense>
+      {/* No <Suspense> around the table, and no `loading.tsx` (M8, ADR-077). With
+          the boundary, 16 of 60 sorts stuck at Neon's latency (finding (c));
+          without either, 0 of 40. A dynamic route needs no boundary for
+          `useSearchParams` (ADR-074). */}
+      <PersonsTable page={page} canWrite={canWrite} />
     </div>
   );
 }

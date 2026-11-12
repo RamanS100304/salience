@@ -7,9 +7,11 @@ import {
   UsersRound,
 } from 'lucide-react';
 
+import Link from 'next/link';
+
 import { KpiCard } from '@/components/shared/kpi-card';
 import { formatNumber } from '@/lib/format';
-import type { AnalyticsKpis, RiskTransition } from '@/types/api';
+import type { AnalyticsKpis, RiskTransition, RisingPerson } from '@/types/api';
 
 import { escalations, plural } from '../describe';
 
@@ -36,10 +38,13 @@ export function DashboardKpis({
   kpis,
   peopleAwaitingReview,
   peopleRising,
+  rising,
 }: {
   kpis: AnalyticsKpis;
   peopleAwaitingReview: number;
   peopleRising: number;
+  /** Who they are (M8): the highest latest peak first, at most eight. */
+  rising: readonly RisingPerson[];
 }) {
   return (
     <Grid label="Key figures">
@@ -58,7 +63,13 @@ export function DashboardKpis({
         label="Risk rising"
         icon={TrendingUp}
         value={peopleRising}
-        description={`${peopleRising === 1 ? 'Person' : 'People'} whose latest conversation reached a higher level than the one before`}
+        description={
+          rising.length > 0 ? (
+            <RisingNames rising={rising} total={peopleRising} />
+          ) : (
+            'No one whose latest conversation reached a higher level than the one before'
+          )
+        }
       />
       <KpiCard
         label="Conversations"
@@ -67,6 +78,39 @@ export function DashboardKpis({
         description={`With ${plural(kpis.people_active, 'person', 'people')} in this range`}
       />
     </Grid>
+  );
+}
+
+/**
+ * Who "Risk rising" counts (M8; it said only how many until then). Each name
+ * opens the person's timeline, where the two conversations compared are side
+ * by side with their levels. The levels are not repeated here: a peak can be
+ * an uncertain rating, and a level shown without that mark is the
+ * disagreement the M6 review removed (ADR-063).
+ */
+function RisingNames({ rising, total }: { rising: readonly RisingPerson[]; total: number }) {
+  return (
+    <span className="block space-y-1.5">
+      <span className="block">Latest conversation reached a higher level than the one before:</span>
+      <span role="list" aria-label="People whose risk is rising" className="flex flex-wrap gap-1.5">
+        {rising.map((person) => (
+          <span role="listitem" key={person.person_id}>
+            <Link
+              href={`/persons/${person.person_id}/analytics`}
+              className="border-border bg-surface-elevated text-foreground hover:border-risk-high/40 focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-medium focus-visible:outline-none focus-visible:ring-2"
+            >
+              {person.person_code}
+              <ArrowUpRight aria-hidden className="text-risk-high size-3" />
+            </Link>
+          </span>
+        ))}
+        {total > rising.length ? (
+          <span role="listitem" className="text-muted-foreground self-center">
+            and {formatNumber(total - rising.length)} more
+          </span>
+        ) : null}
+      </span>
+    </span>
   );
 }
 

@@ -96,6 +96,13 @@ export const endpoints = {
     download: (reportId: string) => `${API_V1}/reports/${reportId}/download`,
     clear: () => `${API_V1}/reports:clear`,
   },
+
+  // M8 — search: the palette, the page and its facet values, each one statement (ADR-076)
+  search: {
+    quick: () => `${API_V1}/search`,
+    messages: () => `${API_V1}/search/messages`,
+    facets: () => `${API_V1}/search/facets`,
+  },
 } as const;
 
 export type EndpointBuilder = typeof endpoints;

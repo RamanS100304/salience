@@ -70,4 +70,13 @@ export const queryKeys = {
     conversations: (personId: string) =>
       [...queryKeys.reports.all, 'conversations', personId] as const,
   },
+
+  /**
+   * Search (M8). Only the command palette's quick search is a client query:
+   * the search page is rendered on the server from its address (ADR-076).
+   */
+  search: {
+    all: ['search'] as const,
+    quick: (q: string) => [...queryKeys.search.all, 'quick', q] as const,
+  },
 } as const;
