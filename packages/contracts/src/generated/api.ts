@@ -657,6 +657,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quick search
+         * @description People whose code or description contains the text, conversations whose title does, and the most relevant messages, a few of each, with the number of messages that matched.
+         */
+        get: operations["quick_search_api_v1_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Facet values
+         * @description Everyone who has written a live reviewer note, and every tag name in use, on the messages the caller can read, with how many messages each covers.
+         */
+        get: operations["search_facets_api_v1_search_facets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search messages
+         * @description Messages matching the words and every facet given — the values within one facet are alternatives — with each one's latest analysis, note count and tags, and the text around its first match.
+         */
+        get: operations["search_messages_api_v1_search_messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions": {
         parameters: {
             query?: never;
@@ -1014,6 +1074,11 @@ export interface components {
              * @description The conversations with the latest turns in the range, newest first
              */
             recent_sessions: components["schemas"]["SessionAnalyticsRow"][];
+            /**
+             * Rising
+             * @description Who they are, the highest latest peak first (at most eight; `people_rising` counts them all)
+             */
+            rising: components["schemas"]["RisingPerson"][];
             /** Risk Distribution */
             risk_distribution: components["schemas"]["RiskCount"][];
             /**
@@ -1079,6 +1144,36 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         /**
+         * AppliedSearch
+         * @description What the search was, as the server read it.
+         */
+        AppliedSearch: {
+            /** Author */
+            author: string[];
+            /** Emotion */
+            emotion: ("Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy")[];
+            /** End Date */
+            end_date: string | null;
+            /** Q */
+            q: string | null;
+            review: components["schemas"]["ReviewState"] | null;
+            /** Risk */
+            risk: ("High" | "Medium" | "Low")[];
+            /** @description `relevance` only when words were searched for */
+            sort: components["schemas"]["SearchSort"];
+            /** Start Date */
+            start_date: string | null;
+            /** Tag */
+            tag: string[];
+            /**
+             * Timezone
+             * @description The zone the dates are days in (ADR-055)
+             */
+            timezone: string;
+            /** Uncertain */
+            uncertain: boolean;
+        };
+        /**
          * AppliedTag
          * @description A tag as it sits on a turn: the tag, and who applied it when.
          *
@@ -1136,6 +1231,28 @@ export interface components {
              * @description At least 12 characters. Length beats complexity.
              */
             new_password: string;
+        };
+        /** ConversationHit */
+        ConversationHit: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Person Code */
+            person_code: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Title */
+            title: string;
         };
         /** ConversationReportRequest */
         ConversationReportRequest: {
@@ -1592,6 +1709,53 @@ export interface components {
             /** @default SUBJECT */
             speaker: components["schemas"]["Speaker"];
         };
+        /**
+         * MessageHit
+         * @description One message a search found, with where it is and what was said about it.
+         */
+        MessageHit: {
+            /** @description Null until the message is analysed */
+            analysis: components["schemas"]["SearchAnalysis"] | null;
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            /**
+             * Note Count
+             * @description Live reviewer notes on the message
+             */
+            note_count: number;
+            /** Person Code */
+            person_code: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /** Sequence No */
+            sequence_no: number;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Session Title */
+            session_title: string;
+            /**
+             * Snippet
+             * @description The text around the first match, matched words flagged; the opening of the message when no words were searched for
+             */
+            snippet: components["schemas"]["SnippetPart"][];
+            speaker: components["schemas"]["Speaker"];
+            /** Tags */
+            tags: components["schemas"]["SearchTag"][];
+        };
         /** MessageRead */
         MessageRead: {
             /** Content */
@@ -1627,6 +1791,21 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * MessageSearchResults
+         * @description A page of messages, the newest or most relevant first.
+         */
+        MessageSearchResults: {
+            /**
+             * High Risk Threshold
+             * @description The caller's threshold: a rating below it is uncertain (ADR-063), and a High at or above it is high risk (ADR-056)
+             */
+            high_risk_threshold: number;
+            /** Items */
+            items: components["schemas"]["MessageHit"][];
+            meta: components["schemas"]["PageMeta"];
+            search: components["schemas"]["AppliedSearch"];
         };
         /**
          * MessageTags
@@ -1726,6 +1905,25 @@ export interface components {
             provider: string;
             /** Version */
             version: string;
+        };
+        /**
+         * NoteAuthorFacet
+         * @description Someone who has written a live reviewer note on a message the caller can read.
+         */
+        NoteAuthorFacet: {
+            /** Full Name */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Messages
+             * @description Readable messages carrying their notes
+             */
+            messages: number;
+            role: components["schemas"]["Role"];
         };
         /**
          * PageMeta
@@ -1870,6 +2068,18 @@ export interface components {
              * @description Cohort, study arm, or context. Never identifying information.
              */
             description?: string | null;
+        };
+        /** PersonHit */
+        PersonHit: {
+            /** Code */
+            code: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * PersonRead
@@ -2101,6 +2311,36 @@ export interface components {
             type: string;
         };
         /**
+         * QuickSearch
+         * @description The command palette's results: a few of each kind, and how many messages matched.
+         */
+        QuickSearch: {
+            /**
+             * Conversations
+             * @description Title matches, the latest first
+             */
+            conversations: components["schemas"]["ConversationHit"][];
+            /** High Risk Threshold */
+            high_risk_threshold: number;
+            /**
+             * Message Total
+             * @description Every message that matched
+             */
+            message_total: number;
+            /**
+             * Messages
+             * @description The most relevant messages
+             */
+            messages: components["schemas"]["MessageHit"][];
+            /**
+             * People
+             * @description Code or description matches, closest first
+             */
+            people: components["schemas"]["PersonHit"][];
+            /** Q */
+            q: string;
+        };
+        /**
          * ReadinessCheck
          * @description Result of one dependency probe.
          */
@@ -2311,6 +2551,16 @@ export interface components {
             /** Excerpt Truncated */
             excerpt_truncated: boolean;
         };
+        /**
+         * ReviewState
+         * @description A message's review, as the search facet asks about it (M8, ADR-076).
+         *
+         *     ``AWAITING`` is the dashboard's "awaiting review": a High rating at or
+         *     above the reader's threshold with no live reviewer note (ADR-056, ADR-062).
+         *     ``REVIEWED`` is any message with a live reviewer note, whatever its rating.
+         * @enum {string}
+         */
+        ReviewState: "awaiting" | "reviewed";
         /** ReviewerNoteCreate */
         ReviewerNoteCreate: {
             /**
@@ -2396,6 +2646,31 @@ export interface components {
              */
             revision: number;
         };
+        /**
+         * RisingPerson
+         * @description A subject whose latest conversation peaked higher than the one before (ADR-062).
+         */
+        RisingPerson: {
+            /**
+             * Latest Peak
+             * @description The highest level in their latest conversation
+             * @enum {string}
+             */
+            latest_peak: "High" | "Medium" | "Low";
+            /** Person Code */
+            person_code: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /**
+             * Previous Peak
+             * @description The highest level in the one before
+             * @enum {string}
+             */
+            previous_peak: "High" | "Medium" | "Low";
+        };
         /** RiskCount */
         RiskCount: {
             /** Count */
@@ -2435,6 +2710,61 @@ export interface components {
          * @enum {string}
          */
         Role: "ADMIN" | "RESEARCHER" | "REVIEWER";
+        /**
+         * SearchAnalysis
+         * @description A message's latest completed analysis.
+         */
+        SearchAnalysis: {
+            /** Emotion Confidence */
+            emotion_confidence: number;
+            /**
+             * Primary Emotion
+             * @enum {string}
+             */
+            primary_emotion: "Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy";
+            /** Risk Confidence */
+            risk_confidence: number;
+            /**
+             * Risk Level
+             * @enum {string}
+             */
+            risk_level: "High" | "Medium" | "Low";
+        };
+        /**
+         * SearchFacets
+         * @description The values the search page offers for its reviewer and tag facets.
+         */
+        SearchFacets: {
+            /**
+             * Authors
+             * @description By name
+             */
+            authors: components["schemas"]["NoteAuthorFacet"][];
+            /**
+             * Tags
+             * @description By name
+             */
+            tags: components["schemas"]["TagFacet"][];
+        };
+        /**
+         * SearchSort
+         * @description How message search orders what it found (M8, ADR-076).
+         *
+         *     ``RELEVANCE`` ranks whole-word matches by how well they cover the words
+         *     asked for, newest first among equals; with no words asked for it is
+         *     ``NEWEST``, because there is nothing to rank.
+         * @enum {string}
+         */
+        SearchSort: "relevance" | "newest" | "oldest";
+        /**
+         * SearchTag
+         * @description A tag on the message, by name. Two people's tags of one name are one entry.
+         */
+        SearchTag: {
+            color: components["schemas"]["TagColor"];
+            /** Name */
+            name: string;
+        };
         /**
          * SessionAnalysisProgressRead
          * @description Where a conversation stands against the current models.
@@ -2679,6 +3009,16 @@ export interface components {
             user_agent: string | null;
         };
         /**
+         * SnippetPart
+         * @description A run of a message's text; ``match`` runs are what the search found.
+         */
+        SnippetPart: {
+            /** Match */
+            match: boolean;
+            /** Text */
+            text: string;
+        };
+        /**
          * SortDirection
          * @enum {string}
          */
@@ -2731,6 +3071,18 @@ export interface components {
              * Name
              * @example Escalation
              */
+            name: string;
+        };
+        /**
+         * TagFacet
+         * @description A tag name on a message the caller can read, from anyone's vocabulary.
+         */
+        TagFacet: {
+            /** @description The caller's own colour for it, if they have the tag */
+            color: components["schemas"]["TagColor"];
+            /** Messages */
+            messages: number;
+            /** Name */
             name: string;
         };
         /**
@@ -3044,9 +3396,11 @@ export type SchemaAnalyticsKpis = components['schemas']['AnalyticsKpis'];
 export type SchemaAnalyticsOverview = components['schemas']['AnalyticsOverview'];
 export type SchemaAnalyticsRange = components['schemas']['AnalyticsRange'];
 export type SchemaAnnotator = components['schemas']['Annotator'];
+export type SchemaAppliedSearch = components['schemas']['AppliedSearch'];
 export type SchemaAppliedTag = components['schemas']['AppliedTag'];
 export type SchemaAttentionItem = components['schemas']['AttentionItem'];
 export type SchemaChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
+export type SchemaConversationHit = components['schemas']['ConversationHit'];
 export type SchemaConversationReportRequest = components['schemas']['ConversationReportRequest'];
 export type SchemaConversationSessionCreate = components['schemas']['ConversationSessionCreate'];
 export type SchemaConversationSessionRead = components['schemas']['ConversationSessionRead'];
@@ -3068,13 +3422,16 @@ export type SchemaMessageAnalysisOutcome = components['schemas']['MessageAnalysi
 export type SchemaMessageBulkCreate = components['schemas']['MessageBulkCreate'];
 export type SchemaMessageBulkResult = components['schemas']['MessageBulkResult'];
 export type SchemaMessageCreate = components['schemas']['MessageCreate'];
+export type SchemaMessageHit = components['schemas']['MessageHit'];
 export type SchemaMessageRead = components['schemas']['MessageRead'];
+export type SchemaMessageSearchResults = components['schemas']['MessageSearchResults'];
 export type SchemaMessageTags = components['schemas']['MessageTags'];
 export type SchemaMessageTagsUpdate = components['schemas']['MessageTagsUpdate'];
 export type SchemaMessageUpdate = components['schemas']['MessageUpdate'];
 export type SchemaModelComponent = components['schemas']['ModelComponent'];
 export type SchemaModelKind = components['schemas']['ModelKind'];
 export type SchemaModelVersionRead = components['schemas']['ModelVersionRead'];
+export type SchemaNoteAuthorFacet = components['schemas']['NoteAuthorFacet'];
 export type SchemaPageMeta = components['schemas']['PageMeta'];
 export type SchemaPageConversationSessionRead = components['schemas']['Page_ConversationSessionRead_'];
 export type SchemaPagePersonRead = components['schemas']['Page_PersonRead_'];
@@ -3087,6 +3444,7 @@ export type SchemaPageUserPublic = components['schemas']['Page_UserPublic_'];
 export type SchemaPermission = components['schemas']['Permission'];
 export type SchemaPersonAnalytics = components['schemas']['PersonAnalytics'];
 export type SchemaPersonCreate = components['schemas']['PersonCreate'];
+export type SchemaPersonHit = components['schemas']['PersonHit'];
 export type SchemaPersonRead = components['schemas']['PersonRead'];
 export type SchemaPersonReference = components['schemas']['PersonReference'];
 export type SchemaPersonReportRequest = components['schemas']['PersonReportRequest'];
@@ -3097,6 +3455,7 @@ export type SchemaPredictionModels = components['schemas']['PredictionModels'];
 export type SchemaPredictionRead = components['schemas']['PredictionRead'];
 export type SchemaPredictionStatus = components['schemas']['PredictionStatus'];
 export type SchemaProblemDetail = components['schemas']['ProblemDetail'];
+export type SchemaQuickSearch = components['schemas']['QuickSearch'];
 export type SchemaReadinessCheck = components['schemas']['ReadinessCheck'];
 export type SchemaReadinessResponse = components['schemas']['ReadinessResponse'];
 export type SchemaRefreshRequest = components['schemas']['RefreshRequest'];
@@ -3107,13 +3466,19 @@ export type SchemaReportStatus = components['schemas']['ReportStatus'];
 export type SchemaReportsCleared = components['schemas']['ReportsCleared'];
 export type SchemaResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
 export type SchemaReviewNote = components['schemas']['ReviewNote'];
+export type SchemaReviewState = components['schemas']['ReviewState'];
 export type SchemaReviewerNoteCreate = components['schemas']['ReviewerNoteCreate'];
 export type SchemaReviewerNoteRead = components['schemas']['ReviewerNoteRead'];
 export type SchemaReviewerNoteRevisionRead = components['schemas']['ReviewerNoteRevisionRead'];
 export type SchemaReviewerNoteUpdate = components['schemas']['ReviewerNoteUpdate'];
+export type SchemaRisingPerson = components['schemas']['RisingPerson'];
 export type SchemaRiskCount = components['schemas']['RiskCount'];
 export type SchemaRiskTransition = components['schemas']['RiskTransition'];
 export type SchemaRole = components['schemas']['Role'];
+export type SchemaSearchAnalysis = components['schemas']['SearchAnalysis'];
+export type SchemaSearchFacets = components['schemas']['SearchFacets'];
+export type SchemaSearchSort = components['schemas']['SearchSort'];
+export type SchemaSearchTag = components['schemas']['SearchTag'];
 export type SchemaSessionAnalysisProgressRead = components['schemas']['SessionAnalysisProgressRead'];
 export type SchemaSessionAnalysisResult = components['schemas']['SessionAnalysisResult'];
 export type SchemaSessionAnalytics = components['schemas']['SessionAnalytics'];
@@ -3123,11 +3488,13 @@ export type SchemaSessionChannel = components['schemas']['SessionChannel'];
 export type SchemaSessionSort = components['schemas']['SessionSort'];
 export type SchemaSessionStatus = components['schemas']['SessionStatus'];
 export type SchemaSessionSummary = components['schemas']['SessionSummary'];
+export type SchemaSnippetPart = components['schemas']['SnippetPart'];
 export type SchemaSortDirection = components['schemas']['SortDirection'];
 export type SchemaSpeaker = components['schemas']['Speaker'];
 export type SchemaSpread = components['schemas']['Spread'];
 export type SchemaTagColor = components['schemas']['TagColor'];
 export type SchemaTagCreate = components['schemas']['TagCreate'];
+export type SchemaTagFacet = components['schemas']['TagFacet'];
 export type SchemaTagRead = components['schemas']['TagRead'];
 export type SchemaTokenPair = components['schemas']['TokenPair'];
 export type SchemaTranscriptMessage = components['schemas']['TranscriptMessage'];
@@ -5367,6 +5734,176 @@ export interface operations {
                 };
             };
             /** @description REPORT_FILE_NOT_ERASED */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    quick_search_api_v1_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickSearch"];
+                };
+            };
+            /** @description VALIDATION_FAILED: blank text */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    search_facets_api_v1_search_facets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchFacets"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    search_messages_api_v1_search_messages_get: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number */
+                page?: number;
+                /** @description Items per page */
+                page_size?: number;
+                /** @description Words to find. Quoted phrases, `or` and `-word` work as in a search engine; three characters or more also match inside words */
+                q?: string | null;
+                /** @description Latest rating; repeat for several */
+                risk?: ("High" | "Medium" | "Low")[] | null;
+                /** @description Latest emotion; repeat for several */
+                emotion?: ("Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy")[] | null;
+                /** @description Only ratings below the caller's high-risk threshold (ADR-063) */
+                uncertain?: boolean;
+                /** @description `awaiting`: high risk with no reviewer note; `reviewed`: any message with a reviewer note */
+                review?: components["schemas"]["ReviewState"] | null;
+                /** @description Messages with a live reviewer note by any of these users */
+                author?: string[] | null;
+                /** @description Messages carrying a tag of any of these names */
+                tag?: string[] | null;
+                /** @description First local day, inclusive */
+                from?: string | null;
+                /** @description Last local day, inclusive */
+                to?: string | null;
+                /** @description IANA zone the days are drawn in. Default: the caller's settings */
+                tz?: string | null;
+                /** @description Default: `relevance` when words are given, else `newest` */
+                sort?: components["schemas"]["SearchSort"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSearchResults"];
+                };
+            };
+            /** @description INVALID_TIMEZONE, INVALID_DATE_RANGE or SEARCH_TOO_MANY_VALUES */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
             500: {
                 headers: {
                     [name: string]: unknown;

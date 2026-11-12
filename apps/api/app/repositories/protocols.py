@@ -25,6 +25,8 @@ from app.core.enums import (
     PersonSort,
     ReportScope,
     ReportStatus,
+    ReviewState,
+    SearchSort,
     SessionChannel,
     SessionSort,
     SessionStatus,
@@ -552,6 +554,16 @@ class PersonTrendRow:
 
 
 @dataclass(frozen=True, slots=True)
+class RisingRow:
+    """A subject whose latest conversation peaked higher than the one before (M8)."""
+
+    person_id: uuid.UUID
+    person_code: str
+    latest_peak: int
+    previous_peak: int
+
+
+@dataclass(frozen=True, slots=True)
 class AttentionRow:
     """A subject with high-risk turns nobody has reviewed: the latest, and how many."""
 
@@ -587,6 +599,8 @@ class OverviewRows:
     people_awaiting_review: int
     #: Subjects whose latest conversation peaked higher than the one before.
     people_rising: int
+    #: Who they are, the highest latest peak first, at most the attention limit (M8).
+    rising: tuple[RisingRow, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -643,6 +657,119 @@ class AnalyticsRepositoryProtocol(Protocol):
     async def session(
         self, session_id: uuid.UUID, *, owner_id: uuid.UUID | None, threshold: Decimal
     ) -> SessionRows | None: ...
+
+
+# ---------------------------------------------------------------- search (M8)
+@dataclass(frozen=True, slots=True)
+class MessageSearchCriteria:
+    """A message search, resolved: scope, words, facets and instants (ADR-076).
+
+    ``owner_id`` is the read scope (``None`` for everyone's). ``partial`` says
+    whether ``text`` may also match inside words, which needs a fragment long
+    enough for a trigram index. ``start`` and ``end`` are instants, ``end``
+    exclusive, already drawn from local days in the reader's zone.
+    """
+
+    owner_id: uuid.UUID | None
+    caller_id: uuid.UUID
+    text: str | None
+    partial: bool
+    risk: tuple[str, ...]
+    emotion: tuple[str, ...]
+    uncertain: bool
+    review: ReviewState | None
+    authors: tuple[uuid.UUID, ...]
+    tags: tuple[str, ...]
+    start: datetime | None
+    end: datetime | None
+    threshold: Decimal
+    sort: SearchSort
+
+
+@dataclass(frozen=True, slots=True)
+class SearchTagRow:
+    name: str
+    color: TagColor
+
+
+@dataclass(frozen=True, slots=True)
+class MessageHitRow:
+    """A message the search found. ``headline`` is its text, matches marked."""
+
+    message_id: uuid.UUID
+    session_id: uuid.UUID
+    person_id: uuid.UUID
+    person_code: str
+    session_title: str
+    sequence_no: int
+    speaker: str
+    sent_at: datetime
+    headline: str
+    risk_level: str | None
+    risk_confidence: Decimal | None
+    primary_emotion: str | None
+    emotion_confidence: Decimal | None
+    note_count: int
+    tags: tuple[SearchTagRow, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PersonHitRow:
+    id: uuid.UUID
+    code: str
+    description: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class ConversationHitRow:
+    id: uuid.UUID
+    person_id: uuid.UUID
+    person_code: str
+    title: str
+    started_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class QuickSearchRows:
+    people: tuple[PersonHitRow, ...]
+    conversations: tuple[ConversationHitRow, ...]
+    messages: tuple[MessageHitRow, ...]
+    message_total: int
+
+
+@dataclass(frozen=True, slots=True)
+class NoteAuthorRow:
+    id: uuid.UUID
+    full_name: str
+    role: Role
+    messages: int
+
+
+@dataclass(frozen=True, slots=True)
+class TagFacetRow:
+    name: str
+    color: TagColor
+    messages: int
+
+
+@dataclass(frozen=True, slots=True)
+class SearchFacetRows:
+    authors: tuple[NoteAuthorRow, ...]
+    tags: tuple[TagFacetRow, ...]
+
+
+class SearchRepositoryProtocol(Protocol):
+    """Read-only. Each method is one statement, under the caller's scope (ADR-076)."""
+
+    async def messages(
+        self, criteria: MessageSearchCriteria, *, offset: int, limit: int
+    ) -> tuple[list[MessageHitRow], int]: ...
+
+    async def quick(self, criteria: MessageSearchCriteria, *, limit: int) -> QuickSearchRows: ...
+
+    async def facets(
+        self, *, owner_id: uuid.UUID | None, caller_id: uuid.UUID
+    ) -> SearchFacetRows: ...
 
 
 # ---------------------------------------------------------------- reports (M7)

@@ -62,6 +62,7 @@ from app.repositories.protocols import (
     OverviewRows,
     PersonRows,
     PersonTrendRow,
+    RisingRow,
     SessionRows,
     SessionStatsRow,
     SpreadRow,
@@ -413,7 +414,17 @@ SELECT
         LIMIT CAST(:attention_limit AS integer)
     ) AS a) AS attention,
     (SELECT count(*) FROM attention) AS people_awaiting_review,
-    (SELECT count(*) FROM person_trend WHERE latest_peak > previous_peak) AS people_rising
+    (SELECT count(*) FROM person_trend WHERE latest_peak > previous_peak) AS people_rising,
+    -- Who is rising (M8): the dashboard's card names them. The highest latest
+    -- peak first, then the widest climb.
+    (SELECT coalesce(json_agg(row_to_json(r)), '[]'::json) FROM (
+        SELECT t.person_id, p.code AS person_code, t.latest_peak, t.previous_peak
+        FROM person_trend AS t
+        JOIN persons AS p ON p.id = t.person_id
+        WHERE t.latest_peak > t.previous_peak
+        ORDER BY t.latest_peak DESC, t.latest_peak - t.previous_peak DESC, p.code, p.id
+        LIMIT CAST(:attention_limit AS integer)
+    ) AS r) AS rising
 """
 
 #: The subject is looked up under the caller's scope in the same statement; no
@@ -506,6 +517,7 @@ _SESSIONS_ADAPTER = TypeAdapter(tuple[SessionStatsRow, ...])
 _TURN_POINTS = TypeAdapter(tuple[TurnPointRow, ...])
 _FLAGGED_ADAPTER = TypeAdapter(tuple[FlaggedRow, ...])
 _PERSON_TREND_ADAPTER = TypeAdapter(PersonTrendRow)
+_RISING_ADAPTER = TypeAdapter(tuple[RisingRow, ...])
 
 
 def _attention(items: Any) -> tuple[AttentionRow, ...]:
@@ -653,6 +665,7 @@ class AnalyticsRepository:
             attention=_attention(row.attention),
             people_awaiting_review=int(row.people_awaiting_review),
             people_rising=int(row.people_rising),
+            rising=_RISING_ADAPTER.validate_python(_document(row.rising)),
         )
 
     async def person(self, person_id: uuid.UUID, window: AnalyticsWindow) -> PersonRows | None:

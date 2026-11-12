@@ -14,6 +14,7 @@ from app.core.pagination import PageParams
 from app.models.conversation_session import ConversationSession
 from app.models.person import Person
 from app.repositories.base import BaseRepository
+from app.repositories.windowed import fetch_rows
 
 _SORT_COLUMNS: dict[SessionSort, InstrumentedAttribute[Any]] = {
     SessionSort.STARTED_AT: ConversationSession.started_at,
@@ -61,15 +62,6 @@ class ConversationSessionRepository(BaseRepository[ConversationSession]):
             pattern = f"%{_escape_like(search)}%"
             filters.append(ConversationSession.title.ilike(pattern, escape="\\"))
 
-        total = (
-            await self.session.execute(
-                select(func.count())
-                .select_from(ConversationSession)
-                .join(Person, Person.id == ConversationSession.person_id)
-                .where(*filters)
-            )
-        ).scalar_one()
-
         column = _SORT_COLUMNS[sort]
         ordering = column.asc() if direction is SortDirection.ASC else column.desc()
 
@@ -78,11 +70,16 @@ class ConversationSessionRepository(BaseRepository[ConversationSession]):
             .join(Person, Person.id == ConversationSession.person_id)
             .where(*filters)
             .order_by(ordering, ConversationSession.id.desc())
-            .offset(params.offset)
-            .limit(params.limit)
         )
-        rows = (await self.session.execute(query)).unique().scalars().all()
-        return list(rows), int(total)
+        count = (
+            select(func.count())
+            .select_from(ConversationSession)
+            .join(Person, Person.id == ConversationSession.person_id)
+            .where(*filters)
+        )
+        # One statement: the total rides on each row (M8; ``windowed.py``).
+        rows, total = await fetch_rows(self.session, query, params=params, count=count)
+        return [row[0] for row in rows], total
 
     async def lock(self, session_id: uuid.UUID) -> bool:
         """Take a row lock on one session, returning whether it exists.

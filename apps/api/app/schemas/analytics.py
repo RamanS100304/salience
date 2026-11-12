@@ -214,6 +214,15 @@ class AttentionItem(BaseModel):
     )
 
 
+class RisingPerson(BaseModel):
+    """A subject whose latest conversation peaked higher than the one before (ADR-062)."""
+
+    person_id: uuid.UUID
+    person_code: str
+    latest_peak: RiskLevel = Field(description="The highest level in their latest conversation")
+    previous_peak: RiskLevel = Field(description="The highest level in the one before")
+
+
 class AnalyticsOverview(BaseModel):
     """The dashboard: everything in the caller's scope, in one read."""
 
@@ -239,6 +248,10 @@ class AnalyticsOverview(BaseModel):
     people_rising: int = Field(
         description="Subjects with turns in the range whose latest conversation peaked "
         "higher than the one before"
+    )
+    rising: list[RisingPerson] = Field(
+        description="Who they are, the highest latest peak first (at most eight; "
+        "`people_rising` counts them all)"
     )
 
 

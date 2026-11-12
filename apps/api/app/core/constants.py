@@ -51,6 +51,25 @@ ANALYTICS_ATTENTION_LIMIT: Final[int] = 8
 #: Flagged turns listed for one subject or one conversation, the newest first.
 ANALYTICS_FLAGGED_LIMIT: Final[int] = 50
 
+# --------------------------------------------------------------------- M8 ---
+#: The longest search text accepted. A search box, not a document.
+SEARCH_QUERY_MAX_CHARS: Final[int] = 200
+#: Below this many characters a search matches whole words only: a trigram
+#: index cannot serve a one- or two-character fragment, and such a fragment
+#: matches nearly everything anyway (ADR-076).
+SEARCH_PARTIAL_MIN_CHARS: Final[int] = 3
+#: Results in each group of the command palette.
+SEARCH_QUICK_LIMIT: Final[int] = 5
+#: Characters of a message shown around its first match.
+SEARCH_SNIPPET_CHARS: Final[int] = 220
+#: What ``ts_headline`` puts around each matched word: private-use code points
+#: no keyboard types, stripped from the text before it is marked, so a mark is
+#: always the database's (``services/search_snippet``).
+SEARCH_MATCH_OPEN: Final[str] = "\ue000"
+SEARCH_MATCH_CLOSE: Final[str] = "\ue001"
+#: Values one facet may name at once (risk levels, emotions, authors, tags).
+SEARCH_FACET_MAX_VALUES: Final[int] = 20
+
 # --------------------------------------------------------------------- M7 ---
 #: Reports a user may have waiting or being made at once. A further request is
 #: refused with 429 ``REPORT_QUEUE_FULL`` until one finishes (ADR-072).

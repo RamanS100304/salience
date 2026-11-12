@@ -28,6 +28,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     CheckConstraint,
+    Column,
+    Computed,
     DateTime,
     Enum,
     ForeignKey,
@@ -38,6 +40,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,6 +57,7 @@ MAX_MESSAGE_LENGTH = 10_000
 
 class Message(UUIDPkMixin, TimestampMixin, SoftDeleteMixin, Base):
     __tablename__ = "messages"
+    __mapper_args__ = {"exclude_properties": ["content_tsv"]}  # noqa: RUF012
     __table_args__ = (
         # Not partial, and deliberately so. A soft-deleted message keeps its
         # place in the transcript: reusing its number would make an old report
@@ -70,6 +74,22 @@ class Message(UUIDPkMixin, TimestampMixin, SoftDeleteMixin, Base):
         ),
         # The date range every analytics query starts from (M6, migration 0006).
         Index("ix_messages_sent_live", "sent_at", postgresql_where=text("deleted_at IS NULL")),
+        # Search (M8, ADR-076): whole words through the stored ``content_tsv``,
+        # partial words through trigrams. Both partial on live messages, the
+        # predicate every search inherits from ``v_message_analysis``.
+        Index(
+            "ix_messages_content_tsv",
+            "content_tsv",
+            postgresql_using="gin",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "ix_messages_content_trgm",
+            "content",
+            postgresql_using="gin",
+            postgresql_ops={"content": "gin_trgm_ops"},
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         # Retry safety. Partial, because the overwhelming majority of rows carry
         # no key — only imports and explicit client retries send one.
         Index(
@@ -109,5 +129,18 @@ class Message(UUIDPkMixin, TimestampMixin, SoftDeleteMixin, Base):
     #: Client-supplied retry token, scoped to the session. Never returned to the
     #: client and never used for anything but collision detection.
     idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True, default=None)
+
+    #: The text as stemmed English words, kept by PostgreSQL (migration 0009,
+    #: ADR-076). It is part of the table, so ``alembic check`` compares it, but
+    #: not of the mapping (``exclude_properties`` below): only the search
+    #: statement reads it, through the view, and the application never writes
+    #: it. Mapped, even ``deferred``, it came back through ``RETURNING`` on every
+    #: insert — a tsvector per message of every import.
+    content_tsv = Column(
+        "content_tsv",
+        TSVECTOR,
+        Computed("to_tsvector('english'::regconfig, content)", persisted=True),
+        nullable=True,
+    )
 
     session: Mapped[ConversationSession] = relationship(back_populates="messages", lazy="noload")

@@ -972,6 +972,19 @@ class TestWhichWayRiskIsGoing:
         assert await person_direction(f.p2, **SEPTEMBER) == "rising"
         body = await overview(api, f.owner, **SEPTEMBER, tz="Asia/Kolkata")
         assert body["people_rising"] == 1
+        # M8: the card names who; P1 is falling and is not among them.
+        assert body["rising"] == [
+            {
+                "person_id": f.p2["id"],
+                "person_code": f.p2["code"],
+                "latest_peak": "High",
+                "previous_peak": "Medium",
+            }
+        ]
+        # Another Researcher sees no one rising: the names are under the scope.
+        stranger = await actor(api, "rising-stranger@salience.example.com")
+        other = await overview(api, stranger, **SEPTEMBER, tz="Asia/Kolkata")
+        assert (other["people_rising"], other["rising"]) == (0, [])
 
         # A range holding only the last conversation still compares it with the
         # one before: "compared with last time" means last time.

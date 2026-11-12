@@ -47,6 +47,7 @@ from app.schemas.analytics import (
     PersonAnalytics,
     PersonReference,
     ReviewNote,
+    RisingPerson,
     RiskCount,
     RiskDirection,
     RiskTransition,
@@ -288,6 +289,15 @@ class AnalyticsService:
             attention=[_attention(row) for row in rows.attention],
             people_awaiting_review=rows.people_awaiting_review,
             people_rising=rows.people_rising,
+            rising=[
+                RisingPerson(
+                    person_id=row.person_id,
+                    person_code=row.person_code,
+                    latest_peak=SCORE_TO_RISK[row.latest_peak],
+                    previous_peak=SCORE_TO_RISK[row.previous_peak],
+                )
+                for row in rows.rising
+            ],
         )
 
     async def person(

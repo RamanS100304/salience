@@ -19,18 +19,19 @@ from app.core.pagination import PageParams
 RowT = TypeVar("RowT")
 
 
-async def fetch_page(
+async def fetch_rows(
     session: AsyncSession,
-    query: Select[tuple[RowT]],
+    query: Select[Any],
     *,
     params: PageParams,
     count: Select[tuple[int]],
-) -> tuple[list[RowT], int]:
-    """One page of ``query``'s single entity, and the total ``count`` would give.
+) -> tuple[list[tuple[Any, ...]], int]:
+    """One page of ``query``'s rows, each without the total, and the total.
 
-    ``query`` must select exactly one entity and be fully ordered; ``count`` is
-    the equivalent ``SELECT count(*)``, run only when the page comes back empty
-    beyond the first.
+    ``query`` must be fully ordered; ``count`` is the equivalent
+    ``SELECT count(*)``, run only when the page comes back empty beyond the
+    first. M8 moved M3's person and conversation lists here (they counted,
+    then paged: two statements).
     """
     windowed = (
         query.add_columns(func.count().over().label("total"))
@@ -39,7 +40,19 @@ async def fetch_page(
     )
     rows: list[Any] = list((await session.execute(windowed)).all())
     if rows:
-        return [row[0] for row in rows], int(rows[0][1])
+        return [tuple(row[:-1]) for row in rows], int(rows[0][-1])
     if params.offset == 0:
         return [], 0
     return [], int((await session.execute(count)).scalar_one())
+
+
+async def fetch_page(
+    session: AsyncSession,
+    query: Select[tuple[RowT]],
+    *,
+    params: PageParams,
+    count: Select[tuple[int]],
+) -> tuple[list[RowT], int]:
+    """One page of ``query``'s single entity, and the total ``count`` would give."""
+    rows, total = await fetch_rows(session, query, params=params, count=count)
+    return [row[0] for row in rows], total

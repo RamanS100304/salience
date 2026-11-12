@@ -56,6 +56,7 @@ from app.repositories.person_repository import PersonRepository
 from app.repositories.prediction_repository import PredictionRepository
 from app.repositories.report_content_repository import ReportContentRepository
 from app.repositories.report_repository import ReportRepository
+from app.repositories.search_repository import SearchRepository
 from app.repositories.session_repository import ConversationSessionRepository
 from app.repositories.tag_repository import TagRepository
 from app.repositories.unit_of_work import SqlAlchemySnapshot, SqlAlchemyUnitOfWork, UnitOfWork
@@ -68,6 +69,7 @@ from app.services.message_service import MessageService
 from app.services.note_service import NoteService
 from app.services.person_service import PersonService
 from app.services.report_service import ReportGenerator, ReportMaintenance, ReportService
+from app.services.search_service import SearchService
 from app.services.session_service import SessionService
 from app.services.tag_service import TagService
 from app.services.user_service import UserService
@@ -181,6 +183,10 @@ def get_annotation_repository(session: DbSession) -> AnnotationRepository:
 
 def get_analytics_repository(session: DbSession) -> AnalyticsRepository:
     return AnalyticsRepository(session)
+
+
+def get_search_repository(session: DbSession) -> SearchRepository:
+    return SearchRepository(session)
 
 
 def get_audit_service(session: DbSession) -> AuditService:
@@ -443,6 +449,12 @@ def get_analytics_service(
     return AnalyticsService(analytics, max_range_days=settings.ANALYTICS_MAX_RANGE_DAYS)
 
 
+def get_search_service(
+    search: Annotated[SearchRepository, Depends(get_search_repository)],
+) -> SearchService:
+    return SearchService(search)
+
+
 def get_report_service(
     reports: Annotated[ReportRepository, Depends(get_report_repository)],
     storage: Annotated[StorageBackend, Depends(get_storage)],
@@ -469,6 +481,7 @@ AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
 NoteServiceDep = Annotated[NoteService, Depends(get_note_service)]
 TagServiceDep = Annotated[TagService, Depends(get_tag_service)]
 AnalyticsServiceDep = Annotated[AnalyticsService, Depends(get_analytics_service)]
+SearchServiceDep = Annotated[SearchService, Depends(get_search_service)]
 ReportServiceDep = Annotated[ReportService, Depends(get_report_service)]
 
 

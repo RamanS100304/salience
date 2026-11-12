@@ -335,6 +335,14 @@
             "title": "Recent Sessions",
             "type": "array"
           },
+          "rising": {
+            "description": "Who they are, the highest latest peak first (at most eight; `people_rising` counts them all)",
+            "items": {
+              "$ref": "#/components/schemas/RisingPerson"
+            },
+            "title": "Rising",
+            "type": "array"
+          },
           "risk_distribution": {
             "items": {
               "$ref": "#/components/schemas/RiskCount"
@@ -370,7 +378,8 @@
           "high_risk_sessions",
           "attention",
           "people_awaiting_review",
-          "people_rising"
+          "people_rising",
+          "rising"
         ],
         "title": "AnalyticsOverview",
         "type": "object"
@@ -447,6 +456,128 @@
           "role"
         ],
         "title": "Annotator",
+        "type": "object"
+      },
+      "AppliedSearch": {
+        "description": "What the search was, as the server read it.",
+        "properties": {
+          "author": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Author",
+            "type": "array"
+          },
+          "emotion": {
+            "items": {
+              "enum": [
+                "Despair",
+                "Anxiety",
+                "Anger",
+                "Sadness",
+                "Fear",
+                "Hope",
+                "Neutral",
+                "Joy"
+              ],
+              "type": "string"
+            },
+            "title": "Emotion",
+            "type": "array"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "risk": {
+            "items": {
+              "enum": [
+                "High",
+                "Medium",
+                "Low"
+              ],
+              "type": "string"
+            },
+            "title": "Risk",
+            "type": "array"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SearchSort",
+            "description": "`relevance` only when words were searched for"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "tag": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tag",
+            "type": "array"
+          },
+          "timezone": {
+            "description": "The zone the dates are days in (ADR-055)",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "uncertain": {
+            "title": "Uncertain",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "q",
+          "risk",
+          "emotion",
+          "uncertain",
+          "review",
+          "author",
+          "tag",
+          "start_date",
+          "end_date",
+          "timezone",
+          "sort"
+        ],
+        "title": "AppliedSearch",
         "type": "object"
       },
       "AppliedTag": {
@@ -554,6 +685,42 @@
           "new_password"
         ],
         "title": "ChangePasswordRequest",
+        "type": "object"
+      },
+      "ConversationHit": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "person_code": {
+            "title": "Person Code",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "person_id",
+          "person_code",
+          "title",
+          "started_at"
+        ],
+        "title": "ConversationHit",
         "type": "object"
       },
       "ConversationReportRequest": {
@@ -1444,6 +1611,94 @@
         "title": "MessageCreate",
         "type": "object"
       },
+      "MessageHit": {
+        "description": "One message a search found, with where it is and what was said about it.",
+        "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchAnalysis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until the message is analysed"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "note_count": {
+            "description": "Live reviewer notes on the message",
+            "minimum": 0.0,
+            "title": "Note Count",
+            "type": "integer"
+          },
+          "person_code": {
+            "title": "Person Code",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "sequence_no": {
+            "title": "Sequence No",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "session_title": {
+            "title": "Session Title",
+            "type": "string"
+          },
+          "snippet": {
+            "description": "The text around the first match, matched words flagged; the opening of the message when no words were searched for",
+            "items": {
+              "$ref": "#/components/schemas/SnippetPart"
+            },
+            "title": "Snippet",
+            "type": "array"
+          },
+          "speaker": {
+            "$ref": "#/components/schemas/Speaker"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/SearchTag"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "message_id",
+          "session_id",
+          "person_id",
+          "person_code",
+          "session_title",
+          "sequence_no",
+          "speaker",
+          "sent_at",
+          "snippet",
+          "analysis",
+          "note_count",
+          "tags"
+        ],
+        "title": "MessageHit",
+        "type": "object"
+      },
       "MessageRead": {
         "properties": {
           "content": {
@@ -1496,6 +1751,37 @@
           "updated_at"
         ],
         "title": "MessageRead",
+        "type": "object"
+      },
+      "MessageSearchResults": {
+        "description": "A page of messages, the newest or most relevant first.",
+        "properties": {
+          "high_risk_threshold": {
+            "description": "The caller's threshold: a rating below it is uncertain (ADR-063), and a High at or above it is high risk (ADR-056)",
+            "title": "High Risk Threshold",
+            "type": "number"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MessageHit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "search": {
+            "$ref": "#/components/schemas/AppliedSearch"
+          }
+        },
+        "required": [
+          "items",
+          "meta",
+          "search",
+          "high_risk_threshold"
+        ],
+        "title": "MessageSearchResults",
         "type": "object"
       },
       "MessageTags": {
@@ -1687,6 +1973,37 @@
           "created_at"
         ],
         "title": "ModelVersionRead",
+        "type": "object"
+      },
+      "NoteAuthorFacet": {
+        "description": "Someone who has written a live reviewer note on a message the caller can read.",
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "messages": {
+            "description": "Readable messages carrying their notes",
+            "minimum": 1.0,
+            "title": "Messages",
+            "type": "integer"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "role",
+          "messages"
+        ],
+        "title": "NoteAuthorFacet",
         "type": "object"
       },
       "PageMeta": {
@@ -2065,6 +2382,37 @@
           "code"
         ],
         "title": "PersonCreate",
+        "type": "object"
+      },
+      "PersonHit": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "description"
+        ],
+        "title": "PersonHit",
         "type": "object"
       },
       "PersonRead": {
@@ -2509,6 +2857,59 @@
           "code"
         ],
         "title": "ProblemDetail",
+        "type": "object"
+      },
+      "QuickSearch": {
+        "description": "The command palette's results: a few of each kind, and how many messages matched.",
+        "properties": {
+          "conversations": {
+            "description": "Title matches, the latest first",
+            "items": {
+              "$ref": "#/components/schemas/ConversationHit"
+            },
+            "title": "Conversations",
+            "type": "array"
+          },
+          "high_risk_threshold": {
+            "title": "High Risk Threshold",
+            "type": "number"
+          },
+          "message_total": {
+            "description": "Every message that matched",
+            "minimum": 0.0,
+            "title": "Message Total",
+            "type": "integer"
+          },
+          "messages": {
+            "description": "The most relevant messages",
+            "items": {
+              "$ref": "#/components/schemas/MessageHit"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "people": {
+            "description": "Code or description matches, closest first",
+            "items": {
+              "$ref": "#/components/schemas/PersonHit"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "q": {
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "required": [
+          "q",
+          "people",
+          "conversations",
+          "messages",
+          "message_total",
+          "high_risk_threshold"
+        ],
+        "title": "QuickSearch",
         "type": "object"
       },
       "ReadinessCheck": {
@@ -2958,6 +3359,15 @@
         "title": "ReviewNote",
         "type": "object"
       },
+      "ReviewState": {
+        "description": "A message's review, as the search facet asks about it (M8, ADR-076).\n\n``AWAITING`` is the dashboard's \"awaiting review\": a High rating at or\nabove the reader's threshold with no live reviewer note (ADR-056, ADR-062).\n``REVIEWED`` is any message with a live reviewer note, whatever its rating.",
+        "enum": [
+          "awaiting",
+          "reviewed"
+        ],
+        "title": "ReviewState",
+        "type": "string"
+      },
       "ReviewerNoteCreate": {
         "additionalProperties": false,
         "properties": {
@@ -3113,6 +3523,48 @@
         "title": "ReviewerNoteUpdate",
         "type": "object"
       },
+      "RisingPerson": {
+        "description": "A subject whose latest conversation peaked higher than the one before (ADR-062).",
+        "properties": {
+          "latest_peak": {
+            "description": "The highest level in their latest conversation",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Latest Peak",
+            "type": "string"
+          },
+          "person_code": {
+            "title": "Person Code",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "previous_peak": {
+            "description": "The highest level in the one before",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Previous Peak",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "person_code",
+          "latest_peak",
+          "previous_peak"
+        ],
+        "title": "RisingPerson",
+        "type": "object"
+      },
       "RiskCount": {
         "properties": {
           "count": {
@@ -3187,6 +3639,109 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "SearchAnalysis": {
+        "description": "A message's latest completed analysis.",
+        "properties": {
+          "emotion_confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Emotion Confidence",
+            "type": "number"
+          },
+          "primary_emotion": {
+            "enum": [
+              "Despair",
+              "Anxiety",
+              "Anger",
+              "Sadness",
+              "Fear",
+              "Hope",
+              "Neutral",
+              "Joy"
+            ],
+            "title": "Primary Emotion",
+            "type": "string"
+          },
+          "risk_confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Risk Confidence",
+            "type": "number"
+          },
+          "risk_level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Risk Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "risk_level",
+          "risk_confidence",
+          "primary_emotion",
+          "emotion_confidence"
+        ],
+        "title": "SearchAnalysis",
+        "type": "object"
+      },
+      "SearchFacets": {
+        "description": "The values the search page offers for its reviewer and tag facets.",
+        "properties": {
+          "authors": {
+            "description": "By name",
+            "items": {
+              "$ref": "#/components/schemas/NoteAuthorFacet"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "tags": {
+            "description": "By name",
+            "items": {
+              "$ref": "#/components/schemas/TagFacet"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "authors",
+          "tags"
+        ],
+        "title": "SearchFacets",
+        "type": "object"
+      },
+      "SearchSort": {
+        "description": "How message search orders what it found (M8, ADR-076).\n\n``RELEVANCE`` ranks whole-word matches by how well they cover the words\nasked for, newest first among equals; with no words asked for it is\n``NEWEST``, because there is nothing to rank.",
+        "enum": [
+          "relevance",
+          "newest",
+          "oldest"
+        ],
+        "title": "SearchSort",
+        "type": "string"
+      },
+      "SearchTag": {
+        "description": "A tag on the message, by name. Two people's tags of one name are one entry.",
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/TagColor"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "color"
+        ],
+        "title": "SearchTag",
+        "type": "object"
       },
       "SessionAnalysisProgressRead": {
         "description": "Where a conversation stands against the current models.",
@@ -3684,6 +4239,25 @@
         "title": "SessionSummary",
         "type": "object"
       },
+      "SnippetPart": {
+        "description": "A run of a message's text; ``match`` runs are what the search found.",
+        "properties": {
+          "match": {
+            "title": "Match",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "match"
+        ],
+        "title": "SnippetPart",
+        "type": "object"
+      },
       "SortDirection": {
         "enum": [
           "asc",
@@ -3773,6 +4347,31 @@
           "name"
         ],
         "title": "TagCreate",
+        "type": "object"
+      },
+      "TagFacet": {
+        "description": "A tag name on a message the caller can read, from anyone's vocabulary.",
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/TagColor",
+            "description": "The caller's own colour for it, if they have the tag"
+          },
+          "messages": {
+            "minimum": 1.0,
+            "title": "Messages",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "color",
+          "messages"
+        ],
+        "title": "TagFacet",
         "type": "object"
       },
       "TagRead": {
@@ -7584,6 +8183,446 @@
         "summary": "Clear my reports",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "description": "People whose code or description contains the text, conversations whose title does, and the most relevant messages, a few of each, with the number of messages that matched.",
+        "operationId": "quick_search_api_v1_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickSearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "VALIDATION_FAILED: blank text"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Quick search",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/facets": {
+      "get": {
+        "description": "Everyone who has written a live reviewer note, and every tag name in use, on the messages the caller can read, with how many messages each covers.",
+        "operationId": "search_facets_api_v1_search_facets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFacets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Facet values",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/messages": {
+      "get": {
+        "description": "Messages matching the words and every facet given \u2014 the values within one facet are alternatives \u2014 with each one's latest analysis, note count and tags, and the text around its first match.",
+        "operationId": "search_messages_api_v1_search_messages_get",
+        "parameters": [
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Words to find. Quoted phrases, `or` and `-word` work as in a search engine; three characters or more also match inside words",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words to find. Quoted phrases, `or` and `-word` work as in a search engine; three characters or more also match inside words",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Latest rating; repeat for several",
+            "in": "query",
+            "name": "risk",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "High",
+                      "Medium",
+                      "Low"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Latest rating; repeat for several",
+              "title": "Risk"
+            }
+          },
+          {
+            "description": "Latest emotion; repeat for several",
+            "in": "query",
+            "name": "emotion",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "Despair",
+                      "Anxiety",
+                      "Anger",
+                      "Sadness",
+                      "Fear",
+                      "Hope",
+                      "Neutral",
+                      "Joy"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Latest emotion; repeat for several",
+              "title": "Emotion"
+            }
+          },
+          {
+            "description": "Only ratings below the caller's high-risk threshold (ADR-063)",
+            "in": "query",
+            "name": "uncertain",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only ratings below the caller's high-risk threshold (ADR-063)",
+              "title": "Uncertain",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "`awaiting`: high risk with no reviewer note; `reviewed`: any message with a reviewer note",
+            "in": "query",
+            "name": "review",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReviewState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`awaiting`: high risk with no reviewer note; `reviewed`: any message with a reviewer note",
+              "title": "Review"
+            }
+          },
+          {
+            "description": "Messages with a live reviewer note by any of these users",
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Messages with a live reviewer note by any of these users",
+              "title": "Author"
+            }
+          },
+          {
+            "description": "Messages carrying a tag of any of these names",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Messages carrying a tag of any of these names",
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "First local day, inclusive",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First local day, inclusive",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last local day, inclusive",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last local day, inclusive",
+              "title": "To"
+            }
+          },
+          {
+            "description": "IANA zone the days are drawn in. Default: the caller's settings",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone the days are drawn in. Default: the caller's settings",
+              "examples": [
+                "Asia/Kolkata"
+              ],
+              "title": "Tz"
+            }
+          },
+          {
+            "description": "Default: `relevance` when words are given, else `newest`",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SearchSort"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: `relevance` when words are given, else `newest`",
+              "title": "Sort"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageSearchResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "INVALID_TIMEZONE, INVALID_DATE_RANGE or SEARCH_TOO_MANY_VALUES"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Search messages",
+        "tags": [
+          "search"
         ]
       }
     },

@@ -188,3 +188,28 @@ class ReportStatus(StrEnum):
     READY = "READY"
     FAILED = "FAILED"
     WITHDRAWN = "WITHDRAWN"
+
+
+class SearchSort(StrEnum):
+    """How message search orders what it found (M8, ADR-076).
+
+    ``RELEVANCE`` ranks whole-word matches by how well they cover the words
+    asked for, newest first among equals; with no words asked for it is
+    ``NEWEST``, because there is nothing to rank.
+    """
+
+    RELEVANCE = "relevance"
+    NEWEST = "newest"
+    OLDEST = "oldest"
+
+
+class ReviewState(StrEnum):
+    """A message's review, as the search facet asks about it (M8, ADR-076).
+
+    ``AWAITING`` is the dashboard's "awaiting review": a High rating at or
+    above the reader's threshold with no live reviewer note (ADR-056, ADR-062).
+    ``REVIEWED`` is any message with a live reviewer note, whatever its rating.
+    """
+
+    AWAITING = "awaiting"
+    REVIEWED = "reviewed"

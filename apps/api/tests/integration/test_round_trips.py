@@ -130,6 +130,72 @@ class TestStatementBudgets:
         assert response.status_code == 200, response.text
         assert len(seen) == 2, seen
 
+    @pytest.mark.parametrize(
+        ("read", "budget"),
+        [
+            ("quick", 2),
+            ("messages", 2),
+            ("messages-faceted", 2),
+            ("messages-past-the-end", 2),
+            ("facets", 2),
+        ],
+    )
+    async def test_every_search_read_is_two_statements(
+        self, api: AsyncClient, read: str, budget: int
+    ) -> None:
+        """user + settings, then the search itself: one statement (ADR-076). The
+        total and the page share it, so a page past the end costs nothing more."""
+        headers = await actor(api, f"budget-search-{read}@salience.example.com")
+        _, turns = await conversation(api, headers, [("SUBJECT", RISKY), ("SUBJECT", RISKY)])
+        await api.post(f"/messages/{turns[0]['id']}:analyze", headers=headers)
+        path, params = {
+            "quick": ("/search", {"q": "hopeless"}),
+            "messages": ("/search/messages", {"q": "hopeless"}),
+            "messages-faceted": (
+                "/search/messages",
+                {
+                    "q": "hopeless",
+                    "risk": ["High", "Medium"],
+                    "uncertain": "true",
+                    "review": "awaiting",
+                    "tag": ["x"],
+                    "author": [str(uuid.uuid4())],
+                    "from": "2026-01-01",
+                    "tz": "Asia/Calcutta",
+                },
+            ),
+            "messages-past-the-end": ("/search/messages", {"q": "hopeless", "page": 9}),
+            "facets": ("/search/facets", {}),
+        }[read]
+
+        with statements() as seen:
+            response = await api.get(path, params=params, headers=headers)
+
+        assert response.status_code == 200, response.text
+        assert len(seen) == budget, seen
+
+    @pytest.mark.parametrize(("read", "budget"), [("persons", 2), ("sessions", 2), ("person", 3)])
+    async def test_the_m3_lists_count_and_page_in_one_statement(
+        self, api: AsyncClient, read: str, budget: int
+    ) -> None:
+        """M3's lists counted, then paged: 3 statements, 4 for a person's
+        conversations. M8 folds the count into the page (``windowed.py``); a
+        person's list still looks the person up first."""
+        headers = await actor(api, f"budget-list-{read}@salience.example.com")
+        session, _ = await conversation(api, headers, [("SUBJECT", RISKY)])
+        path = {
+            "persons": "/persons",
+            "sessions": "/sessions",
+            "person": f"/persons/{session['person_id']}/sessions",
+        }[read]
+
+        with statements() as seen:
+            response = await api.get(path, params={"search": "e"}, headers=headers)
+
+        assert response.status_code == 200, response.text
+        assert response.json()["meta"]["total_items"] == 1
+        assert len(seen) == budget, seen
+
     async def test_a_warm_request_is_not_preceded_by_a_liveness_probe(
         self, api: AsyncClient
     ) -> None:

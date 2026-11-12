@@ -15,6 +15,7 @@ from app.core.pagination import PageParams
 from app.models.conversation_session import ConversationSession
 from app.models.person import Person
 from app.repositories.base import BaseRepository
+from app.repositories.windowed import fetch_rows
 
 #: Sort key → the column it orders by. A dictionary rather than ``getattr`` on a
 #: request string: a lookup table cannot be coerced into ordering by a column the
@@ -112,8 +113,6 @@ class PersonRepository(BaseRepository[Person]):
     ) -> tuple[list[PersonWithCounts], int]:
         """One page of persons, each carrying its session and message totals."""
         filters = self._filters(owner_id=owner_id, search=search)
-        total = await self.count(filters=list(filters))
-
         counts = self._counts_subquery().subquery()
         column = _SORT_COLUMNS[sort]
         ordering = column.asc() if direction is SortDirection.ASC else column.desc()
@@ -131,13 +130,16 @@ class PersonRepository(BaseRepository[Person]):
             # appear on both page 1 and page 2 — the classic unstable-pagination
             # bug, which only ever reproduces on a machine with real data.
             .order_by(ordering, Person.id.desc())
-            .offset(params.offset)
-            .limit(params.limit)
         )
-
-        rows = (await self.session.execute(query)).all()
+        count = (
+            select(func.count()).select_from(Person).where(Person.deleted_at.is_(None), *filters)
+        )
+        # One statement: the total rides on each row (M8; ``windowed.py``).
+        rows, total = await fetch_rows(self.session, query, params=params, count=count)
         return [
-            PersonWithCounts(person=person, session_count=sessions, message_count=messages)
+            PersonWithCounts(
+                person=person, session_count=int(sessions), message_count=int(messages)
+            )
             for person, sessions, messages in rows
         ], total
 

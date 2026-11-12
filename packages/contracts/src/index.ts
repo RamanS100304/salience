@@ -208,6 +208,8 @@ export type RiskDirection = NonNullable<Schemas['AttentionItem']['direction']>;
 export type ReviewNote = Schemas['ReviewNote'];
 export type FlaggedMessage = Schemas['FlaggedMessage'];
 export type AttentionItem = Schemas['AttentionItem'];
+/** M8: who "Risk rising" counts, by name, peaks as levels. */
+export type RisingPerson = Schemas['RisingPerson'];
 
 // --------------------------------------------------------- M7: reports
 //
@@ -229,3 +231,28 @@ export type ReportRequest = ConversationReportRequest | PersonReportRequest;
 export type Report = Schemas['ReportRead'];
 export type ReportPage = Schemas['Page_ReportRead_'];
 export type ReportsCleared = Schemas['ReportsCleared'];
+
+// ---------------------------------------------------------- M8: search
+//
+// Three reads under the caller's read scope (ADR-076): `GET /search` for the
+// command palette, `GET /search/messages` for the search page (words and
+// facets, a page at a time, the total in the same statement) and
+// `GET /search/facets` for the reviewer and tag values the page offers. A
+// message carries its latest analysis, so the web app marks a rating below
+// `high_risk_threshold` uncertain as it does everywhere (ADR-063). A snippet is
+// plain text in parts; `match` parts are what the search found.
+
+export type SearchSort = Schemas['SearchSort'];
+export type ReviewState = Schemas['ReviewState'];
+export type SnippetPart = Schemas['SnippetPart'];
+export type SearchAnalysis = Schemas['SearchAnalysis'];
+export type SearchTag = Schemas['SearchTag'];
+export type MessageHit = Schemas['MessageHit'];
+export type AppliedSearch = Schemas['AppliedSearch'];
+export type MessageSearchResults = Schemas['MessageSearchResults'];
+export type PersonHit = Schemas['PersonHit'];
+export type ConversationHit = Schemas['ConversationHit'];
+export type QuickSearch = Schemas['QuickSearch'];
+export type NoteAuthorFacet = Schemas['NoteAuthorFacet'];
+export type TagFacet = Schemas['TagFacet'];
+export type SearchFacets = Schemas['SearchFacets'];

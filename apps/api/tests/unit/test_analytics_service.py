@@ -31,6 +31,7 @@ from app.repositories.protocols import (
     OverviewRows,
     PersonRows,
     PersonTrendRow,
+    RisingRow,
     SessionRows,
     SessionStatsRow,
     SpreadRow,
@@ -45,6 +46,8 @@ from tests.factories.conversation_builders import make_user
 
 NOW = datetime(2026, 10, 6, 19, 0, tzinfo=UTC)
 T = datetime(2026, 10, 1, 9, 0, tzinfo=UTC)
+
+RISING_ID = uuid7()
 
 
 def reference(level: str, sequence_no: int = 3, confidence: float = 0.8) -> TurnReferenceRow:
@@ -211,6 +214,9 @@ class RecordingAnalytics:
             ),
             people_awaiting_review=1,
             people_rising=1,
+            rising=(
+                RisingRow(person_id=RISING_ID, person_code="P1", latest_peak=3, previous_peak=2),
+            ),
         )
 
     async def person(self, person_id: uuid.UUID, window: AnalyticsWindow) -> PersonRows | None:
@@ -492,6 +498,10 @@ class TestReviewAndDirection:
         assert item.latest.reviewed is False
         assert item.latest.latest_note is None
         assert (body.people_awaiting_review, body.people_rising) == (1, 1)
+        # M8: the card names who is rising, peaks as words.
+        assert [
+            (r.person_id, r.person_code, r.latest_peak, r.previous_peak) for r in body.rising
+        ] == [(RISING_ID, "P1", "High", "Medium")]
         assert body.kpis.unreviewed_high_risk == 1
         assert body.recent_sessions[0].unreviewed_high_risk == 1
 
