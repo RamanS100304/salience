@@ -168,6 +168,7 @@ class AnalysisPipeline:
             "stage_ms": {stage: round(ms, 3) for stage, ms in timings.items()},
             "risk_scores": _quantised_scores(distress.scores),
             "emotion_scores": _quantised_scores(emotion.scores),
+            "secondary_emotion": emotion.secondary_emotion,
         }
         return PipelineOutput(result=result, latency_ms=latency_ms, diagnostics=diagnostics)
 

@@ -2,7 +2,7 @@ import { CircleHelp, TriangleAlert } from 'lucide-react';
 
 import { EmotionChip } from '@/components/shared/emotion-chip';
 import { RiskBadge } from '@/components/shared/risk-badge';
-import type { AnalysisResult } from '@/types/api';
+import type { AnalysisResult, Emotion } from '@/types/api';
 
 import type { Certainty } from '../certainty';
 
@@ -14,12 +14,18 @@ import type { Certainty } from '../certainty';
  * not is marked "Uncertain", and an uncertain risk rating adds a note saying to
  * read the message itself (see `certainty.ts` for where the lines are). The
  * confidences are under "Technical details" for the people who run the models.
+ *
+ * A second emotion, when the model was also confident of one (ADR-079), sits
+ * beside the first in a lighter chip: "Sadness" alone hides the despair in
+ * "everything is pointless, I feel hopeless".
  */
 export function AnalysisSummary({
   result,
+  secondaryEmotion = null,
   certainty,
 }: {
   result: AnalysisResult;
+  secondaryEmotion?: Emotion | null;
   certainty: Certainty;
 }) {
   const { riskUncertain, emotionUncertain } = certainty;
@@ -43,7 +49,10 @@ export function AnalysisSummary({
           <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
             Emotion
           </p>
-          <EmotionChip emotion={result.primary_emotion} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <EmotionChip emotion={result.primary_emotion} />
+            {secondaryEmotion ? <EmotionChip emotion={secondaryEmotion} secondary /> : null}
+          </div>
           {emotionUncertain ? <UncertainMark /> : null}
         </section>
       </div>

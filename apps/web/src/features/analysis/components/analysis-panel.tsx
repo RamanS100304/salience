@@ -293,7 +293,11 @@ function ReadyAnalysis({
 
   return (
     <div className="space-y-4">
-      <AnalysisSummary result={result} certainty={certainty(result, riskThreshold)} />
+      <AnalysisSummary
+        result={result}
+        secondaryEmotion={prediction.secondary_emotion ?? null}
+        certainty={certainty(result, riskThreshold)}
+      />
 
       <section aria-labelledby="why-heading" className="space-y-3">
         <h3 id="why-heading" className="text-sm font-medium">

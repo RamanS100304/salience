@@ -14,6 +14,10 @@ import type { Emotion } from '@/types/api';
  * take the hue. Several of the eight (violet, zinc) are too dark on the dark
  * surface to carry 12px text, and a chip whose name cannot be read has lost the
  * one thing that was not decoration.
+ *
+ * `secondary` is the second emotion the model was also confident of (ADR-079):
+ * the same hue on its dot and a dashed border, no wash and quieter text, so the
+ * first emotion still reads first, and its own screen-reader label.
  */
 const EMOTION_STYLE: Record<Emotion, { dot: string; chip: string }> = {
   Despair: { dot: 'bg-emotion-despair', chip: 'bg-emotion-despair/10 border-emotion-despair/30' },
@@ -29,10 +33,16 @@ const EMOTION_STYLE: Record<Emotion, { dot: string; chip: string }> = {
 interface EmotionChipProps {
   emotion: Emotion;
   size?: 'sm' | 'md';
+  secondary?: boolean;
   className?: string;
 }
 
-export function EmotionChip({ emotion, size = 'md', className }: EmotionChipProps) {
+export function EmotionChip({
+  emotion,
+  size = 'md',
+  secondary = false,
+  className,
+}: EmotionChipProps) {
   const style = EMOTION_STYLE[emotion];
 
   return (
@@ -41,11 +51,13 @@ export function EmotionChip({ emotion, size = 'md', className }: EmotionChipProp
         'text-foreground inline-flex items-center gap-1.5 rounded-md border font-medium',
         size === 'sm' ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-xs',
         style.chip,
+        secondary && 'text-muted-foreground border-dashed bg-transparent',
         className,
       )}
+      title={secondary ? 'Also present' : undefined}
     >
       <span className={cn('size-1.5 rounded-full', style.dot)} aria-hidden />
-      <span className="sr-only">Emotion: </span>
+      <span className="sr-only">{secondary ? 'Also present: ' : 'Emotion: '}</span>
       {EMOTION_TOKENS[emotion].label}
     </span>
   );

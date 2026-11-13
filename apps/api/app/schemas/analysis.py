@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai.contracts import AnalysisResult
+from app.ai.labels import Emotion
 from app.core.enums import ModelKind, PredictionStatus
 from app.models.prediction import Prediction
 from app.schemas.annotation import AppliedTag
@@ -63,6 +64,15 @@ class PredictionRead(BaseModel):
     )
     error: PredictionError | None = Field(description="Present exactly when status is FAILED.")
     models: PredictionModels
+    secondary_emotion: Emotion | None = Field(
+        default=None,
+        description=(
+            "A second emotion the model was also confident of (ADR-079). Beside "
+            "`result`, not in it, because the contract carries one emotion. Null "
+            "when there is none, the provider does not offer one, or the analysis "
+            "is not COMPLETED."
+        ),
+    )
     latency_ms: int | None = Field(description="Inference time; null while PENDING")
     created_at: datetime
     completed_at: datetime | None
@@ -105,10 +115,27 @@ class PredictionRead(BaseModel):
                 emotion=ModelVersionRead.model_validate(prediction.emotion_model),
                 explainability=ModelVersionRead.model_validate(prediction.explainability_model),
             ),
+            secondary_emotion=(
+                secondary_emotion_from(prediction.raw_output) if result is not None else None
+            ),
             latency_ms=prediction.latency_ms,
             created_at=prediction.created_at,
             completed_at=prediction.completed_at,
         )
+
+
+def secondary_emotion_from(raw_output: dict[str, Any] | None) -> Emotion | None:
+    """The second emotion recorded in a prediction's diagnostics, if it is one of the eight.
+
+    ``raw_output`` is JSONB written by the pipeline; anything that is not a
+    known label (an older row, a provider without the field) reads as none.
+    """
+    if not raw_output:
+        return None
+    value = raw_output.get("secondary_emotion")
+    if isinstance(value, str) and value in get_args(Emotion):
+        return value  # type: ignore[return-value]  # narrowed by the membership test
+    return None
 
 
 class TranscriptMessage(MessageRead):

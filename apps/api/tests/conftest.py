@@ -25,6 +25,11 @@ os.environ.setdefault("CORS_ORIGINS", "http://localhost:3000")
 # the suite it would only add a third of a second to every analysis; the tests
 # that verify the setting set it explicitly and measure it.
 os.environ.setdefault("AI_MOCK_LATENCY_MS", "0")
+# The suite is written against the deterministic mock. A developer whose .env
+# selects the trained models (AI_PROVIDER=bert, ADR-078) must not have every
+# test load 900 MB of weights and get non-mock answers; the tests that run the
+# real models opt in through SALIENCE_TEST_BERT_MODELS instead.
+os.environ.setdefault("AI_PROVIDER", "mock")
 # Reports (M7) write PDFs. The suite writes them under a directory of its own,
 # never into a developer's ``var/storage``.
 os.environ.setdefault(

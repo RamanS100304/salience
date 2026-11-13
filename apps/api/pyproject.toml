@@ -42,6 +42,13 @@ dev = [
     "ruff>=0.8.0",
     "mypy>=1.13.0",
 ]
+# The trained models (AI_PROVIDER=bert, ADR-078). Optional: the mock, CI and a
+# deployment without the models never install PyTorch. On Windows and macOS the
+# PyPI wheel of torch is the CPU build, which is all inference needs.
+bert = [
+    "torch>=2.6",
+    "transformers>=4.46",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
@@ -116,6 +123,11 @@ exclude = ["alembic/versions/", "\\.venv/"]
 
 [[tool.mypy.overrides]]
 module = ["asyncpg.*", "alembic.*"]
+ignore_missing_imports = true
+
+# The optional ``bert`` extra: CI type-checks without it installed.
+[[tool.mypy.overrides]]
+module = ["torch", "torch.*", "transformers", "transformers.*"]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------------------

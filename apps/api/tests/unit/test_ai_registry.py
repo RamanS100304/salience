@@ -33,10 +33,11 @@ def scripted(_: Settings) -> ProviderBundle:
 
 
 class TestTheRegistry:
-    def test_the_build_ships_with_the_mock_and_only_the_mock(self) -> None:
-        """MentalBERT arrives in Semester 2 as one entry here — not as a stub now."""
-        assert set(BUILTIN_PROVIDERS) == {"mock"}
+    def test_the_build_ships_with_the_mock_and_the_trained_models(self) -> None:
+        """The trained models arrived as one entry here (ADR-078) — never as a stub."""
+        assert set(BUILTIN_PROVIDERS) == {"mock", "bert"}
         assert registry.is_registered("mock")
+        assert registry.is_registered("bert")
 
     def test_the_default_setting_builds_the_mock(self) -> None:
         assert build_pipeline(settings()).identity.provider == "mock"

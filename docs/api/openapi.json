@@ -2764,6 +2764,28 @@
             ],
             "description": "The frozen AI contract. Present exactly when status is COMPLETED."
           },
+          "secondary_emotion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Despair",
+                  "Anxiety",
+                  "Anger",
+                  "Sadness",
+                  "Fear",
+                  "Hope",
+                  "Neutral",
+                  "Joy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A second emotion the model was also confident of (ADR-079). Beside `result`, not in it, because the contract carries one emotion. Null when there is none, the provider does not offer one, or the analysis is not COMPLETED.",
+            "title": "Secondary Emotion"
+          },
           "status": {
             "$ref": "#/components/schemas/PredictionStatus"
           }

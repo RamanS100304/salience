@@ -22,7 +22,7 @@ APP = Path(__file__).resolve().parents[2] / "app"
 AI = APP / "ai"
 
 MODEL_LIBRARIES = frozenset({"torch", "transformers", "captum", "lime"})
-PROVIDER_PACKAGES = ("app.ai.mock", "app.ai.mentalbert")
+PROVIDER_PACKAGES = ("app.ai.mock", "app.ai.mentalbert", "app.ai.bert")
 
 
 def imports(path: Path) -> Iterator[str]:
@@ -66,6 +66,7 @@ def test_only_the_registry_names_a_provider_inside_app_ai() -> None:
         for path in modules(AI)
         if not path.is_relative_to(AI / "mock")
         and not path.is_relative_to(AI / "mentalbert")
+        and not path.is_relative_to(AI / "bert")
         and any(name.startswith(PROVIDER_PACKAGES) for name in imports(path))
     }
     assert importers == {"ai/registry.py"}

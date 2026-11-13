@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from typing import Annotated, Final, Protocol, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.ai.labels import Emotion, RiskLevel, TokenType
 
@@ -88,6 +88,17 @@ class EmotionPrediction(_Frozen):
     emotion_confidence: Probability
     #: The distribution over the eight ADR-015 labels, when the provider has one.
     scores: dict[Emotion, Probability] | None = None
+    #: A second emotion the provider is also confident of, when there is one
+    #: (ADR-079). Not part of the wire contract: a message often carries two
+    #: (sadness *and* despair), and ``AnalysisResult`` has room for one. It is
+    #: persisted with the diagnostics and served beside the result.
+    secondary_emotion: Emotion | None = None
+
+    @model_validator(mode="after")
+    def _secondary_differs(self) -> EmotionPrediction:
+        if self.secondary_emotion is not None and self.secondary_emotion == self.primary_emotion:
+            raise ValueError("secondary_emotion repeats primary_emotion")
+        return self
 
 
 class AnalysisResult(_Frozen):

@@ -2249,6 +2249,11 @@ export interface components {
             models: components["schemas"]["PredictionModels"];
             /** @description The frozen AI contract. Present exactly when status is COMPLETED. */
             result: components["schemas"]["AnalysisResult"] | null;
+            /**
+             * Secondary Emotion
+             * @description A second emotion the model was also confident of (ADR-079). Beside `result`, not in it, because the contract carries one emotion. Null when there is none, the provider does not offer one, or the analysis is not COMPLETED.
+             */
+            secondary_emotion?: ("Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy") | null;
             status: components["schemas"]["PredictionStatus"];
         };
         /**

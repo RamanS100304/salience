@@ -38,3 +38,7 @@ logs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# ---------- trained models (ADR-078) ----------
+# Weights are 438 MB each and never committed; they live on Hugging Face.
+/models/

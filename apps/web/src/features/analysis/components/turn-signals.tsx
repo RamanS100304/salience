@@ -79,6 +79,9 @@ export function TurnMeta({ message }: TurnSlotProps) {
             </span>
           ) : null}
           <EmotionChip emotion={analysis.result.primary_emotion} size="sm" />
+          {analysis.prediction.secondary_emotion ? (
+            <EmotionChip emotion={analysis.prediction.secondary_emotion} size="sm" secondary />
+          ) : null}
           {needsAttention(analysis) ? (
             <Badge
               variant="warning"

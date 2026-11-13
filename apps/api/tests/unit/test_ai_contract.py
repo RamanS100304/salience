@@ -23,6 +23,7 @@ from app.ai.contracts import (
     AnalysisResult,
     DistressClassifier,
     EmotionClassifier,
+    EmotionPrediction,
     ExplainabilityService,
     ExplanationToken,
 )
@@ -32,6 +33,7 @@ from app.ai.mock.emotion_classifier import MockEmotionClassifier
 from app.ai.mock.explainability_service import MockExplainabilityService
 from app.ai.mock.simulation import MockRuntime
 from app.ai.pipeline import AnalysisPipeline, ProviderBundle
+from app.schemas.analysis import secondary_emotion_from
 
 #: Verbatim from the project brief.
 BRIEF_EXAMPLE = """
@@ -197,3 +199,31 @@ class TestTheMockHonoursTheContract:
             assert part.provider == "mock"
             assert part.name.startswith("salience-mock-")
             assert "+lexicon." in part.version
+
+
+class TestTheSecondEmotion:
+    """ADR-079: a second emotion travels beside the contract, never inside it."""
+
+    def test_it_is_not_part_of_the_wire_contract(self) -> None:
+        assert "secondary_emotion" not in AnalysisResult.model_fields
+
+    def test_it_cannot_repeat_the_primary(self) -> None:
+        with pytest.raises(ValidationError, match="repeats"):
+            EmotionPrediction(
+                primary_emotion="Sadness", emotion_confidence=0.9, secondary_emotion="Sadness"
+            )
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ({"secondary_emotion": "Despair"}, "Despair"),
+            ({"secondary_emotion": None}, None),
+            ({"secondary_emotion": "Boredom"}, None),
+            ({}, None),
+            (None, None),
+        ],
+    )
+    def test_the_api_reads_only_a_known_label_back(
+        self, raw: dict[str, Any] | None, expected: Emotion | None
+    ) -> None:
+        assert secondary_emotion_from(raw) == expected

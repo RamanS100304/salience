@@ -34,6 +34,7 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Final
 
+from app.ai.bert.provider import create_bert_providers
 from app.ai.mock.provider import create_mock_providers
 from app.ai.pipeline import AnalysisPipeline, ProviderBundle
 from app.core.config import AI_PROVIDER_PATTERN, Settings
@@ -47,6 +48,9 @@ _PROVIDER_NAME = re.compile(AI_PROVIDER_PATTERN)
 #: The providers this build ships with. One entry per provider.
 BUILTIN_PROVIDERS: Final[Mapping[str, ProviderFactory]] = {
     "mock": create_mock_providers,
+    # Raman's fine-tuned risk v3 and emotion v5 (ADR-078). Importing the factory
+    # is cheap: PyTorch loads only when this entry is selected.
+    "bert": create_bert_providers,
 }
 
 
