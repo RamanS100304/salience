@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
 
 import { visibleSections } from '@/components/layout/nav-config';
 import {
@@ -74,6 +74,13 @@ export function CommandPalette({ user }: { user: CurrentUser }) {
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
 
   const [typed, setTyped] = useState('');
+  // The palette opens empty, however it was closed: by Escape, by ⌘K, or by
+  // running an entry (`run`). The text is the palette's own state since M8,
+  // and an entry that ran left it behind, so the next words were appended to
+  // it (found rehearsing on Raman's app).
+  useEffect(() => {
+    if (!open) setTyped('');
+  }, [open]);
   const search = useQuickSearch(typed);
   const found = search.data;
 
@@ -185,13 +192,7 @@ export function CommandPalette({ user }: { user: CurrentUser }) {
   const isDark = resolvedTheme !== 'light';
 
   return (
-    <CommandDialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setTyped('');
-      }}
-    >
+    <CommandDialog open={open} onOpenChange={setOpen}>
       <CommandInput
         placeholder="Search people, conversations, messages and pages…"
         value={typed}
