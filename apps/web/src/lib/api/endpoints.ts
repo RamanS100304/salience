@@ -68,6 +68,8 @@ export const endpoints = {
   // M4 — the running models, compared against a prediction's own to find stale ones
   models: {
     active: () => `${API_V1}/models`,
+    // M9 — what the running provider says about them, for Model information
+    information: () => `${API_V1}/models/information`,
   },
 
   // M5a — annotation

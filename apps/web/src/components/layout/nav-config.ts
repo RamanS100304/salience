@@ -107,12 +107,11 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       {
         href: '/settings/model',
         label: 'Model information',
-        description: 'Active model versions, providers and metrics',
+        description: 'How a rating is decided, and what the models get wrong',
         icon: Cpu,
         permission: 'model:read',
-        status: 'planned',
-        module: 'Module 9',
-        keywords: ['mentalbert', 'mock', 'version', 'provider'],
+        status: 'ready',
+        keywords: ['model', 'cut-off', 'emotion', 'limitations', 'version', 'bert'],
       },
       {
         href: '/settings/users',
