@@ -27,7 +27,7 @@ jobs:
         # ubuntu runs PowerShell 7; windows additionally exercises the
         # Windows PowerShell 5.1 host, which is the one with the stderr
         # behaviour these helpers exist to neutralise.
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
 
     steps:
       - uses: actions/checkout@v4
