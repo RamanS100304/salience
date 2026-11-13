@@ -11,16 +11,6 @@ it does not diagnose, and it does not replace a clinician.
 
 ---
 
-## Status
-
-|                    |                                                                                   |
-| ------------------ | --------------------------------------------------------------------------------- |
-| **Current module** | M8 — Search & filters (M8a API, M8b web), delivered for acceptance                |
-| **Next module**    | M9 — Settings & governance                                                        |
-| **AI provider**    | `mock` (deterministic). MentalBERT lands in Semester 2 behind the same interface. |
-
----
-
 ## Quick start
 
 Full walkthrough, including the Neon database: **[`docs/SETUP.md`](docs/SETUP.md)**.
@@ -147,8 +137,8 @@ containers
 | M5      | Conversation analysis (M5a backend, M5b UI) | ✅         |
 | M6      | Analytics & dashboard (M6a backend, M6b UI) | ✅         |
 | M7      | Reports (M7a backend, M7b UI)               | ✅         |
-| M8      | Search & filters (M8a backend, M8b UI)      | 🟡         |
-| M9      | Settings & governance                       |            |
+| M8      | Search & filters                            | ✅         |
+| M9      | Settings & governance                       | ✅         |
 | M10     | Hardening & deploy                          |            |
 | M11–M16 | MentalBERT, Captum/LIME, evaluation, thesis | Semester 2 |
 
