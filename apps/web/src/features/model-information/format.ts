@@ -67,3 +67,21 @@ export function riskRanges(bands: readonly RiskBand[]): BandRange[] {
     },
   ];
 }
+
+/**
+ * What a rating's line caught, in a sentence, or null when there is nothing
+ * true to say. High says where it was measured when the notes say so; Medium
+ * counts itself together with High, because its line catches both.
+ */
+export function catchSentence(
+  range: BandRange,
+  measuredOn: string | null | undefined,
+): string | null {
+  if (range.level === 'Low') return 'Below both lines.';
+  if (range.catches === null) return null;
+  const share = formatShare(range.catches);
+  if (range.level === 'Medium') return `Together with High, this line caught ${share} of them.`;
+  return measuredOn
+    ? `On ${measuredOn}, this line caught ${share} at-risk messages.`
+    : `When this line was set, it caught ${share} at-risk messages.`;
+}

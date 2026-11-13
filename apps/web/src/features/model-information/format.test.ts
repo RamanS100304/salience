@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatScore, formatShare, riskRanges } from './format';
+import { catchSentence, formatScore, formatShare, riskRanges } from './format';
 
 describe('formatScore', () => {
   it('always shows two places, so a list of lines reads evenly', () => {
@@ -67,5 +67,43 @@ describe('riskRanges', () => {
       '0.30 up to 0.80',
       'below 0.30',
     ]);
+  });
+});
+
+describe('catchSentence', () => {
+  const [high, medium, low] = riskRanges([
+    { level: 'High', cutoff: 0.95, catches: 0.9 },
+    { level: 'Medium', cutoff: 0.18, catches: 0.97 },
+  ]);
+
+  it('says where High was measured, when the notes say so', () => {
+    expect(catchSentence(high!, 'a set of posts kept aside from training')).toBe(
+      'On a set of posts kept aside from training, this line caught 9 in 10 at-risk messages.',
+    );
+  });
+
+  it('still reads without a place', () => {
+    expect(catchSentence(high!, null)).toBe(
+      'When this line was set, it caught 9 in 10 at-risk messages.',
+    );
+  });
+
+  it('counts Medium together with High', () => {
+    expect(catchSentence(medium!, 'anywhere')).toBe(
+      'Together with High, this line caught 97 in 100 of them.',
+    );
+  });
+
+  it('says nothing about a line when the notes are not current, and Low is below both', () => {
+    const [h, m, l] = riskRanges([
+      { level: 'High', cutoff: 0.95 },
+      { level: 'Medium', cutoff: 0.18 },
+    ]);
+    expect([catchSentence(h!, null), catchSentence(m!, null), catchSentence(l!, null)]).toEqual([
+      null,
+      null,
+      'Below both lines.',
+    ]);
+    expect(catchSentence(low!, 'x')).toBe('Below both lines.');
   });
 });

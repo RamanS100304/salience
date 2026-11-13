@@ -11,7 +11,7 @@ import type {
   ModelSummary,
 } from '@/types/api';
 
-import { formatScore, formatShare, riskRanges } from '../format';
+import { catchSentence, formatScore, riskRanges } from '../format';
 
 import { RiskScale } from './risk-scale';
 
@@ -156,7 +156,7 @@ function RiskSection({ description }: { description: ModelDescription }) {
         <RiskScale ranges={ranges} />
 
         <dl className="divide-border divide-y">
-          {ranges.map((range, index) => (
+          {ranges.map((range) => (
             <div
               key={range.level}
               className="grid gap-x-6 gap-y-1.5 py-3 first:pt-0 last:pb-0 sm:grid-cols-[8rem_12.5rem_1fr]"
@@ -166,13 +166,7 @@ function RiskSection({ description }: { description: ModelDescription }) {
               </dt>
               <dd className="font-mono text-sm tabular-nums">Score {range.words}</dd>
               <dd className="text-muted-foreground text-sm leading-relaxed">
-                {range.catches === null
-                  ? range.level === 'Low'
-                    ? 'Below both lines.'
-                    : null
-                  : index === 0
-                    ? `When this line was set, it caught ${formatShare(range.catches)} at-risk messages${measuredOn ? ` (${measuredOn})` : ''}.`
-                    : `Together with High, this line caught ${formatShare(range.catches)} of them.`}
+                {catchSentence(range, measuredOn)}
               </dd>
             </div>
           ))}
