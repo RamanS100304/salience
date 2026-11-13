@@ -94,10 +94,17 @@ def count_pages(pdf: bytes) -> int:
 
 
 def new_event_loop() -> asyncio.AbstractEventLoop:
-    """The renderer's own loop: Proactor on Windows, whatever the server uses."""
+    """The renderer's own loop: Proactor on Windows, whatever the server uses.
+
+    An explicit ``else``: mypy checks ``sys.platform`` for the machine it runs
+    on, and on Windows a statement after the ``win32`` branch's ``return`` is
+    unreachable (``warn_unreachable``). Both branches are platform-guarded, so
+    mypy is clean on Linux and on Windows.
+    """
     if sys.platform == "win32":  # pragma: no cover - exercised on Raman's machine
         return asyncio.ProactorEventLoop()
-    return asyncio.new_event_loop()
+    else:
+        return asyncio.new_event_loop()
 
 
 async def _abort(route: Route) -> None:
