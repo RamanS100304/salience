@@ -58,13 +58,23 @@ def test_on_windows_the_renderer_asks_for_the_proactor_loop(
     assert isinstance(new_event_loop(), Proactor)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the Proactor loop exists on Windows only")
+def test_on_windows_it_is_the_real_proactor_loop() -> None:
+    loop = new_event_loop()
+    try:
+        if sys.platform == "win32":  # repeated so a type checker reads the Windows names
+            assert isinstance(loop, asyncio.ProactorEventLoop)
+    finally:
+        loop.close()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="on Windows the loop is the Proactor one")
 def test_elsewhere_it_is_an_ordinary_loop() -> None:
     loop = new_event_loop()
     try:
         assert isinstance(loop, asyncio.AbstractEventLoop)
     finally:
         loop.close()
-    assert sys.platform != "win32"
 
 
 # --------------------------------------------------------------- browser --

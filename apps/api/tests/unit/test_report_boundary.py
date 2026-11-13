@@ -30,7 +30,7 @@ def test_the_scan_sees_the_reporting_package() -> None:
 )
 def test_one_module_imports_each_library(library: str, allowed: str) -> None:
     importers = sorted(
-        str(path.relative_to(APP))
+        path.relative_to(APP).as_posix()
         for path in ALL
         if any(name.split(".")[0] == library for name in imports(path))
     )

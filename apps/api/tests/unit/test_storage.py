@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -50,12 +51,27 @@ async def test_a_key_the_server_could_not_have_written_is_refused(tmp_path: Path
         await LocalStorage(tmp_path).put(key, b"x", content_type="application/pdf")
 
 
+def _link_directory(link: Path, target: Path) -> None:
+    """A symlink; on Windows without the symlink privilege (Developer Mode off),
+    a directory junction, which needs none and which ``Path.resolve`` follows
+    in the same way, so the escape is still tried."""
+    if sys.platform == "win32":
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except OSError:
+            import _winapi  # noqa: PLC0415
+
+            _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
 async def test_a_symlink_cannot_lead_a_read_outside_the_root(tmp_path: Path) -> None:
     root, outside = tmp_path / "root", tmp_path / "outside"
     root.mkdir()
     outside.mkdir()
     (outside / "secret.pdf").write_bytes(b"secret")
-    (root / "reports").symlink_to(outside, target_is_directory=True)
+    _link_directory(root / "reports", outside)
     with pytest.raises(StorageObjectMissingError):
         await LocalStorage(root).get("reports/secret.pdf")
 
