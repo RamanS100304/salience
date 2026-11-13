@@ -44,6 +44,7 @@ from app.ai.contracts import (
     ExplainabilityService,
     ExplanationToken,
 )
+from app.ai.description import ModelDescription
 from app.ai.placement import whole_word
 
 #: Four decimal places — the scale of every NUMERIC column a prediction lands in.
@@ -107,11 +108,17 @@ class PipelineOutput:
 
 @dataclass(frozen=True, slots=True)
 class ProviderBundle:
-    """The three components one provider supplies."""
+    """The three components one provider supplies, and what it says about them.
+
+    ``description`` is for the Model Information page (ADR-080): optional,
+    because a provider with no model card, such as the mock, has nothing true
+    to say about cut-offs or limitations.
+    """
 
     distress: DistressClassifier
     emotion: EmotionClassifier
     explainability: ExplainabilityService
+    description: ModelDescription | None = None
 
 
 class AnalysisPipeline:
@@ -119,6 +126,7 @@ class AnalysisPipeline:
 
     def __init__(self, provider: str, bundle: ProviderBundle) -> None:
         self._bundle = bundle
+        self.description = bundle.description
         self.identity = PipelineIdentity(
             provider=provider,
             distress=_identity_of(provider, bundle.distress),

@@ -35,6 +35,9 @@ class BertSettings(BaseSettings):
     AI_BERT_RISK_MODEL: str = Field(default="risk_v3_aug", min_length=1)
     AI_BERT_EMOTION_MODEL: str = Field(default="emotion_v5", min_length=1)
     AI_BERT_MODEL_CARD: str = Field(default="model_card_v5.json", min_length=1)
+    #: The plain-language notes beside the card (M9, ADR-080). Optional: when
+    #: the file is not there, the Model Information page shows the card alone.
+    AI_BERT_MODEL_NOTES: str = Field(default="model_info_v5.json", min_length=1)
 
     #: Longest input each model reads, in word pieces. The risk model was
     #: evaluated at 256, the emotion model's cut-offs were chosen on short

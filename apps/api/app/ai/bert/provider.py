@@ -14,6 +14,7 @@ from app.ai.bert.components import (
     OcclusionExplainer,
 )
 from app.ai.bert.model_card import load_model_card
+from app.ai.bert.model_info import describe_models, load_model_notes
 from app.ai.bert.scorer import Scorer
 from app.ai.bert.settings import BertSettings
 from app.ai.pipeline import ProviderBundle
@@ -27,10 +28,18 @@ class BertProviderError(RuntimeError):
 def build_bert_bundle(scorer: Scorer, bert: BertSettings) -> ProviderBundle:
     """The three components over any ``Scorer``. Tests pass a scripted one."""
     card, card_sha = load_model_card(bert.AI_BERT_MODEL_DIR / bert.AI_BERT_MODEL_CARD)
+    notes = load_model_notes(bert.AI_BERT_MODEL_DIR / bert.AI_BERT_MODEL_NOTES)
     return ProviderBundle(
         distress=BertDistressClassifier(scorer, card, card_sha),
         emotion=BertEmotionClassifier(scorer, card, card_sha),
         explainability=OcclusionExplainer(scorer),
+        description=describe_models(
+            card,
+            notes,
+            risk_sha=scorer.risk_weights.sha256,
+            emotion_sha=scorer.emotion_weights.sha256,
+            card_sha=card_sha,
+        ),
     )
 
 

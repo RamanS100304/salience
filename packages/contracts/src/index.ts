@@ -132,6 +132,13 @@ export type ModelVersion = Schemas['ModelVersionRead'];
 export type ModelComponent = Schemas['ModelComponent'];
 export type ActiveModels = Schemas['ActiveModels'];
 
+// M9 — what the running provider says about its models (ADR-080)
+export type ModelInformation = Schemas['ModelInformation'];
+export type ModelDescription = Schemas['ModelDescription'];
+export type ModelSummary = Schemas['ModelSummary'];
+export type RiskBand = Schemas['RiskBand'];
+export type EmotionDescription = Schemas['EmotionDescription'];
+
 export type TranscriptMessage = Schemas['TranscriptMessage'];
 
 export type SessionAnalysisResult = Schemas['SessionAnalysisResult'];

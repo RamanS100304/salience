@@ -456,6 +456,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/information": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the running models are, and what they get wrong
+         * @description How the running provider turns scores into ratings — the risk lines and each emotion's line — what each emotion means, and the models' known limitations, as the provider describes them. `description` is null when the provider has nothing to describe (the mock). Every role may read it.
+         */
+        get: operations["model_information_api_v1_models_information_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notes/{note_id}": {
         parameters: {
             query?: never;
@@ -1446,6 +1466,24 @@ export interface components {
             share: number;
         };
         /**
+         * EmotionDescription
+         * @description One of the eight emotions (ADR-015): its line, and what it means.
+         */
+        EmotionDescription: {
+            /**
+             * Cutoff
+             * @description Shown when its score is at or above this
+             */
+            cutoff: number;
+            /**
+             * Emotion
+             * @enum {string}
+             */
+            emotion: "Despair" | "Anxiety" | "Anger" | "Sadness" | "Fear" | "Hope" | "Neutral" | "Joy";
+            /** Meaning */
+            meaning?: string | null;
+        };
+        /**
          * ErrorDetail
          * @description One field-level validation failure inside a ProblemDetail.
          */
@@ -1858,6 +1896,69 @@ export interface components {
             version: string;
         };
         /**
+         * ModelDescription
+         * @description Everything the Model Information page may say about the running models.
+         */
+        ModelDescription: {
+            /**
+             * Catches Measured On
+             * @description Where `catches` was measured, e.g. 'posts held back from training'
+             */
+            catches_measured_on?: string | null;
+            /**
+             * Cutoffs Reason
+             * @description Why the risk lines sit where they do, in plain words
+             */
+            cutoffs_reason?: string | null;
+            emotion_model: components["schemas"]["ModelSummary"];
+            /**
+             * Emotions
+             * @description All eight, in ADR-015's order
+             */
+            emotions: components["schemas"]["EmotionDescription"][];
+            /**
+             * Limitations
+             * @description What the models are known to get wrong
+             */
+            limitations: string[];
+            /**
+             * Notes
+             * @enum {string}
+             */
+            notes: "current" | "stale" | "absent";
+            /**
+             * Risk Bands
+             * @description High first, then Medium
+             */
+            risk_bands: [
+                components["schemas"]["RiskBand"],
+                components["schemas"]["RiskBand"]
+            ];
+            risk_model: components["schemas"]["ModelSummary"];
+            /**
+             * Second Emotion
+             * @description Whether a second emotion is shown beside the first as 'Also present'
+             */
+            second_emotion: boolean;
+        };
+        /**
+         * ModelInformation
+         * @description What the Model Information page shows about the running models (M9, ADR-080).
+         *
+         *     Names and versions are ``GET /models``'s; this is everything else, as the
+         *     running provider describes it. Nothing here is written in the application:
+         *     the ``bert`` provider reads it from its model card and the notes beside it.
+         */
+        ModelInformation: {
+            /** @description Null when the running provider describes nothing about its models, as the mock does */
+            description: components["schemas"]["ModelDescription"] | null;
+            /**
+             * Provider
+             * @example bert
+             */
+            provider: string;
+        };
+        /**
          * ModelKind
          * @description Which of the three AI components a ``model_versions`` row describes.
          *
@@ -1868,6 +1969,22 @@ export interface components {
          * @enum {string}
          */
         ModelKind: "DISTRESS" | "EMOTION" | "EXPLAINABILITY";
+        /**
+         * ModelSummary
+         * @description One model, as a reader is told about it.
+         */
+        ModelSummary: {
+            /**
+             * Does
+             * @description What the model does, in one or two plain sentences
+             */
+            does?: string | null;
+            /**
+             * Name
+             * @description A short name, e.g. 'Risk model v3'. Null when the notes are not current
+             */
+            name?: string | null;
+        };
         /**
          * ModelVersionRead
          * @description One component that produced a prediction (ADR-009).
@@ -2676,6 +2793,27 @@ export interface components {
              */
             previous_peak: "High" | "Medium" | "Low";
         };
+        /**
+         * RiskBand
+         * @description One of the two lines a risk score is compared against. Low is below both.
+         */
+        RiskBand: {
+            /**
+             * Catches
+             * @description The share of at-risk messages that scored at or above this line when it was chosen. Null when the notes are not current
+             */
+            catches?: number | null;
+            /**
+             * Cutoff
+             * @description A score at or above this is rated `level`
+             */
+            cutoff: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "High" | "Medium";
+        };
         /** RiskCount */
         RiskCount: {
             /** Count */
@@ -3414,6 +3552,7 @@ export type SchemaCurrentUser = components['schemas']['CurrentUser'];
 export type SchemaCursorMeta = components['schemas']['CursorMeta'];
 export type SchemaCursorPageTranscriptMessage = components['schemas']['CursorPage_TranscriptMessage_'];
 export type SchemaEmotionCount = components['schemas']['EmotionCount'];
+export type SchemaEmotionDescription = components['schemas']['EmotionDescription'];
 export type SchemaErrorDetail = components['schemas']['ErrorDetail'];
 export type SchemaExplanationToken = components['schemas']['ExplanationToken'];
 export type SchemaFlaggedMessage = components['schemas']['FlaggedMessage'];
@@ -3434,7 +3573,10 @@ export type SchemaMessageTags = components['schemas']['MessageTags'];
 export type SchemaMessageTagsUpdate = components['schemas']['MessageTagsUpdate'];
 export type SchemaMessageUpdate = components['schemas']['MessageUpdate'];
 export type SchemaModelComponent = components['schemas']['ModelComponent'];
+export type SchemaModelDescription = components['schemas']['ModelDescription'];
+export type SchemaModelInformation = components['schemas']['ModelInformation'];
 export type SchemaModelKind = components['schemas']['ModelKind'];
+export type SchemaModelSummary = components['schemas']['ModelSummary'];
 export type SchemaModelVersionRead = components['schemas']['ModelVersionRead'];
 export type SchemaNoteAuthorFacet = components['schemas']['NoteAuthorFacet'];
 export type SchemaPageMeta = components['schemas']['PageMeta'];
@@ -3477,6 +3619,7 @@ export type SchemaReviewerNoteRead = components['schemas']['ReviewerNoteRead'];
 export type SchemaReviewerNoteRevisionRead = components['schemas']['ReviewerNoteRevisionRead'];
 export type SchemaReviewerNoteUpdate = components['schemas']['ReviewerNoteUpdate'];
 export type SchemaRisingPerson = components['schemas']['RisingPerson'];
+export type SchemaRiskBand = components['schemas']['RiskBand'];
 export type SchemaRiskCount = components['schemas']['RiskCount'];
 export type SchemaRiskTransition = components['schemas']['RiskTransition'];
 export type SchemaRole = components['schemas']['Role'];
@@ -4834,6 +4977,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActiveModels"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    model_information_api_v1_models_information_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelInformation"];
                 };
             };
             /** @description Validation failed */

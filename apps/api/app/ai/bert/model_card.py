@@ -44,6 +44,10 @@ class ModelCard(BaseModel):
     risk_cutoffs: RiskCutoffs
     emotion_cutoffs: dict[Emotion, float]
     labels: tuple[Emotion, ...]
+    #: Shown on the Model Information page when there are no current notes
+    #: (``model_info.py``). Decide nothing, so a card without them still loads.
+    known_limitations: tuple[str, ...] = ()
+    despair_definition: str | None = None
 
     @model_validator(mode="after")
     def _matches_the_vocabulary(self) -> ModelCard:

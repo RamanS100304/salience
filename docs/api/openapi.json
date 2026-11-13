@@ -1167,6 +1167,51 @@
         "title": "EmotionCount",
         "type": "object"
       },
+      "EmotionDescription": {
+        "additionalProperties": false,
+        "description": "One of the eight emotions (ADR-015): its line, and what it means.",
+        "properties": {
+          "cutoff": {
+            "description": "Shown when its score is at or above this",
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Cutoff",
+            "type": "number"
+          },
+          "emotion": {
+            "enum": [
+              "Despair",
+              "Anxiety",
+              "Anger",
+              "Sadness",
+              "Fear",
+              "Hope",
+              "Neutral",
+              "Joy"
+            ],
+            "title": "Emotion",
+            "type": "string"
+          },
+          "meaning": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meaning"
+          }
+        },
+        "required": [
+          "emotion",
+          "cutoff"
+        ],
+        "title": "EmotionDescription",
+        "type": "object"
+      },
       "ErrorDetail": {
         "description": "One field-level validation failure inside a ProblemDetail.",
         "properties": {
@@ -1911,6 +1956,129 @@
         "title": "ModelComponent",
         "type": "object"
       },
+      "ModelDescription": {
+        "additionalProperties": false,
+        "description": "Everything the Model Information page may say about the running models.",
+        "properties": {
+          "catches_measured_on": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where `catches` was measured, e.g. 'posts held back from training'",
+            "title": "Catches Measured On"
+          },
+          "cutoffs_reason": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the risk lines sit where they do, in plain words",
+            "title": "Cutoffs Reason"
+          },
+          "emotion_model": {
+            "$ref": "#/components/schemas/ModelSummary"
+          },
+          "emotions": {
+            "description": "All eight, in ADR-015's order",
+            "items": {
+              "$ref": "#/components/schemas/EmotionDescription"
+            },
+            "title": "Emotions",
+            "type": "array"
+          },
+          "limitations": {
+            "description": "What the models are known to get wrong",
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "notes": {
+            "enum": [
+              "current",
+              "stale",
+              "absent"
+            ],
+            "title": "Notes",
+            "type": "string"
+          },
+          "risk_bands": {
+            "description": "High first, then Medium",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/RiskBand"
+              },
+              {
+                "$ref": "#/components/schemas/RiskBand"
+              }
+            ],
+            "title": "Risk Bands",
+            "type": "array"
+          },
+          "risk_model": {
+            "$ref": "#/components/schemas/ModelSummary"
+          },
+          "second_emotion": {
+            "description": "Whether a second emotion is shown beside the first as 'Also present'",
+            "title": "Second Emotion",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "risk_model",
+          "emotion_model",
+          "risk_bands",
+          "emotions",
+          "second_emotion",
+          "limitations",
+          "notes"
+        ],
+        "title": "ModelDescription",
+        "type": "object"
+      },
+      "ModelInformation": {
+        "description": "What the Model Information page shows about the running models (M9, ADR-080).\n\nNames and versions are ``GET /models``'s; this is everything else, as the\nrunning provider describes it. Nothing here is written in the application:\nthe ``bert`` provider reads it from its model card and the notes beside it.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelDescription"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the running provider describes nothing about its models, as the mock does"
+          },
+          "provider": {
+            "examples": [
+              "bert"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "description"
+        ],
+        "title": "ModelInformation",
+        "type": "object"
+      },
       "ModelKind": {
         "description": "Which of the three AI components a ``model_versions`` row describes.\n\nA prediction is made by all three, and is bound to one row of each kind \u2014\nwhich is what lets a report say not only *that* a message was rated High,\nbut which classifier said so and which explainer chose the highlighted\nwords (ADR-009).",
         "enum": [
@@ -1920,6 +2088,40 @@
         ],
         "title": "ModelKind",
         "type": "string"
+      },
+      "ModelSummary": {
+        "additionalProperties": false,
+        "description": "One model, as a reader is told about it.",
+        "properties": {
+          "does": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the model does, in one or two plain sentences",
+            "title": "Does"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A short name, e.g. 'Risk model v3'. Null when the notes are not current",
+            "title": "Name"
+          }
+        },
+        "title": "ModelSummary",
+        "type": "object"
       },
       "ModelVersionRead": {
         "description": "One component that produced a prediction (ADR-009).",
@@ -3585,6 +3787,47 @@
           "previous_peak"
         ],
         "title": "RisingPerson",
+        "type": "object"
+      },
+      "RiskBand": {
+        "additionalProperties": false,
+        "description": "One of the two lines a risk score is compared against. Low is below both.",
+        "properties": {
+          "catches": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The share of at-risk messages that scored at or above this line when it was chosen. Null when the notes are not current",
+            "title": "Catches"
+          },
+          "cutoff": {
+            "description": "A score at or above this is rated `level`",
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Cutoff",
+            "type": "number"
+          },
+          "level": {
+            "enum": [
+              "High",
+              "Medium"
+            ],
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "cutoff"
+        ],
+        "title": "RiskBand",
         "type": "object"
       },
       "RiskCount": {
@@ -6861,6 +7104,63 @@
           }
         ],
         "summary": "Active models",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/models/information": {
+      "get": {
+        "description": "How the running provider turns scores into ratings \u2014 the risk lines and each emotion's line \u2014 what each emotion means, and the models' known limitations, as the provider describes them. `description` is null when the provider has nothing to describe (the mock). Every role may read it.",
+        "operationId": "model_information_api_v1_models_information_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelInformation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "What the running models are, and what they get wrong",
         "tags": [
           "analysis"
         ]

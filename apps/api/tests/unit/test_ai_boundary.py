@@ -7,7 +7,8 @@ every import in the application, not by trusting a convention:
 * nothing outside ``app/ai/`` imports a model library (backend invariant 4);
 * nothing outside ``app/ai/`` imports a provider package — only the registry
   knows the mock exists, so nothing could come to depend on it being the mock;
-* ``contracts.py`` imports nothing but Pydantic, typing and ``labels.py``.
+* ``contracts.py`` and ``description.py`` import nothing but Pydantic, typing
+  and ``labels.py``.
 """
 
 from __future__ import annotations
@@ -75,3 +76,9 @@ def test_only_the_registry_names_a_provider_inside_app_ai() -> None:
 def test_the_contract_depends_on_nothing_but_pydantic_typing_and_labels() -> None:
     allowed = {"__future__", "typing", "pydantic", "app.ai.labels"}
     assert set(imports(AI / "contracts.py")) <= allowed
+
+
+def test_the_model_description_depends_on_nothing_but_pydantic_typing_and_labels() -> None:
+    """Provider-neutral like the contract (ADR-080): the page reads it for any provider."""
+    allowed = {"__future__", "typing", "pydantic", "app.ai.labels"}
+    assert set(imports(AI / "description.py")) <= allowed

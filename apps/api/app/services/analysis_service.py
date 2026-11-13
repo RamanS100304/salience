@@ -86,6 +86,7 @@ from app.schemas.analysis import (
     ActiveModels,
     MessageAnalysisOutcome,
     ModelComponent,
+    ModelInformation,
     PredictionRead,
     SessionAnalysisProgressRead,
     SessionAnalysisResult,
@@ -329,6 +330,17 @@ class AnalysisService:
             distress=component(ModelKind.DISTRESS, identity.distress),
             emotion=component(ModelKind.EMOTION, identity.emotion),
             explainability=component(ModelKind.EXPLAINABILITY, identity.explainability),
+        )
+
+    def model_information(self) -> ModelInformation:
+        """What the running provider says about its models (ADR-080).
+
+        Read from the pipeline built at startup: no database, no file read per
+        request, and the same answer until the server restarts with other models.
+        """
+        return ModelInformation(
+            provider=self._pipeline.identity.provider,
+            description=self._pipeline.description,
         )
 
     # ----------------------------------------------------------- internals --

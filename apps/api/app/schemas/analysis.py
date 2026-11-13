@@ -16,6 +16,7 @@ from typing import Any, get_args
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai.contracts import AnalysisResult
+from app.ai.description import ModelDescription
 from app.ai.labels import Emotion
 from app.core.enums import ModelKind, PredictionStatus
 from app.models.prediction import Prediction
@@ -198,6 +199,22 @@ class ActiveModels(BaseModel):
     distress: ModelComponent
     emotion: ModelComponent
     explainability: ModelComponent
+
+
+class ModelInformation(BaseModel):
+    """What the Model Information page shows about the running models (M9, ADR-080).
+
+    Names and versions are ``GET /models``'s; this is everything else, as the
+    running provider describes it. Nothing here is written in the application:
+    the ``bert`` provider reads it from its model card and the notes beside it.
+    """
+
+    provider: str = Field(examples=["bert"])
+    description: ModelDescription | None = Field(
+        description=(
+            "Null when the running provider describes nothing about its models, as the mock does"
+        )
+    )
 
 
 class MessageAnalysisOutcome(BaseModel):
