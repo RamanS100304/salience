@@ -44,6 +44,7 @@ from app.reporting.renderer import ChromiumRenderer, PdfRenderer
 from app.reporting.runner import ReportRunner
 from app.repositories.analytics_repository import AnalyticsRepository
 from app.repositories.annotation_repository import AnnotationRepository
+from app.repositories.audit_reader import AuditReader
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.auth_token_repository import (
     PasswordResetTokenRepository,
@@ -63,6 +64,7 @@ from app.repositories.unit_of_work import SqlAlchemySnapshot, SqlAlchemyUnitOfWo
 from app.repositories.user_repository import UserRepository
 from app.services.analysis_service import AnalysisService
 from app.services.analytics_service import AnalyticsService
+from app.services.audit_log_service import AuditLogService
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
 from app.services.message_service import MessageService
@@ -191,6 +193,10 @@ def get_search_repository(session: DbSession) -> SearchRepository:
 
 def get_audit_service(session: DbSession) -> AuditService:
     return AuditService(AuditRepository(session))
+
+
+def get_audit_reader(session: DbSession) -> AuditReader:
+    return AuditReader(session)
 
 
 # ----------------------------------------------------------------------- ai --
@@ -455,6 +461,12 @@ def get_search_service(
     return SearchService(search)
 
 
+def get_audit_log_service(
+    reader: Annotated[AuditReader, Depends(get_audit_reader)],
+) -> AuditLogService:
+    return AuditLogService(reader)
+
+
 def get_report_service(
     reports: Annotated[ReportRepository, Depends(get_report_repository)],
     storage: Annotated[StorageBackend, Depends(get_storage)],
@@ -483,6 +495,7 @@ TagServiceDep = Annotated[TagService, Depends(get_tag_service)]
 AnalyticsServiceDep = Annotated[AnalyticsService, Depends(get_analytics_service)]
 SearchServiceDep = Annotated[SearchService, Depends(get_search_service)]
 ReportServiceDep = Annotated[ReportService, Depends(get_report_service)]
+AuditLogServiceDep = Annotated[AuditLogService, Depends(get_audit_log_service)]
 
 
 # --------------------------------------------------------------------- auth --

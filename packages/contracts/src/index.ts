@@ -263,3 +263,21 @@ export type QuickSearch = Schemas['QuickSearch'];
 export type NoteAuthorFacet = Schemas['NoteAuthorFacet'];
 export type TagFacet = Schemas['TagFacet'];
 export type SearchFacets = Schemas['SearchFacets'];
+
+// ------------------------------------------------- audit viewer (ADR-082)
+//
+// Two Admin-only reads (`audit:read`): `GET /audit-logs`, entries newest first
+// with who made each one and what it was about, named as it reads now; and
+// `GET /audit-logs/actors`, whom the "who" filter offers. An entry carries
+// facts, not sentences: the web app words each `AuditActionName` for a
+// clinician, exhaustively, so an action added to the API stops the build.
+
+export type AuditActionName = Schemas['AuditActionName'];
+export type AuditNoAccount = Schemas['AuditNoAccount'];
+export type AuditSubjectKind = Schemas['AuditSubjectKind'];
+export type AuditActor = Schemas['AuditActor'];
+export type AuditSubject = Schemas['AuditSubject'];
+export type AuditEntry = Schemas['AuditEntry'];
+export type AppliedAuditFilters = Schemas['AppliedAuditFilters'];
+export type AuditEntryPage = Schemas['AuditEntryPage'];
+export type AuditActors = Schemas['AuditActors'];

@@ -132,3 +132,31 @@ def resolve_range(
         start=datetime.combine(start_date, time.min, tzinfo=zone).astimezone(UTC),
         end=datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=zone).astimezone(UTC),
     )
+
+
+def local_days_to_instants(
+    start_date: date | None, end_date: date | None, zone_name: str
+) -> tuple[datetime | None, datetime | None]:
+    """Local days, both inclusive, as UTC instants, the end exclusive (ADR-055).
+
+    Either end may be missing. Search (M8) and the audit viewer (ADR-082) filter
+    by it; moved here from ``search_service`` so both draw days one way.
+    """
+    if start_date is not None and end_date is not None and end_date < start_date:
+        raise ValidationFailedError(
+            "The range ends before it starts.",
+            code="INVALID_DATE_RANGE",
+            errors=[{"field": "query.to", "message": "`to` must be on or after `from`"}],
+        )
+    zone = ZoneInfo(zone_name)
+    start = (
+        datetime.combine(start_date, time.min, tzinfo=zone).astimezone(UTC)
+        if start_date is not None
+        else None
+    )
+    end = (
+        datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=zone).astimezone(UTC)
+        if end_date is not None
+        else None
+    )
+    return start, end

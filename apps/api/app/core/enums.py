@@ -213,3 +213,82 @@ class ReviewState(StrEnum):
 
     AWAITING = "awaiting"
     REVIEWED = "reviewed"
+
+
+class AuditActionName(StrEnum):
+    """Every action the audit trail records, as the audit viewer reads it (ADR-082).
+
+    Wire-only: ``audit_logs.action`` is ``text``, and ``AuditAction`` in
+    ``app/models/audit_log.py`` stays the writer's vocabulary. This closed copy
+    exists so the OpenAPI schema names every action, and the web app's plain
+    wording for each is checked exhaustively at compile time, as the emotions
+    are (ADR-015). ``tests/unit/test_audit_log_service.py`` holds the two lists
+    equal, so an action added to the writer and forgotten here fails a test.
+    No migration: nothing stores this type.
+    """
+
+    AUTH_REGISTER = "auth.register"
+    AUTH_LOGIN = "auth.login"
+    AUTH_LOGIN_FAILED = "auth.login_failed"
+    AUTH_LOGIN_LOCKED = "auth.login_locked"
+    AUTH_LOGOUT = "auth.logout"
+    AUTH_TOKEN_REFRESHED = "auth.token_refreshed"  # noqa: S105 - an action name, not a credential
+    AUTH_TOKEN_REUSE_DETECTED = "auth.token_reuse_detected"  # noqa: S105 - an action name
+    AUTH_PASSWORD_RESET_REQUESTED = "auth.password_reset_requested"  # noqa: S105 - an action name
+    AUTH_PASSWORD_RESET_COMPLETED = "auth.password_reset_completed"  # noqa: S105 - an action name
+    AUTH_PASSWORD_CHANGED = "auth.password_changed"  # noqa: S105 - an action name
+    AUTH_SESSION_REVOKED = "auth.session_revoked"
+    PERSON_CREATE = "person.create"
+    PERSON_UPDATE = "person.update"
+    PERSON_DELETE = "person.delete"
+    SESSION_CREATE = "session.create"
+    SESSION_UPDATE = "session.update"
+    SESSION_DELETE = "session.delete"
+    MESSAGE_CREATE = "message.create"
+    MESSAGE_IMPORT = "message.import"
+    MESSAGE_UPDATE = "message.update"
+    MESSAGE_DELETE = "message.delete"
+    MESSAGE_ANALYZE = "message.analyze"
+    SESSION_ANALYZE = "session.analyze"
+    NOTE_CREATE = "note.create"
+    NOTE_UPDATE = "note.update"
+    NOTE_DELETE = "note.delete"
+    TAG_CREATE = "tag.create"
+    MESSAGE_TAG = "message.tag"
+    REPORT_REQUEST = "report.request"
+    REPORT_GENERATE = "report.generate"
+    REPORT_FAIL = "report.fail"
+    REPORT_DOWNLOAD = "report.download"
+    REPORT_FILE_REMOVE = "report.file_remove"
+    REPORT_DELETE = "report.delete"
+    REPORT_CLEAR = "report.clear"
+
+
+class AuditNoAccount(StrEnum):
+    """The audit entries no account made, as the viewer's "who" filter offers them (ADR-082).
+
+    ``ANONYMOUS``: a sign-in attempt with an address that has no account.
+    ``SYSTEM``: Salience acting on its own (removing a withdrawn report's file).
+    Both are rows with no ``actor_id``; the action tells them apart.
+    """
+
+    ANONYMOUS = "anonymous"
+    SYSTEM = "system"
+
+
+class AuditSubjectKind(StrEnum):
+    """What an audit entry was about, as the viewer names it (ADR-082).
+
+    A note's entry is about the message it is on: the note's text is never
+    shown, and the audit trail never held it (backend invariant 14). A tag is
+    never named, for the same reason. ``SIGN_IN`` is a signed-in device (a
+    refresh-token family), which has no page.
+    """
+
+    PERSON = "person"
+    CONVERSATION = "conversation"
+    MESSAGE = "message"
+    REPORT = "report"
+    ACCOUNT = "account"
+    TAG = "tag"
+    SIGN_IN = "sign_in"

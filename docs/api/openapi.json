@@ -458,6 +458,85 @@
         "title": "Annotator",
         "type": "object"
       },
+      "AppliedAuditFilters": {
+        "description": "The filters as the server read them.",
+        "properties": {
+          "action": {
+            "items": {
+              "$ref": "#/components/schemas/AuditActionName"
+            },
+            "title": "Action",
+            "type": "array"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "no_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditNoAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "renewals": {
+            "description": "Whether automatic sign-in renewals are listed. True when asked for, or when renewals are the only action asked for",
+            "title": "Renewals",
+            "type": "boolean"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "timezone": {
+            "description": "The zone the dates are days in (ADR-055)",
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor",
+          "no_account",
+          "action",
+          "renewals",
+          "start_date",
+          "end_date",
+          "timezone"
+        ],
+        "title": "AppliedAuditFilters",
+        "type": "object"
+      },
       "AppliedSearch": {
         "description": "What the search was, as the server read it.",
         "properties": {
@@ -663,6 +742,395 @@
         ],
         "title": "AttentionItem",
         "type": "object"
+      },
+      "AuditActionName": {
+        "description": "Every action the audit trail records, as the audit viewer reads it (ADR-082).\n\nWire-only: ``audit_logs.action`` is ``text``, and ``AuditAction`` in\n``app/models/audit_log.py`` stays the writer's vocabulary. This closed copy\nexists so the OpenAPI schema names every action, and the web app's plain\nwording for each is checked exhaustively at compile time, as the emotions\nare (ADR-015). ``tests/unit/test_audit_log_service.py`` holds the two lists\nequal, so an action added to the writer and forgotten here fails a test.\nNo migration: nothing stores this type.",
+        "enum": [
+          "auth.register",
+          "auth.login",
+          "auth.login_failed",
+          "auth.login_locked",
+          "auth.logout",
+          "auth.token_refreshed",
+          "auth.token_reuse_detected",
+          "auth.password_reset_requested",
+          "auth.password_reset_completed",
+          "auth.password_changed",
+          "auth.session_revoked",
+          "person.create",
+          "person.update",
+          "person.delete",
+          "session.create",
+          "session.update",
+          "session.delete",
+          "message.create",
+          "message.import",
+          "message.update",
+          "message.delete",
+          "message.analyze",
+          "session.analyze",
+          "note.create",
+          "note.update",
+          "note.delete",
+          "tag.create",
+          "message.tag",
+          "report.request",
+          "report.generate",
+          "report.fail",
+          "report.download",
+          "report.file_remove",
+          "report.delete",
+          "report.clear"
+        ],
+        "title": "AuditActionName",
+        "type": "string"
+      },
+      "AuditActor": {
+        "description": "The account that made an entry, or whose account an attempt named.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "role",
+          "email"
+        ],
+        "title": "AuditActor",
+        "type": "object"
+      },
+      "AuditActors": {
+        "description": "Who the \"who\" filter offers: the accounts in the trail, by name.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AuditActor"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "anonymous": {
+            "description": "Whether there are sign-in attempts with no account",
+            "title": "Anonymous",
+            "type": "boolean"
+          },
+          "system": {
+            "description": "Whether Salience has made entries of its own",
+            "title": "System",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accounts",
+          "anonymous",
+          "system"
+        ],
+        "title": "AuditActors",
+        "type": "object"
+      },
+      "AuditEntry": {
+        "description": "One entry in the audit trail.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/AuditActionName"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditActor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no account made it: see `no_account`"
+          },
+          "changes": {
+            "additionalProperties": true,
+            "description": "As recorded: ids, counts and reasons; never a credential, a note's text or a message's text",
+            "title": "Changes",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As recorded, for Technical details",
+            "title": "Entity Id"
+          },
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As recorded, for Technical details",
+            "title": "Entity Type"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ip_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip Address"
+          },
+          "no_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditNoAccount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when `actor` is null: someone without an account, or Salience itself"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditSubject"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the entry is about nothing stored"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Agent"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "action",
+          "actor",
+          "no_account",
+          "subject",
+          "entity_type",
+          "entity_id",
+          "ip_address",
+          "user_agent",
+          "changes"
+        ],
+        "title": "AuditEntry",
+        "type": "object"
+      },
+      "AuditEntryPage": {
+        "description": "A page of entries, newest first.",
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/AppliedAuditFilters"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "items",
+          "meta",
+          "filters"
+        ],
+        "title": "AuditEntryPage",
+        "type": "object"
+      },
+      "AuditNoAccount": {
+        "description": "The audit entries no account made, as the viewer's \"who\" filter offers them (ADR-082).\n\n``ANONYMOUS``: a sign-in attempt with an address that has no account.\n``SYSTEM``: Salience acting on its own (removing a withdrawn report's file).\nBoth are rows with no ``actor_id``; the action tells them apart.",
+        "enum": [
+          "anonymous",
+          "system"
+        ],
+        "title": "AuditNoAccount",
+        "type": "string"
+      },
+      "AuditSubject": {
+        "description": "What an entry was about, named as it reads now.\n\n``name`` is a person's code, a conversation's title, or an account's name;\nnull for a message (named by its number and conversation), a report (by\nwhat it was on), a tag (never named) and a signed-in device. The ``person_*``\nand ``session_*`` fields say whose and where. ``exists`` is whether it can\nstill be opened: false once deleted; null for kinds that have no page.\n``deleted`` says which record on its chain was deleted, the nearest first:\na message, the conversation it is in, or the person; a report once erased.",
+        "properties": {
+          "deleted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditSubjectKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which record was deleted, so this one cannot be opened: the record itself, or the conversation or person it belongs to. Null when nothing was"
+          },
+          "exists": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exists"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AuditSubjectKind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "person_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Code"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Id"
+          },
+          "report_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sequence_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A message's number in its conversation",
+            "title": "Sequence No"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "session_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Title"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "exists"
+        ],
+        "title": "AuditSubject",
+        "type": "object"
+      },
+      "AuditSubjectKind": {
+        "description": "What an audit entry was about, as the viewer names it (ADR-082).\n\nA note's entry is about the message it is on: the note's text is never\nshown, and the audit trail never held it (backend invariant 14). A tag is\nnever named, for the same reason. ``SIGN_IN`` is a signed-in device (a\nrefresh-token family), which has no page.",
+        "enum": [
+          "person",
+          "conversation",
+          "message",
+          "report",
+          "account",
+          "tag",
+          "sign_in"
+        ],
+        "title": "AuditSubjectKind",
+        "type": "string"
       },
       "ChangePasswordRequest": {
         "properties": {
@@ -5579,6 +6047,299 @@
         "summary": "One conversation",
         "tags": [
           "analytics"
+        ]
+      }
+    },
+    "/api/v1/audit-logs": {
+      "get": {
+        "description": "Entries newest first, with who made each one and what it was about, named as it reads now and whether it can still be opened. Administrators only.",
+        "operationId": "list_audit_entries_api_v1_audit_logs_get",
+        "parameters": [
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only entries made by this account",
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only entries made by this account",
+              "title": "Actor"
+            }
+          },
+          {
+            "description": "Only entries no account made: `anonymous`, sign-in attempts with an address that has no account; `system`, Salience's own. Not with `actor`",
+            "in": "query",
+            "name": "no_account",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AuditNoAccount"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only entries no account made: `anonymous`, sign-in attempts with an address that has no account; `system`, Salience's own. Not with `actor`",
+              "title": "No Account"
+            }
+          },
+          {
+            "description": "Only these actions; repeat for several. Default: every action",
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditActionName"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these actions; repeat for several. Default: every action",
+              "title": "Action"
+            }
+          },
+          {
+            "description": "List the automatic sign-in renewals (`auth.token_refreshed`), left out by default. Implied when they are the only action asked for",
+            "in": "query",
+            "name": "renewals",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "List the automatic sign-in renewals (`auth.token_refreshed`), left out by default. Implied when they are the only action asked for",
+              "title": "Renewals",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "First local day, inclusive",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First local day, inclusive",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last local day, inclusive",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last local day, inclusive",
+              "title": "To"
+            }
+          },
+          {
+            "description": "IANA zone the days are drawn in. Default: the caller's settings",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone the days are drawn in. Default: the caller's settings",
+              "examples": [
+                "Asia/Kolkata"
+              ],
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEntryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "PERMISSION_DENIED: not an Admin"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "AUDIT_FILTER_CONFLICT, INVALID_TIMEZONE or INVALID_DATE_RANGE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Audit trail",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/audit-logs/actors": {
+      "get": {
+        "description": "Every account that has made an entry, by name, and whether there are entries no account made. Administrators only.",
+        "operationId": "list_audit_actors_api_v1_audit_logs_actors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditActors"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "PERMISSION_DENIED: not an Admin"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Who appears in the audit trail",
+        "tags": [
+          "audit"
         ]
       }
     },

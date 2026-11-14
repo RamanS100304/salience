@@ -17,10 +17,9 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import TypeVar, cast
-from zoneinfo import ZoneInfo
 
 from app.ai.labels import Emotion, RiskLevel
 from app.core.constants import (
@@ -55,7 +54,7 @@ from app.schemas.search import (
     TagFacet,
 )
 from app.services.access_policy import ConversationAccessPolicy
-from app.services.analytics_range import resolve_zone
+from app.services.analytics_range import local_days_to_instants, resolve_zone
 from app.services.search_snippet import build_snippet
 
 _FALLBACK_ZONE = "UTC"
@@ -139,30 +138,6 @@ def _tags(values: Iterable[str]) -> tuple[str, ...]:
     return _distinct(names, field_name="tag")
 
 
-def _instants(
-    start_date: date | None, end_date: date | None, zone_name: str
-) -> tuple[datetime | None, datetime | None]:
-    """Local days, both inclusive, as UTC instants, the end exclusive (ADR-055)."""
-    if start_date is not None and end_date is not None and end_date < start_date:
-        raise ValidationFailedError(
-            "The range ends before it starts.",
-            code="INVALID_DATE_RANGE",
-            errors=[{"field": "query.to", "message": "`to` must be on or after `from`"}],
-        )
-    zone = ZoneInfo(zone_name)
-    start = (
-        datetime.combine(start_date, time.min, tzinfo=zone).astimezone(UTC)
-        if start_date is not None
-        else None
-    )
-    end = (
-        datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=zone).astimezone(UTC)
-        if end_date is not None
-        else None
-    )
-    return start, end
-
-
 def _snippet(row: MessageHitRow, fragment: str | None) -> list[SnippetPart]:
     return [
         SnippetPart(text=span.text, match=span.match)
@@ -206,7 +181,7 @@ class SearchService:
     ) -> tuple[MessageSearchCriteria, AppliedSearch]:
         words = normalise_text(request.q)
         zone = resolve_zone(request.timezone, _zone(actor))
-        start, end = _instants(request.start_date, request.end_date, zone)
+        start, end = local_days_to_instants(request.start_date, request.end_date, zone)
         sort = request.sort or (SearchSort.RELEVANCE if words else SearchSort.NEWEST)
         if words is None and sort is SearchSort.RELEVANCE:
             sort = SearchSort.NEWEST

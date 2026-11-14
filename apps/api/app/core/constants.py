@@ -84,3 +84,9 @@ REPORT_CONTEXT_MESSAGES: Final[int] = 1
 REPORT_CONTENT_TYPE: Final[str] = "application/pdf"
 #: Attempts before an interrupted report is given up as FAILED.
 REPORT_MAX_ATTEMPTS: Final[int] = 2
+
+# --- Audit viewer (ADR-082) ----------------------------------------------
+#: The one action a visitor with no account can cause: a sign-in attempt with
+#: an address that has no account. Every other entry with no actor is
+#: Salience's own (a withdrawn report's file removed).
+AUDIT_ANONYMOUS_ACTION: Final[str] = "auth.login_failed"

@@ -70,6 +70,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit trail
+         * @description Entries newest first, with who made each one and what it was about, named as it reads now and whether it can still be opened. Administrators only.
+         */
+        get: operations["list_audit_entries_api_v1_audit_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-logs/actors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who appears in the audit trail
+         * @description Every account that has made an entry, by name, and whether there are entries no account made. Administrators only.
+         */
+        get: operations["list_audit_actors_api_v1_audit_logs_actors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/change-password": {
         parameters: {
             query?: never;
@@ -1164,6 +1204,31 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         /**
+         * AppliedAuditFilters
+         * @description The filters as the server read them.
+         */
+        AppliedAuditFilters: {
+            /** Action */
+            action: components["schemas"]["AuditActionName"][];
+            /** Actor */
+            actor: string | null;
+            /** End Date */
+            end_date: string | null;
+            no_account: components["schemas"]["AuditNoAccount"] | null;
+            /**
+             * Renewals
+             * @description Whether automatic sign-in renewals are listed. True when asked for, or when renewals are the only action asked for
+             */
+            renewals: boolean;
+            /** Start Date */
+            start_date: string | null;
+            /**
+             * Timezone
+             * @description The zone the dates are days in (ADR-055)
+             */
+            timezone: string;
+        };
+        /**
          * AppliedSearch
          * @description What the search was, as the server read it.
          */
@@ -1242,6 +1307,169 @@ export interface components {
              */
             unreviewed: number;
         };
+        /**
+         * AuditActionName
+         * @description Every action the audit trail records, as the audit viewer reads it (ADR-082).
+         *
+         *     Wire-only: ``audit_logs.action`` is ``text``, and ``AuditAction`` in
+         *     ``app/models/audit_log.py`` stays the writer's vocabulary. This closed copy
+         *     exists so the OpenAPI schema names every action, and the web app's plain
+         *     wording for each is checked exhaustively at compile time, as the emotions
+         *     are (ADR-015). ``tests/unit/test_audit_log_service.py`` holds the two lists
+         *     equal, so an action added to the writer and forgotten here fails a test.
+         *     No migration: nothing stores this type.
+         * @enum {string}
+         */
+        AuditActionName: "auth.register" | "auth.login" | "auth.login_failed" | "auth.login_locked" | "auth.logout" | "auth.token_refreshed" | "auth.token_reuse_detected" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.session_revoked" | "person.create" | "person.update" | "person.delete" | "session.create" | "session.update" | "session.delete" | "message.create" | "message.import" | "message.update" | "message.delete" | "message.analyze" | "session.analyze" | "note.create" | "note.update" | "note.delete" | "tag.create" | "message.tag" | "report.request" | "report.generate" | "report.fail" | "report.download" | "report.file_remove" | "report.delete" | "report.clear";
+        /**
+         * AuditActor
+         * @description The account that made an entry, or whose account an attempt named.
+         */
+        AuditActor: {
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            role: components["schemas"]["Role"];
+        };
+        /**
+         * AuditActors
+         * @description Who the "who" filter offers: the accounts in the trail, by name.
+         */
+        AuditActors: {
+            /** Accounts */
+            accounts: components["schemas"]["AuditActor"][];
+            /**
+             * Anonymous
+             * @description Whether there are sign-in attempts with no account
+             */
+            anonymous: boolean;
+            /**
+             * System
+             * @description Whether Salience has made entries of its own
+             */
+            system: boolean;
+        };
+        /**
+         * AuditEntry
+         * @description One entry in the audit trail.
+         */
+        AuditEntry: {
+            action: components["schemas"]["AuditActionName"];
+            /** @description Null when no account made it: see `no_account` */
+            actor: components["schemas"]["AuditActor"] | null;
+            /**
+             * Changes
+             * @description As recorded: ids, counts and reasons; never a credential, a note's text or a message's text
+             */
+            changes: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Entity Id
+             * @description As recorded, for Technical details
+             */
+            entity_id: string | null;
+            /**
+             * Entity Type
+             * @description As recorded, for Technical details
+             */
+            entity_type: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ip Address */
+            ip_address: string | null;
+            /** @description Set when `actor` is null: someone without an account, or Salience itself */
+            no_account: components["schemas"]["AuditNoAccount"] | null;
+            /** @description Null when the entry is about nothing stored */
+            subject: components["schemas"]["AuditSubject"] | null;
+            /** User Agent */
+            user_agent: string | null;
+        };
+        /**
+         * AuditEntryPage
+         * @description A page of entries, newest first.
+         */
+        AuditEntryPage: {
+            filters: components["schemas"]["AppliedAuditFilters"];
+            /** Items */
+            items: components["schemas"]["AuditEntry"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        /**
+         * AuditNoAccount
+         * @description The audit entries no account made, as the viewer's "who" filter offers them (ADR-082).
+         *
+         *     ``ANONYMOUS``: a sign-in attempt with an address that has no account.
+         *     ``SYSTEM``: Salience acting on its own (removing a withdrawn report's file).
+         *     Both are rows with no ``actor_id``; the action tells them apart.
+         * @enum {string}
+         */
+        AuditNoAccount: "anonymous" | "system";
+        /**
+         * AuditSubject
+         * @description What an entry was about, named as it reads now.
+         *
+         *     ``name`` is a person's code, a conversation's title, or an account's name;
+         *     null for a message (named by its number and conversation), a report (by
+         *     what it was on), a tag (never named) and a signed-in device. The ``person_*``
+         *     and ``session_*`` fields say whose and where. ``exists`` is whether it can
+         *     still be opened: false once deleted; null for kinds that have no page.
+         *     ``deleted`` says which record on its chain was deleted, the nearest first:
+         *     a message, the conversation it is in, or the person; a report once erased.
+         */
+        AuditSubject: {
+            /** @description Which record was deleted, so this one cannot be opened: the record itself, or the conversation or person it belongs to. Null when nothing was */
+            deleted?: components["schemas"]["AuditSubjectKind"] | null;
+            /** Exists */
+            exists: boolean | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["AuditSubjectKind"];
+            /** Name */
+            name: string | null;
+            /** Person Code */
+            person_code?: string | null;
+            /** Person Id */
+            person_id?: string | null;
+            report_scope?: components["schemas"]["ReportScope"] | null;
+            /**
+             * Sequence No
+             * @description A message's number in its conversation
+             */
+            sequence_no?: number | null;
+            /** Session Id */
+            session_id?: string | null;
+            /** Session Title */
+            session_title?: string | null;
+        };
+        /**
+         * AuditSubjectKind
+         * @description What an audit entry was about, as the viewer names it (ADR-082).
+         *
+         *     A note's entry is about the message it is on: the note's text is never
+         *     shown, and the audit trail never held it (backend invariant 14). A tag is
+         *     never named, for the same reason. ``SIGN_IN`` is a signed-in device (a
+         *     refresh-token family), which has no page.
+         * @enum {string}
+         */
+        AuditSubjectKind: "person" | "conversation" | "message" | "report" | "account" | "tag" | "sign_in";
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Current Password */
@@ -3539,9 +3767,18 @@ export type SchemaAnalyticsKpis = components['schemas']['AnalyticsKpis'];
 export type SchemaAnalyticsOverview = components['schemas']['AnalyticsOverview'];
 export type SchemaAnalyticsRange = components['schemas']['AnalyticsRange'];
 export type SchemaAnnotator = components['schemas']['Annotator'];
+export type SchemaAppliedAuditFilters = components['schemas']['AppliedAuditFilters'];
 export type SchemaAppliedSearch = components['schemas']['AppliedSearch'];
 export type SchemaAppliedTag = components['schemas']['AppliedTag'];
 export type SchemaAttentionItem = components['schemas']['AttentionItem'];
+export type SchemaAuditActionName = components['schemas']['AuditActionName'];
+export type SchemaAuditActor = components['schemas']['AuditActor'];
+export type SchemaAuditActors = components['schemas']['AuditActors'];
+export type SchemaAuditEntry = components['schemas']['AuditEntry'];
+export type SchemaAuditEntryPage = components['schemas']['AuditEntryPage'];
+export type SchemaAuditNoAccount = components['schemas']['AuditNoAccount'];
+export type SchemaAuditSubject = components['schemas']['AuditSubject'];
+export type SchemaAuditSubjectKind = components['schemas']['AuditSubjectKind'];
 export type SchemaChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type SchemaConversationHit = components['schemas']['ConversationHit'];
 export type SchemaConversationReportRequest = components['schemas']['ConversationReportRequest'];
@@ -3799,6 +4036,137 @@ export interface operations {
             };
             /** @description No such conversation, or not yours to read */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_audit_entries_api_v1_audit_logs_get: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number */
+                page?: number;
+                /** @description Items per page */
+                page_size?: number;
+                /** @description Only entries made by this account */
+                actor?: string | null;
+                /** @description Only entries no account made: `anonymous`, sign-in attempts with an address that has no account; `system`, Salience's own. Not with `actor` */
+                no_account?: components["schemas"]["AuditNoAccount"] | null;
+                /** @description Only these actions; repeat for several. Default: every action */
+                action?: components["schemas"]["AuditActionName"][] | null;
+                /** @description List the automatic sign-in renewals (`auth.token_refreshed`), left out by default. Implied when they are the only action asked for */
+                renewals?: boolean;
+                /** @description First local day, inclusive */
+                from?: string | null;
+                /** @description Last local day, inclusive */
+                to?: string | null;
+                /** @description IANA zone the days are drawn in. Default: the caller's settings */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryPage"];
+                };
+            };
+            /** @description PERMISSION_DENIED: not an Admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description AUDIT_FILTER_CONFLICT, INVALID_TIMEZONE or INVALID_DATE_RANGE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_audit_actors_api_v1_audit_logs_actors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditActors"];
+                };
+            };
+            /** @description PERMISSION_DENIED: not an Admin */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

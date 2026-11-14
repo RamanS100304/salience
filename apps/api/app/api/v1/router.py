@@ -11,6 +11,7 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     analytics,
+    audit_logs,
     auth,
     conversation_sessions,
     health,
@@ -81,4 +82,9 @@ api_router.include_router(reports.router)
 #
 # A new prefix; nothing above can match it.
 api_router.include_router(search.router)
-# M9  settings, audit (and the model information page, on M4's /models)
+
+# Audit log viewer (ADR-082)
+#
+# A new prefix; nothing above can match it. (The model information page is
+# M9's, on M4's /models.)
+api_router.include_router(audit_logs.router)

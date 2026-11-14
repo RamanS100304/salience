@@ -20,6 +20,7 @@ from typing import Any, Protocol
 
 from app.ai.contracts import AnalysisResult
 from app.core.enums import (
+    AuditNoAccount,
     Granularity,
     ModelKind,
     PersonSort,
@@ -948,3 +949,90 @@ class ReportContentReaderProtocol(Protocol):
         end: datetime,
         context: int,
     ) -> PersonContent: ...
+
+
+# -------------------------------------------------------- audit viewer (ADR-082)
+@dataclass(frozen=True, slots=True)
+class AuditEntryCriteria:
+    """An audit log read, resolved: who, which actions, and instants.
+
+    At most one of ``actor_id`` and ``no_account`` is set. ``actions`` empty
+    means every action; ``excluded`` is taken away from whatever ``actions``
+    allow (the automatic sign-in renewals, unless asked for). ``start`` and
+    ``end`` are instants, ``end`` exclusive, drawn from local days.
+    """
+
+    actor_id: uuid.UUID | None
+    no_account: AuditNoAccount | None
+    actions: tuple[str, ...]
+    excluded: tuple[str, ...]
+    start: datetime | None
+    end: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class AuditEntryRow:
+    """One audit entry with the names of who made it and what it was about.
+
+    The ``message_*``, ``session_*`` and ``person_*`` columns are filled for an
+    entry about a person, a conversation, a message or a note on one, as far as
+    the chain reaches; ``*_deleted`` is whether that record was deleted (all
+    deletions there are soft, ADR-007). ``report_*`` is filled when the report
+    still exists (reports are erased whole, ADR-075); ``account_*`` for an entry
+    about an account.
+    """
+
+    id: uuid.UUID
+    created_at: datetime
+    action: str
+    actor_id: uuid.UUID | None
+    actor_name: str | None
+    actor_role: Role | None
+    actor_email: str | None
+    entity_type: str | None
+    entity_id: uuid.UUID | None
+    ip_address: str | None
+    user_agent: str | None
+    changes: dict[str, Any]
+    message_id: uuid.UUID | None
+    message_sequence_no: int | None
+    message_deleted: bool | None
+    session_id: uuid.UUID | None
+    session_title: str | None
+    session_deleted: bool | None
+    person_id: uuid.UUID | None
+    person_code: str | None
+    person_deleted: bool | None
+    report_id: uuid.UUID | None
+    report_scope: ReportScope | None
+    report_person_code: str | None
+    report_session_title: str | None
+    account_id: uuid.UUID | None
+    account_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class AuditActorRow:
+    id: uuid.UUID
+    full_name: str
+    role: Role
+    email: str
+
+
+@dataclass(frozen=True, slots=True)
+class AuditActorRows:
+    """The accounts that appear in the trail, and whether entries no account made exist."""
+
+    accounts: tuple[AuditActorRow, ...]
+    anonymous: bool
+    system: bool
+
+
+class AuditReaderProtocol(Protocol):
+    """Read-only, one statement per method (ADR-082). The writer is ``AuditRepositoryProtocol``."""
+
+    async def entries(
+        self, criteria: AuditEntryCriteria, *, offset: int, limit: int
+    ) -> tuple[list[AuditEntryRow], int]: ...
+
+    async def actors(self) -> AuditActorRows: ...
