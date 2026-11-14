@@ -5,7 +5,6 @@ import {
   LayoutDashboard,
   ScrollText,
   Search,
-  Users,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -114,24 +113,13 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         keywords: ['model', 'cut-off', 'emotion', 'limitations', 'version', 'bert'],
       },
       {
-        href: '/settings/users',
-        label: 'Users',
-        description: 'Accounts, roles and access',
-        icon: Users,
-        permission: 'user:manage',
-        status: 'planned',
-        module: 'Module 9',
-        keywords: ['admin', 'roles', 'permissions', 'accounts'],
-      },
-      {
         href: '/settings/audit',
         label: 'Audit log',
-        description: 'Every mutation, attributable to an actor',
+        description: 'Who did what, and when: sign-ins, changes, analyses, notes, reports',
         icon: ScrollText,
         permission: 'audit:read',
-        status: 'planned',
-        module: 'Module 9',
-        keywords: ['history', 'trail', 'security', 'events'],
+        status: 'ready',
+        keywords: ['history', 'trail', 'security', 'events', 'sign-in', 'who', 'activity'],
       },
     ],
   },
@@ -194,7 +182,6 @@ const PATH_LABELS: Record<string, { label: string; linkable: boolean }> = {
   '/account': { label: 'Account', linkable: true },
   '/settings': { label: 'Settings', linkable: false },
   '/settings/model': { label: 'Model information', linkable: true },
-  '/settings/users': { label: 'Users', linkable: true },
   '/settings/audit': { label: 'Audit log', linkable: true },
 };
 

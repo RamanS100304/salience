@@ -24,8 +24,19 @@ describe('visibleSections', () => {
 
   it('shows administration items to an admin', () => {
     const labels = visibleItems(ADMIN).map((item) => item.label);
-    expect(labels).toContain('Users');
     expect(labels).toContain('Audit log');
+  });
+
+  it('offers no Users page to anyone: user administration is not built', () => {
+    // Removed from the sidebar, the drawer and the palette alike, since they are
+    // three renderings of this one list; the address shows Page not found.
+    for (const permissions of [REVIEWER, ADMIN]) {
+      expect(visibleItems(permissions).map((item) => item.href)).not.toContain('/settings/users');
+    }
+  });
+
+  it('lists nothing as still to come', () => {
+    expect(visibleItems(ADMIN).filter((item) => item.status === 'planned')).toEqual([]);
   });
 
   it('drops a section that has become empty', () => {

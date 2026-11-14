@@ -105,6 +105,13 @@ export const endpoints = {
     messages: () => `${API_V1}/search/messages`,
     facets: () => `${API_V1}/search/facets`,
   },
+
+  // The audit viewer: the trail a page at a time, and whom its "who" filter offers;
+  // Admin only, read-only (ADR-082)
+  auditLogs: {
+    list: () => `${API_V1}/audit-logs`,
+    actors: () => `${API_V1}/audit-logs/actors`,
+  },
 } as const;
 
 export type EndpointBuilder = typeof endpoints;

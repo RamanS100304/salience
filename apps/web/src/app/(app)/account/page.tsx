@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { logoutAction, revokeSessionAction } from '@/features/auth/actions';
-import { RoleGate } from '@/features/auth/components/role-gate';
 import { getCurrentUser } from '@/features/auth/queries';
 import { readReaderTimeZone } from '@/lib/reader-time-zone';
 import { endpoints } from '@/lib/api/endpoints';
@@ -24,7 +23,7 @@ export const metadata: Metadata = { title: 'Account' };
 export const dynamic = 'force-dynamic';
 
 const ROLE_DESCRIPTION: Record<string, string> = {
-  ADMIN: 'Full access, including user management and the audit trail.',
+  ADMIN: 'Full access, including the audit log.',
   RESEARCHER: 'Create and analyse conversations you own.',
   REVIEWER: 'Read assigned conversations, annotate, and generate reports.',
 };
@@ -113,28 +112,6 @@ export default async function AccountPage() {
               </Badge>
             ))}
           </div>
-
-          <RoleGate
-            permissions={user.permissions}
-            role={user.role}
-            permission="user:manage"
-            fallback={
-              <p className="text-muted-foreground text-xs">
-                Administration tools are hidden because your role does not include{' '}
-                <code className="font-mono">user:manage</code>. The API enforces the same rule
-                independently.
-              </p>
-            }
-          >
-            <Card className="border-primary/30 bg-primary/5">
-              <CardHeader className="space-y-1">
-                <CardTitle className="text-sm">Administration</CardTitle>
-                <CardDescription>
-                  You can list and manage accounts. Full management arrives in Module 9.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          </RoleGate>
         </section>
       </FadeIn>
 
