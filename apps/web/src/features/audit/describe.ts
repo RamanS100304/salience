@@ -295,10 +295,16 @@ function sentence(entry: AuditEntry): Segment[] {
     // ------------------------------------------------------------ reports
     case 'report.request':
       return [who, text(' asked for '), ...about];
+    // Salience made it; the account is whoever asked. An erased report is said
+    // after the person, not in the middle of the sentence.
     case 'report.generate':
-      return [text('Salience made '), ...about, text(' for '), who];
+      return entry.subject?.exists === false
+        ? [text('Salience made a report for '), who, text('; it has since been deleted')]
+        : [text('Salience made '), ...about, text(' for '), who];
     case 'report.fail':
-      return [text('Salience could not make '), ...about, text(' for '), who];
+      return entry.subject?.exists === false
+        ? [text('Salience could not make a report for '), who, text('; it has since been deleted')]
+        : [text('Salience could not make '), ...about, text(' for '), who];
     case 'report.download':
       return [
         who,

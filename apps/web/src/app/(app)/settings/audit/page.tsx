@@ -8,12 +8,21 @@ import { AuditFilters } from '@/features/audit/components/audit-filters';
 import { AuditContent, AuditTransition } from '@/features/audit/components/audit-transition';
 import { readAuditState } from '@/features/audit/params';
 import { listAuditActors, listAuditEntries } from '@/features/audit/queries';
-import { requirePermission } from '@/features/auth/queries';
+import { getCurrentUser, requirePermission } from '@/features/auth/queries';
 import { fromPageSearchParams } from '@/features/search/params';
 import { eager } from '@/lib/api/eager';
 import type { AuditActors, AuditEntryPage } from '@/types/api';
 
-export const metadata: Metadata = { title: 'Audit log' };
+/**
+ * The tab says "Page not found" to anyone the page refuses, as the page does:
+ * a title naming the page would confirm an administrative surface the page
+ * itself does not (M2 §7). Found rehearsing on Raman's app. `getCurrentUser`
+ * is request-cached, so this costs no second `/auth/me`.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const user = await getCurrentUser();
+  return { title: user.permissions.includes('audit:read') ? 'Audit log' : 'Page not found' };
+}
 
 /**
  * The audit log (ADR-082): who did what in Salience, and when. Admin only.

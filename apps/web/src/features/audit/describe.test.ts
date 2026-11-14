@@ -244,6 +244,14 @@ describe('reports', () => {
 
   it('an erased report', () => {
     const erased = subject({ kind: 'report', exists: false, deleted: 'report' });
+    // Found on Raman's app: "Salience made a report that has since been deleted
+    // for Rita Researcher" read as if the deletion came first.
+    expect(say(entry('report.generate', { subject: erased }))).toBe(
+      'Salience made a report for Rita Researcher; it has since been deleted',
+    );
+    expect(say(entry('report.fail', { subject: erased }))).toBe(
+      'Salience could not make a report for Rita Researcher; it has since been deleted',
+    );
     expect(say(entry('report.delete', { subject: erased }))).toBe(
       'Rita Researcher deleted a report',
     );
