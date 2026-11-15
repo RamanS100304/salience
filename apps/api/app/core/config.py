@@ -91,6 +91,12 @@ class Settings(BaseSettings):
     #: auto-suspend: a connection used more recently than that cannot have been
     #: dropped by it. 0 probes on every checkout, as ``pool_pre_ping`` did.
     DB_PING_IDLE_SECONDS: float = Field(default=30.0, ge=0.0, le=3600.0)
+    #: How long opening a connection, and then any one statement, may take
+    #: before the driver gives up (ADR-083). Without them an unreachable
+    #: database held every request for minutes. A new connection to Neon takes
+    #: about 2 s, and the web app gives up on a request after 15 s.
+    DB_CONNECT_TIMEOUT_SECONDS: float = Field(default=8.0, gt=0.0, le=60.0)
+    DB_STATEMENT_TIMEOUT_SECONDS: float = Field(default=12.0, gt=0.0, le=300.0)
 
     REDIS_URL: str | None = None
 
@@ -275,10 +281,16 @@ class Settings(BaseSettings):
         TLS is required for every remote host and skipped for loopback, where it
         protects nothing and would make a local PostgreSQL — the CI integration
         database, for one — impossible to reach.
+
+        ``timeout`` and ``command_timeout`` are the driver's own limits, kept
+        on the client: nothing is sent to the server as a setting, which
+        Neon's pooler could refuse (ADR-083).
         """
         args: dict[str, Any] = {
             "statement_cache_size": 0,
             "prepared_statement_cache_size": 0,
+            "timeout": self.DB_CONNECT_TIMEOUT_SECONDS,
+            "command_timeout": self.DB_STATEMENT_TIMEOUT_SECONDS,
             "server_settings": {"application_name": f"salience-api/{self.ENVIRONMENT}"},
         }
         if self.database_requires_tls:

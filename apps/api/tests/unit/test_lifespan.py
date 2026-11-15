@@ -14,8 +14,11 @@ asserts.
 
 from __future__ import annotations
 
+import io
+import sys
 from unittest.mock import patch
 
+import pytest
 import structlog
 from fastapi.testclient import TestClient
 
@@ -48,6 +51,23 @@ def test_logging_pipeline_accepts_a_real_log_call(settings: Settings) -> None:
         raise RuntimeError("boom")
     except RuntimeError:
         logger.exception("pipeline_smoke_test_exception")
+
+
+def test_a_character_the_console_cannot_write_does_not_break_logging(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Windows the API's piped output is cp1252. A logged arrow used to raise
+    UnicodeEncodeError inside the log call, so the error handler failed too."""
+    buffer = io.BytesIO()
+    console = io.TextIOWrapper(buffer, encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", console)
+    configure_logging(settings)
+    try:
+        get_logger(__name__).error("database_unreachable", error="timed out \u2192 host")
+        console.flush()
+    finally:
+        structlog.reset_defaults()
+    assert b"timed out ? host" in buffer.getvalue()
 
 
 def test_logger_name_is_bound_as_an_event_key(settings: Settings) -> None:

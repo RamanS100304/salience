@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.constants import PROBLEM_TYPE_BASE, REQUEST_ID_HEADER
-from app.core.exceptions import ConflictError, DomainError
+from app.core.exceptions import ConflictError, DatabaseUnavailableError, DomainError
 from app.core.logging import get_logger
 from app.schemas.common import ErrorDetail, ProblemDetail
 
@@ -150,6 +150,22 @@ async def sqlalchemy_error_handler(request: Request, exc: Exception) -> JSONResp
     )
 
 
+async def timeout_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """The database did not answer within its time limit (ADR-083).
+
+    The driver raises the built-in ``TimeoutError`` both when a connection
+    cannot be opened in time and when a statement runs too long, and SQLAlchemy
+    does not wrap it, so without this it would reach the caller as a bare 500.
+    Nothing else a request runs raises it: the report renderer's own time limit
+    is handled inside the report service.
+    """
+    assert isinstance(exc, TimeoutError)
+    return await domain_error_handler(
+        request,
+        DatabaseUnavailableError("The database did not answer in time. Please retry shortly."),
+    )
+
+
 async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Last resort. The detail is intentionally opaque; the log line is not."""
     logger.exception("unhandled_exception", error_type=type(exc).__name__)
@@ -169,4 +185,5 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(IntegrityError, integrity_error_handler)
     app.add_exception_handler(SQLAlchemyError, sqlalchemy_error_handler)
+    app.add_exception_handler(TimeoutError, timeout_error_handler)
     app.add_exception_handler(Exception, unhandled_error_handler)

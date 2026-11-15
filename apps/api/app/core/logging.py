@@ -14,6 +14,7 @@ instead, which is both cheaper and independent of structlog's stdlib bridge.
 
 from __future__ import annotations
 
+import io
 import logging
 import sys
 from contextvars import ContextVar
@@ -48,6 +49,7 @@ def configure_logging(settings: Settings) -> None:
     alone deliberately — its access log is useful during development and is
     disabled in production by the start command instead.
     """
+    _tolerate_unencodable_output()
     level = getattr(logging, settings.LOG_LEVEL)
 
     shared_processors: list[Processor] = [
@@ -79,6 +81,21 @@ def configure_logging(settings: Settings) -> None:
     logging.basicConfig(format="%(message)s", stream=sys.stdout, level=level)
     for noisy in ("sqlalchemy.engine", "asyncio", "multipart"):
         logging.getLogger(noisy).setLevel(max(level, logging.WARNING))
+
+
+def _tolerate_unencodable_output() -> None:
+    """Write a character the output cannot encode as ``?`` instead of raising.
+
+    On Windows, when ``dev.ps1`` pipes the API's output to its log, Python
+    writes in the console's code page (cp1252). A logged value holding any
+    character outside it (an arrow, a non-Latin name) then made the log call
+    itself raise ``UnicodeEncodeError``, so an error handler failed while
+    reporting an error and the caller got a bare 500. Elsewhere the output is
+    UTF-8 and nothing changes.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
 
 
 def get_logger(name: str | None = None) -> FilteringBoundLogger:

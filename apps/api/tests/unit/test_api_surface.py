@@ -5,10 +5,12 @@ These run entirely in-process against the ASGI app — no server, no database.
 
 from __future__ import annotations
 
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 
 from app.ai.labels import EMOTIONS, RISK_LEVELS, TOKEN_TYPES
+from app.core.config import Settings
 from app.core.constants import API_V1_PREFIX, REQUEST_ID_HEADER
+from app.main import create_app
 
 
 async def test_root_advertises_the_service(client: AsyncClient) -> None:
@@ -113,3 +115,23 @@ async def test_openapi_publishes_the_error_contract(client: AsyncClient) -> None
     assert "ErrorDetail" in schemas
     required = set(schemas["ProblemDetail"]["required"])
     assert {"type", "title", "status", "detail", "code"} <= required
+
+
+async def test_a_database_time_limit_is_a_503_not_a_500(settings: Settings) -> None:
+    """asyncpg raises the built-in TimeoutError at its connect and statement
+    limits, unwrapped by SQLAlchemy (ADR-083). The caller must be told the
+    database did not answer, not that the server broke."""
+    app = create_app(settings)
+
+    @app.get("/__database-timeout")
+    async def database_timeout() -> None:
+        raise TimeoutError
+
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as http:
+        response = await http.get("/__database-timeout")
+
+    assert response.status_code == 503
+    body = response.json()
+    assert body["code"] == "DATABASE_UNAVAILABLE"
+    assert "did not answer in time" in body["detail"]

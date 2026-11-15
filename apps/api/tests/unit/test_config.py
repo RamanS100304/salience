@@ -108,3 +108,18 @@ def test_pooler_connect_args_disable_prepared_statements() -> None:
     assert args["statement_cache_size"] == 0
     assert args["prepared_statement_cache_size"] == 0
     assert args["ssl"] == "require"
+
+
+def test_the_driver_gives_up_on_a_silent_database() -> None:
+    """Without these an unreachable database held every request (ADR-083)."""
+    args = make().engine_connect_args
+    assert args["timeout"] == 8.0
+    assert args["command_timeout"] == 12.0
+    assert "statement_timeout" not in args["server_settings"]
+
+
+def test_the_database_time_limits_can_be_tuned() -> None:
+    args = make(DB_CONNECT_TIMEOUT_SECONDS=3, DB_STATEMENT_TIMEOUT_SECONDS=20).engine_connect_args
+    assert (args["timeout"], args["command_timeout"]) == (3, 20)
+    with pytest.raises(ValidationError, match="DB_STATEMENT_TIMEOUT_SECONDS"):
+        make(DB_STATEMENT_TIMEOUT_SECONDS=0)
