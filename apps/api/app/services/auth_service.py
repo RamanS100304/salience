@@ -172,6 +172,9 @@ class AuthService:
                     "locked_until": user.locked_until.isoformat() if user.locked_until else None
                 },
             )
+            # Committed before raising, like every other refused sign-in: the
+            # request's rollback would otherwise discard the entry.
+            await self._uow.commit()
             raise AuthenticationError(
                 "Too many failed attempts. Try again shortly.", code="ACCOUNT_LOCKED"
             )
@@ -189,6 +192,7 @@ class AuthService:
                 actor_id=user.id,
                 changes={"reason": "account_disabled"},
             )
+            await self._uow.commit()
             raise AuthorizationError(
                 "This account has been deactivated. Contact an administrator.",
                 code="ACCOUNT_DISABLED",

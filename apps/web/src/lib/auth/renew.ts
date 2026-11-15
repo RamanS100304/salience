@@ -38,12 +38,36 @@ import type { TokenPair } from '@salience/contracts';
  */
 
 /**
+ * What a renewal came to, as its callers must tell the cases apart.
+ *
+ * - `renewed`: a new pair.
+ * - `refused`: the API answered and said no (revoked, expired, or flagged for
+ *   reuse). Only this signs the user out.
+ * - `unavailable`: the API could not be asked, did not answer in time, or failed
+ *   (a 5xx, such as its database not answering, ADR-083). The session may be
+ *   perfectly valid, so the cookies are kept and the caller shows an error the
+ *   user can retry (ADR-084). Before, both of these signed the user out.
+ */
+export type Renewal =
+  { outcome: 'renewed'; tokens: TokenPair } | { outcome: 'refused' } | { outcome: 'unavailable' };
+
+/**
+ * The same bound as every other call to the API (`NEXT_PUBLIC_API_TIMEOUT_MS`).
+ * Read directly rather than through `lib/env.ts`, which this Edge module does
+ * not load; a `NEXT_PUBLIC_` value is inlined at build time.
+ */
+const TIMEOUT_MS = Number(process.env.NEXT_PUBLIC_API_TIMEOUT_MS) || 15_000;
+
+/** At or above this, the API failed to answer rather than refusing. */
+const SERVER_ERROR = 500;
+
+/**
  * Exchanges in flight, keyed by the refresh token being presented.
  *
  * Entries are removed when the exchange settles, so this never grows beyond the
  * number of renewals happening at one instant.
  */
-const inFlight = new Map<string, Promise<TokenPair | null>>();
+const inFlight = new Map<string, Promise<Renewal>>();
 
 export interface RenewalContext {
   /** Forwarded so the API records the real client on the rotated session. */
@@ -51,9 +75,9 @@ export interface RenewalContext {
   forwardedFor?: string | null;
 }
 
-async function exchange(refreshToken: string, context: RenewalContext): Promise<TokenPair | null> {
+async function exchange(refreshToken: string, context: RenewalContext): Promise<Renewal> {
   const apiUrl = process.env.API_INTERNAL_URL;
-  if (!apiUrl) return null;
+  if (!apiUrl) return { outcome: 'unavailable' };
 
   try {
     const response = await fetch(`${apiUrl}/api/v1/auth/refresh`, {
@@ -65,20 +89,18 @@ async function exchange(refreshToken: string, context: RenewalContext): Promise<
       },
       body: JSON.stringify({ refresh_token: refreshToken }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) return null;
-    return (await response.json()) as TokenPair;
+    if (response.ok) return { outcome: 'renewed', tokens: (await response.json()) as TokenPair };
+    return { outcome: response.status >= SERVER_ERROR ? 'unavailable' : 'refused' };
   } catch {
-    // The API being unreachable is not a reason to destroy a valid session.
-    return null;
+    // Unreachable, or no answer in time: not a reason to destroy a valid session.
+    return { outcome: 'unavailable' };
   }
 }
 
 /** Exchange a refresh token for a new pair, joining any exchange already running. */
-export function renewSession(
-  refreshToken: string,
-  context: RenewalContext = {},
-): Promise<TokenPair | null> {
+export function renewSession(refreshToken: string, context: RenewalContext = {}): Promise<Renewal> {
   const existing = inFlight.get(refreshToken);
   if (existing) return existing;
 

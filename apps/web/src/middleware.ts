@@ -42,6 +42,7 @@ const PROTECTED_PREFIXES = [
   '/persons',
   '/analytics',
   '/reports',
+  '/search',
   '/settings',
   '/account',
 ] as const;
@@ -89,12 +90,19 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   }
 
   // No access token but a refresh token survives: renew before rendering.
-  const tokens = await renewSession(refreshToken, {
+  const renewal = await renewSession(refreshToken, {
     userAgent: request.headers.get('User-Agent'),
     forwardedFor: request.headers.get('X-Forwarded-For'),
   });
 
-  if (!tokens) {
+  if (renewal.outcome === 'unavailable') {
+    // The API could not answer, which says nothing about the session (ADR-084).
+    // Keep both cookies and render: the page shows its error, and the next
+    // request tries again.
+    return NextResponse.next();
+  }
+
+  if (renewal.outcome === 'refused') {
     // The family was revoked, expired, or flagged for reuse. Sign out.
     if (isAuthPage) {
       const response = NextResponse.next();
@@ -106,6 +114,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return isProtected ? redirectToLogin(request) : NextResponse.next();
   }
 
+  const { tokens } = renewal;
   if (isAuthPage) {
     const response = NextResponse.redirect(new URL(SIGNED_IN_LANDING, request.url));
     for (const cookie of buildSessionCookies(tokens)) {

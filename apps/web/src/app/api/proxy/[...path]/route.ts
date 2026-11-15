@@ -202,15 +202,26 @@ async function handler(request: NextRequest, context: RouteContext): Promise<Nex
   let signedOut = false;
 
   if (upstream.status === 401 && refreshToken) {
-    const tokens = await renewSession(refreshToken, {
+    const renewal = await renewSession(refreshToken, {
       userAgent: request.headers.get('user-agent'),
       forwardedFor: request.headers.get('x-forwarded-for'),
     });
 
-    if (tokens) {
-      renewed = buildSessionCookies(tokens);
+    if (renewal.outcome === 'unavailable') {
+      // Not a refusal: keep the session, and do not relay the 401, which the
+      // browser would take as signed out (ADR-084).
+      return problem(
+        503,
+        'API_UNREACHABLE',
+        'Upstream unavailable',
+        'Your session could not be renewed just now. Please retry shortly.',
+      );
+    }
+
+    if (renewal.outcome === 'renewed') {
+      renewed = buildSessionCookies(renewal.tokens);
       try {
-        upstream = await callApi(request, url, body, tokens.access_token);
+        upstream = await callApi(request, url, body, renewal.tokens.access_token);
       } catch {
         return problem(
           504,

@@ -195,6 +195,23 @@ class TestLogin:
             await h.service.login(LoginRequest(email=user.email, password=PASSWORD), CONTEXT)
         assert caught.value.code == "ACCOUNT_LOCKED"
 
+    async def test_a_sign_in_while_locked_is_committed_to_the_audit_log(self) -> None:
+        """Before, the entry was added and then rolled back with the refused request."""
+        user = make_user()
+        h = Harness(users=[user])
+        for _ in range(h.settings.LOGIN_MAX_FAILED_ATTEMPTS):
+            with pytest.raises(AuthenticationError):
+                await h.service.login(
+                    LoginRequest(email=user.email, password="wrong-password-here"), CONTEXT
+                )
+        commits = h.uow.commits
+
+        with pytest.raises(AuthenticationError):
+            await h.service.login(LoginRequest(email=user.email, password=PASSWORD), CONTEXT)
+
+        assert h.audit_repo.actions()[-1] == "auth.login_locked"
+        assert h.uow.commits == commits + 1
+
     async def test_failed_attempts_are_committed_so_the_counter_survives(self) -> None:
         """A lockout counter that rolls back with the failed request never fires."""
         user = make_user()
@@ -212,6 +229,8 @@ class TestLogin:
         with pytest.raises(AuthorizationError) as caught:
             await h.service.login(LoginRequest(email=user.email, password=PASSWORD), CONTEXT)
         assert caught.value.code == "ACCOUNT_DISABLED"
+        assert h.audit_repo.actions() == ["auth.login_failed"]
+        assert h.uow.commits == 1
 
     async def test_remember_me_extends_only_the_refresh_lifetime(self) -> None:
         user = make_user()
