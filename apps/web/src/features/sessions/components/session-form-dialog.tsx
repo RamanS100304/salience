@@ -256,7 +256,7 @@ export function SessionFormDialog({
               name="notes"
               label="Notes"
               error={errors.notes?.message}
-              hint="Your own notes on the conversation. Reviewer annotations on individual turns arrive in Module 5."
+              hint="Your own notes on the conversation."
             >
               {(props) => (
                 <Textarea

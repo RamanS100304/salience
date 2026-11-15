@@ -54,10 +54,10 @@ salience/
 
 **1. The AI is behind an interface, and only behind an interface.**
 `apps/api/app/ai/` is the only package permitted to import a model. Everything
-upstream depends on `AnalysisResult`, a Pydantic contract. Swapping the mock
-providers for fine-tuned MentalBERT in Semester 2 means writing three classes,
-adding three registry entries, and changing one environment variable. No router,
-service, repository, component, hook, or chart is touched.
+upstream depends on `AnalysisResult`, a Pydantic contract. The mock providers
+were replaced by two fine-tuned bert-base-uncased models, one for risk and one
+for emotion, with explanations by occlusion (ADR-078): one registry entry and
+`AI_PROVIDER=bert`. No router, service or repository was touched.
 
 **2. One contract, two languages.**
 The FastAPI schema generates `packages/contracts`, which the frontend imports.
@@ -127,20 +127,20 @@ containers
 
 ## Roadmap
 
-|         | Module                                      | Status     |
-| ------- | ------------------------------------------- | ---------- |
-| M0      | Foundation                                  | ✅         |
-| M1      | Authentication & RBAC                       | ✅         |
-| M2      | App shell & navigation                      | ✅         |
-| M3      | Conversation manager                        | ✅         |
-| M4      | AI service layer                            | ✅         |
-| M5      | Conversation analysis (M5a backend, M5b UI) | ✅         |
-| M6      | Analytics & dashboard (M6a backend, M6b UI) | ✅         |
-| M7      | Reports (M7a backend, M7b UI)               | ✅         |
-| M8      | Search & filters                            | ✅         |
-| M9      | Settings & governance                       | ✅         |
-| M10     | Hardening & deploy                          |            |
-| M11–M16 | MentalBERT, Captum/LIME, evaluation, thesis | Semester 2 |
+|         | Module                                      | Status    |
+| ------- | ------------------------------------------- | --------- |
+| M0      | Foundation                                  | ✅        |
+| M1      | Authentication & RBAC                       | ✅        |
+| M2      | App shell & navigation                      | ✅        |
+| M3      | Conversation manager                        | ✅        |
+| M4      | AI service layer                            | ✅        |
+| M5      | Conversation analysis (M5a backend, M5b UI) | ✅        |
+| M6      | Analytics & dashboard (M6a backend, M6b UI) | ✅        |
+| M7      | Reports (M7a backend, M7b UI)               | ✅        |
+| M8      | Search & filters                            | ✅        |
+| M9      | Model information, audit log                | ✅        |
+| M10     | Hardening & deploy                          |           |
+| M11–M16 | Models, explanations, evaluation, thesis    | Models ✅ |
 
 ---
 

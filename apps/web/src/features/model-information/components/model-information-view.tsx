@@ -188,7 +188,7 @@ function EmotionSection({ description }: { description: ModelDescription }) {
       title="How an emotion is chosen"
       lead={`The emotion model scores each of eight emotions separately. An emotion is shown when its score reaches its own line. If more than one does, the strongest is shown${
         description.second_emotion
-          ? ', and the next strongest beside it, marked “Also present”'
+          ? ', and the next strongest beside it, marked “Also present”. Neutral is never shown beside another emotion'
           : ''
       }. If none does, the message is shown as Neutral.`}
     >

@@ -78,7 +78,7 @@ export default async function LandingPage() {
           <header className="space-y-6">
             <Badge variant="outline" className="gap-2">
               <Sparkles className="size-3" aria-hidden />
-              Module 3 — Conversation manager
+              Decision support, not diagnosis
             </Badge>
 
             <h1 className="text-gradient max-w-3xl text-balance text-4xl font-semibold tracking-tight sm:text-6xl">
@@ -134,8 +134,9 @@ export default async function LandingPage() {
                 <BrainCircuit className="text-primary size-5" aria-hidden />
                 <CardTitle className="text-base">Swappable models</CardTitle>
                 <CardDescription>
-                  Three protocol interfaces isolate every model behind one contract. Replacing the
-                  mock providers with fine-tuned MentalBERT is a configuration change.
+                  Three protocol interfaces isolate every model behind one contract. Two fine-tuned
+                  BERT models, one for risk and one for emotion, run behind it; changing them is a
+                  configuration change.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -168,8 +169,8 @@ export default async function LandingPage() {
               <h2 className="text-xl font-semibold tracking-tight">Prediction vocabulary</h2>
               <p className="text-muted-foreground max-w-2xl text-sm leading-relaxed">
                 Frozen at the architecture stage and served by the API, so the eight emotion labels
-                below are the same ones the fine-tuned model will be trained against. The swatches
-                are rendered from the design tokens the charts use.
+                below are the same eight the emotion model was trained to give. The swatches are
+                rendered from the design tokens the charts use.
               </p>
             </div>
 
@@ -230,10 +231,6 @@ export default async function LandingPage() {
         <FadeIn delay={0.32}>
           <footer className="mt-16 space-y-6">
             <DisclaimerBanner />
-            <p className="text-muted-foreground text-xs">
-              Next: Module 4 — the AI service layer: deterministic mock providers behind the three
-              interfaces MentalBERT will replace.
-            </p>
           </footer>
         </FadeIn>
       </div>
