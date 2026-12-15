@@ -74,7 +74,7 @@ startup step and writes a redacted report to `logs\doctor.log`.
 
 The model weights are **not in this repository** (about 438 MB each). Without them
 the app runs on the built-in mock (`AI_PROVIDER=mock`), which returns results in
-the same format. To run the real models, place the folder from the team as:
+the same format. To run the real models, download the `models` folder from **[Google Drive](https://drive.google.com/drive/folders/1n6p9gtyG6n7JKlIKCPnF48P5w29HRBtr?usp=sharing)** (about 0.9 GB) and place it as:
 
 ```
 models/
@@ -96,7 +96,20 @@ and set in `apps/api/.env` (the path in single quotes):
 AI_PROVIDER=bert
 AI_BERT_MODEL_DIR='C:\path\to\models'
 ```
+### Model training and evaluation
 
+Method and results are in the project report (Chapters 3 and 5). The scripts are in
+[`ml/`](ml/):
+
+- `ml/data/`: data preparation, the contrastive-sentence generator and our own test sets
+- `ml/evaluation/`: aggregate evaluation results and the explanation check
+- `ml/model_demo.py`: runs both models on a sentence without the web app
+  (`python ml/model_demo.py --models path/to/models`)
+
+The public datasets (Kaggle Suicide_Detection, GoEmotions, EmpatheticDialogues,
+DepressionEmo, SDCNL) are not included; see the report's references. The
+clinician-labelled C-SSRS posts are restricted-access research data and must be
+requested from their original source under its terms.
 ---
 
 ## Screenshots
@@ -118,6 +131,7 @@ salience/
 │   └── web/            Next.js 15 App Router · TypeScript · Tailwind · shadcn/ui
 ├── packages/
 │   └── contracts/      TypeScript types generated from the API's OpenAPI schema
+├── ml/                 Data preparation, model demo and evaluation results (no weights, no raw data)
 ├── scripts/            Cross-platform task runners
 ├── docs/               Architecture, setup, committed OpenAPI snapshot
 └── .github/workflows/  Lint · type-check · test · contract-drift

@@ -1,0 +1,62 @@
+{
+ "posts": 398,
+ "suicidal_by_clinicians": 261,
+ "k3_share": 0.98,
+ "T1_drop_highlighted": [
+  0.258,
+  0.23,
+  0.287
+ ],
+ "T1_drop_random": [
+  0.01,
+  -0.0,
+  0.02
+ ],
+ "T1_ratio": 26.24,
+ "T1_share_highlighted_bigger": [
+  0.952,
+  0.932,
+  0.972
+ ],
+ "T1_expectation_met": true,
+ "posthoc_logodds_drop_highlighted_vs_random": [
+  2.43,
+  0.33
+ ],
+ "posthoc_logodds_share_bigger": 0.952,
+ "posthoc_saturated_p>=0.99": {
+  "n": 144,
+  "drop_highlighted": 0.117,
+  "drop_random": 0.012,
+  "share_bigger": 0.951
+ },
+ "posthoc_not_saturated": {
+  "n": 254,
+  "drop_highlighted": 0.339,
+  "drop_random": 0.008,
+  "share_bigger": 0.953
+ },
+ "T2_top_word_same": [
+  0.447,
+  0.399,
+  0.497
+ ],
+ "T2_app_top_in_lime_top3": [
+  0.663,
+  0.616,
+  0.711
+ ],
+ "T2_chance_top_word_same": 0.049,
+ "T2_expectation_met": false,
+ "T2_posts": 398,
+ "by_group_suicidal": {
+  "n": 261,
+  "T1_share_bigger": 0.943,
+  "T2_top_word_same": 0.448
+ },
+ "by_group_other": {
+  "n": 137,
+  "T1_share_bigger": 0.971,
+  "T2_top_word_same": 0.445
+ }
+}
