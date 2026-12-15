@@ -96,6 +96,7 @@ and set in `apps/api/.env` (the path in single quotes):
 AI_PROVIDER=bert
 AI_BERT_MODEL_DIR='C:\path\to\models'
 ```
+
 ### Model training and evaluation
 
 Method and results are in the project report (Chapters 3 and 5). The scripts are in
@@ -110,6 +111,7 @@ The public datasets (Kaggle Suicide_Detection, GoEmotions, EmpatheticDialogues,
 DepressionEmo, SDCNL) are not included; see the report's references. The
 clinician-labelled C-SSRS posts are restricted-access research data and must be
 requested from their original source under its terms.
+
 ---
 
 ## Screenshots
